@@ -9,6 +9,7 @@
  */
 import {
   inspect,
+  type CanvasAiOutput,
   type CanvasCommand,
   type CanvasDocument,
   type CanvasEdgeArrow,
@@ -151,6 +152,11 @@ export function createUpdateAiTextCommand(id: string, text: string): CanvasComma
 /** CR-20261121-53：AI 节点模型选择；null=未选择（删除字段）。 */
 export function createUpdateAiModelCommand(id: string, model: string | null): CanvasCommand {
   return { kind: 'updateNode', id, changes: { model } };
+}
+
+/** AI 节点输出形态切换；显式写入 text 也保留 undo 记录。 */
+export function createUpdateAiOutputCommand(id: string, output: CanvasAiOutput): CanvasCommand {
+  return { kind: 'updateNode', id, changes: { output } };
 }
 
 export type FinderDocumentResolution =

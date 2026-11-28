@@ -1,10 +1,13 @@
-/** AI 节点内联提示词卡片：草稿编辑、同步提交与周边运行流光。 */
+/** AI 节点内联提示词卡片：草稿编辑、同步提交、输出形态切换与周边运行流光。 */
+
+import type { CanvasAiOutput } from '#canvas-format';
 
 export interface AiNodeCardClassNames {
   readonly root: string;
   readonly header: string;
   readonly title: string;
   readonly model: string;
+  readonly output: string;
   readonly prompt: string;
   readonly footer: string;
   readonly run: string;
@@ -17,6 +20,7 @@ export interface AiNodeCard {
   readonly root: HTMLElement;
   setText(text: string): void;
   setModel(model: string | undefined): void;
+  setOutput(output: CanvasAiOutput): void;
   setRunning(running: boolean): void;
 }
 
@@ -24,6 +28,7 @@ interface AiNodeCardOptions {
   readonly id: string;
   readonly text: string;
   readonly model?: string;
+  readonly output?: CanvasAiOutput;
   readonly classNames: AiNodeCardClassNames;
   readonly createElement: (tag: 'div' | 'span' | 'textarea' | 'button') => HTMLElement;
   readonly createSvgElement?: (tag: 'svg' | 'path') => SVGElement;
@@ -33,7 +38,21 @@ interface AiNodeCardOptions {
   readonly onCancel: () => void;
   /** 2026-11-24：单击右上角模型直接打开模型选择，不再要求双击节点。 */
   readonly onOpenModel?: (id: string) => void;
+  /** 单击输出 chip → 循环 text → json → table；运行中不响应。 */
+  readonly onCycleOutput?: (id: string, next: CanvasAiOutput) => void;
 }
+
+const OUTPUT_LABELS: Record<CanvasAiOutput, string> = {
+  text: '文本',
+  json: 'JSON',
+  table: '表格',
+};
+
+const NEXT_OUTPUT: Record<CanvasAiOutput, CanvasAiOutput> = {
+  text: 'json',
+  json: 'table',
+  table: 'text',
+};
 
 const RUNNER_PATH =
   'M1 95V177Q1 189 13 189H407Q419 189 419 177V13Q419 1 407 1H13Q1 1 1 13V95Z';
@@ -57,13 +76,19 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
   // engine.onPointerDown 见到此标记即把按压让给控件，否则拖拽手势吞掉 click。
   model.setAttribute('data-node-control', 'true');
   model.setAttribute('role', 'button');
+  const output = createElement('span');
+  output.className = classes.output;
+  output.dataset.aiOutput = 'true';
+  output.setAttribute('data-node-control', 'true');
+  output.setAttribute('role', 'button');
+  output.setAttribute('aria-label', '输出格式');
   const run = createElement('button') as HTMLButtonElement;
   run.className = classes.run;
   run.setAttribute('type', 'button');
   run.setAttribute('data-node-control', 'true');
   run.setAttribute('aria-label', '运行 AI 节点');
   run.title = '运行';
-  header.append(title, model, run);
+  header.append(title, output, model, run);
 
   const textarea = createElement('textarea') as HTMLTextAreaElement;
   textarea.className = classes.prompt;
@@ -101,6 +126,7 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
   let dirty = false;
   let focused = false;
   let running = false;
+  let outputMode: CanvasAiOutput = options.output ?? 'text';
   const commit = (): boolean => {
     if (!dirty) return true;
     const next = textarea.value.replace(/\r\n?/g, '\n');
@@ -143,6 +169,19 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
       event.stopPropagation();
       options.onOpenModel?.(options.id);
     });
+    output.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (running) return;
+      options.onCycleOutput?.(options.id, NEXT_OUTPUT[outputMode]);
+    });
+    output.addEventListener('dblclick', (event) => event.stopPropagation());
+    output.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (running) return;
+      options.onCycleOutput?.(options.id, NEXT_OUTPUT[outputMode]);
+    });
     run.addEventListener('click', (event) => {
       event.stopPropagation();
       if (running) {
@@ -166,14 +205,27 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
       if (model.textContent !== display) model.textContent = display;
       model.title = value === undefined ? '单击选择模型' : `模型：${value}（单击切换）`;
     },
+    setOutput(value): void {
+      outputMode = value;
+      const label = OUTPUT_LABELS[value];
+      if (output.textContent !== label) output.textContent = label;
+      output.dataset.output = value;
+      output.setAttribute('aria-disabled', running ? 'true' : 'false');
+      output.title = running ? '运行中不可切换输出格式' : `输出格式：${label}（单击切换）`;
+    },
     setRunning(value): void {
       running = value;
       run.dataset.running = value ? 'true' : 'false';
       const label = value ? '停止 AI 运行' : '运行 AI 节点';
       run.setAttribute('aria-label', label);
       run.title = value ? '停止' : '运行';
+      output.setAttribute('aria-disabled', value ? 'true' : 'false');
+      output.title = value
+        ? '运行中不可切换输出格式'
+        : `输出格式：${OUTPUT_LABELS[outputMode]}（单击切换）`;
     },
   };
   card.setModel(options.model);
+  card.setOutput(outputMode);
   return card;
 }

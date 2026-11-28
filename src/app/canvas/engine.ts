@@ -83,7 +83,7 @@ import {
   serializeCanvasDocument,
   type CanvasDocument,
 } from './format.ts';
-import type { CanvasCommand, CanvasNodeInput, CanvasSchemaIssue } from '#canvas-format';
+import type { CanvasAiOutput, CanvasCommand, CanvasNodeInput, CanvasSchemaIssue } from '#canvas-format';
 import {
   collectNodeSnapshots,
   createCanvasSelectAllSelection,
@@ -144,6 +144,7 @@ export interface CanvasEngineOptions {
   /** CR-20261121-59：提示词右下角「开始」钮 → 所连 AI 节点执行。 */
   readonly onRunPrompt?: (id: string) => void;
   readonly onUpdateAiText?: (id: string, text: string) => boolean;
+  readonly onUpdateAiOutput?: (id: string, output: CanvasAiOutput) => void;
   readonly onRunAi?: (id: string) => void;
   /** 分块/汇总节点：执行切分、逐块提炼或合并。 */
   readonly onRunSplit?: (id: string) => void;
@@ -367,7 +368,7 @@ export class CanvasEngine {
       readDocLinkCounts: options.readDocLinkCounts,
       // CR-20261121-59：提示词右下角「开始」钮 → 所连 AI 节点执行。
       onRunPrompt: options.onRunPrompt,
-      onUpdateAiText: options.onUpdateAiText, onRunAi: options.onRunAi,
+      onUpdateAiText: options.onUpdateAiText, onRunAi: options.onRunAi, onUpdateAiOutput: options.onUpdateAiOutput,
       onRunSplit: options.onRunSplit, onRunMerge: options.onRunMerge, onCancelRun: options.onCancelRun,
       onUpdateSplitConfig: options.onUpdateSplitConfig,
       onOpenAiModel: (id) => this.emitEngineEvent({ kind: 'doubleClickNode', nodeId: id }),

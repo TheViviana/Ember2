@@ -18,6 +18,7 @@ import {
   type CanvasNodeView,
 } from './node-layout.ts';
 import { mediaLoadErrorMessage } from '../../features/media/media-playback.ts';
+import type { CanvasAiOutput } from '#canvas-format';
 import {
   CARD_TAG_LIMIT,
   deriveSummaryFallback,
@@ -141,6 +142,8 @@ export interface NodeLayerOptions {
   readonly onRunPrompt?: (id: string) => void;
   /** AI 节点内联提示词提交与执行。 */
   readonly onUpdateAiText?: (id: string, text: string) => boolean;
+  /** 单击 AI 卡片输出 chip：text → json → table 循环。 */
+  readonly onUpdateAiOutput?: (id: string, output: CanvasAiOutput) => void;
   readonly onRunAi?: (id: string) => void;
   /** 2026-11-24：单击 AI 卡片右上角模型 → 打开模型选择浮层。 */
   readonly onOpenAiModel?: (id: string) => void;
@@ -440,7 +443,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   };
   const aiClassNames = options.aiClassNames ?? {
     root: 'ai-card', header: 'ai-header', title: 'ai-title', model: 'ai-model',
-    prompt: 'ai-prompt', footer: 'ai-footer', run: 'ai-run', runner: 'ai-runner',
+    output: 'ai-output', prompt: 'ai-prompt', footer: 'ai-footer', run: 'ai-run', runner: 'ai-runner',
     runnerGlow: 'ai-runner-glow', runnerCore: 'ai-runner-core',
   };
   const stepClassNames = options.stepClassNames ?? {
@@ -1100,17 +1103,20 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         id: node.id,
         text: node.promptText ?? '',
         model: node.aiModel,
+        output: node.aiOutput ?? 'text',
         classNames: aiClassNames,
         createElement: createChild,
         onCommit: (id, text) => options.onUpdateAiText?.(id, text) ?? false,
         onRun: (id) => options.onRunAi?.(id), onCancel: () => options.onCancelRun?.('ai'),
         onOpenModel: (id) => options.onOpenAiModel?.(id),
+        onCycleOutput: (id, next) => options.onUpdateAiOutput?.(id, next),
       });
       aiParts.set(node.id, card);
       item.append(card.root);
     }
     card.setText(node.promptText ?? '');
     card.setModel(node.aiModel);
+    card.setOutput(node.aiOutput ?? 'text');
     card.setRunning(aiRunning === node.id);
   };
 

@@ -1115,6 +1115,44 @@
   opacity: 0.7;
 }
 
+/* 输出形态 chip：文本 / JSON / 表格；单击循环，运行中禁用。 */
+.aiOutput {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--ember-border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--ember-field-bg);
+  color: var(--ember-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.aiOutput:hover {
+  border-color: var(--ember-border-strong);
+  background: var(--ember-field-bg-hover);
+  color: var(--ember-text-primary);
+}
+
+.aiOutput[data-output='json'],
+.aiOutput[data-output='table'] {
+  border-color: var(--ember-ai);
+  color: var(--ember-ai-bright);
+}
+
+.aiOutput[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .aiPrompt {
   width: 100%;
   height: 100%;

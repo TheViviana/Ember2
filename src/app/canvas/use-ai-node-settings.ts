@@ -1,0 +1,47 @@
+/** AI 卡片内联设置（提示词/输出形态）：只读守卫与可逆命令提交。 */
+import { useCallback } from 'react';
+import type { RefObject } from 'react';
+import type { CanvasAiOutput } from '#canvas-format';
+import type { CanvasEngine } from './engine.ts';
+import {
+  createUpdateAiOutputCommand,
+  createUpdateAiTextCommand,
+} from './canvas-interactions.ts';
+import { pushNotice } from '../stores/notice-store';
+
+export function useAiNodeSettings(
+  sessionRef: RefObject<{ readonly engine: CanvasEngine } | null>,
+): {
+  readonly updateText: (id: string, text: string) => boolean;
+  readonly updateOutput: (id: string, output: CanvasAiOutput) => void;
+} {
+  const updateText = useCallback(
+    (id: string, text: string): boolean => {
+      const session = sessionRef.current;
+      if (session === null || session.engine.isReadOnly()) {
+        pushNotice('画布只读，无法编辑提示词', 'warning');
+        return false;
+      }
+      const ok = session.engine.executeCommands([createUpdateAiTextCommand(id, text)]);
+      if (!ok) pushNotice('提示词保存失败，请查看画布通知', 'error');
+      return ok;
+    },
+    [sessionRef],
+  );
+
+  const updateOutput = useCallback(
+    (id: string, output: CanvasAiOutput): void => {
+      const session = sessionRef.current;
+      if (session === null || session.engine.isReadOnly()) {
+        pushNotice('画布只读，无法切换输出格式', 'warning');
+        return;
+      }
+      if (!session.engine.executeCommands([createUpdateAiOutputCommand(id, output)])) {
+        pushNotice('输出格式保存失败，请查看画布通知', 'error');
+      }
+    },
+    [sessionRef],
+  );
+
+  return { updateText, updateOutput };
+}

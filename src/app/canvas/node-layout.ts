@@ -13,7 +13,7 @@
  * 纪律：本文件所有坐标公式必须从 `viewport.ts` 导入，或经 `composeScreenPosition`
  * 单函数推导（S1）；不得在此另写一份等价公式。
  */
-import { isCanvasNodeType, MAX_NODE_DIMENSION, type CanvasNodeType } from '#canvas-format';
+import { isCanvasNodeType, MAX_NODE_DIMENSION, type CanvasAiOutput, type CanvasNodeType } from '#canvas-format';
 import type { CanvasDocument } from './format.ts';
 import { mergeOutputKind } from './split-node-execution.ts';
 import type { Point, Rect, ViewportTransform } from './viewport.ts';
@@ -123,6 +123,8 @@ export interface CanvasNodeView {
   readonly group?: boolean;
   /** ai/split/merge 节点已选模型；未选择时缺省字段。 */
   readonly aiModel?: string;
+  /** ai 节点输出形态；缺省 text（投影层不补值）。 */
+  readonly aiOutput?: CanvasAiOutput;
   /** ai/prompt/split/merge 节点提示词正文（可为空串）；其他节点缺省。 */
   readonly promptText?: string;
   /** split 节点分块方式；缺省视为 'split'。 */
@@ -270,6 +272,8 @@ export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasN
       raw.model !== ''
         ? raw.model
         : null;
+    const aiOutput =
+      raw.type === 'ai' && (raw.output === 'json' || raw.output === 'table') ? raw.output : null;
     const promptText = kind !== null && typeof raw.text === 'string' ? raw.text : null;
     const splitMode = raw.type === 'split' && raw.mode === 'refine' ? 'refine' as const : null;
     const chunkChars =
@@ -290,6 +294,7 @@ export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasN
       ...(kind === null ? {} : { kind }),
       ...(group === null ? {} : { group }),
       ...(aiModel === null ? {} : { aiModel }),
+      ...(aiOutput === null ? {} : { aiOutput }),
       ...(promptText === null ? {} : { promptText }),
       ...(splitMode === null ? {} : { splitMode }),
       ...(chunkChars === null ? {} : { chunkChars }),

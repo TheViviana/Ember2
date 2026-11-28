@@ -438,9 +438,11 @@ void test('2026-11-28：AI 卡片 = 模型头 + 运行圆钮 + 内联提示词',
   const card = item?.children[0];
   const header = card?.children[0];
   assert.equal(header?.children[0]?.textContent, 'AI 步骤');
-  assert.deepEqual(header?.children[1]?.dataset, { aiModel: 'true' });
-  assert.equal(header?.children[1]?.textContent, 'gpt-5');
-  const run = header?.children[2];
+  assert.deepEqual(header?.children[1]?.dataset, { aiOutput: 'true', output: 'text' });
+  assert.equal(header?.children[1]?.textContent, '文本');
+  assert.deepEqual(header?.children[2]?.dataset, { aiModel: 'true' });
+  assert.equal(header?.children[2]?.textContent, 'gpt-5');
+  const run = header?.children[3];
   assert.equal(run?.className, 'ai-run');
   assert.equal(run?.attributes['data-node-control'], 'true');
   assert.equal(run?.attributes['aria-label'], '运行 AI 节点');
@@ -449,6 +451,24 @@ void test('2026-11-28：AI 卡片 = 模型头 + 运行圆钮 + 内联提示词',
   assert.equal(prompt?.attributes['aria-label'], 'AI 节点指令');
   assert.equal(prompt?.attributes['data-node-control'], 'true');
   assert.equal(card?.children[2]?.children.length, 0, '底部状态区保留为空');
+});
+
+void test('AI 卡片：aiOutput 投影到输出 chip，缺省为文本', () => {
+  const world = fakeWorld();
+  const layer = createLayer(world);
+  layer.setNodes(
+    [
+      { type: 'ai', id: 'a', kind: 'ai', label: 'AI', x: 0, y: 0, aiOutput: 'table' },
+      { type: 'ai', id: 'b', kind: 'ai', label: 'AI', x: 200, y: 0 },
+    ],
+    createViewportTransform(),
+  );
+  const firstHeader = world.element.children[0]?.children[0]?.children[0]?.children[0];
+  const secondHeader = world.element.children[0]?.children[1]?.children[0]?.children[0];
+  assert.equal(firstHeader?.children[1]?.textContent, '表格');
+  assert.equal(firstHeader?.children[1]?.dataset.output, 'table');
+  assert.equal(secondHeader?.children[1]?.textContent, '文本');
+  assert.equal(secondHeader?.children[1]?.dataset.output, 'text');
 });
 
 void test('汇总卡片：输出到 document 时显示撤销提示，非 document 时隐藏', () => {

@@ -71,23 +71,26 @@ function fire(element: FakeElement, type: string, init: FakeEventInit = {}): voi
 }
 
 const classNames = {
-  root: 'root', header: 'header', title: 'title', model: 'model', prompt: 'prompt',
+  root: 'root', header: 'header', title: 'title', model: 'model', output: 'output', prompt: 'prompt',
   footer: 'footer', run: 'run', runner: 'runner',
   runnerGlow: 'runner-glow', runnerCore: 'runner-core',
 } as const;
 
 function fixture(overrides: {
   readonly text?: string;
+  readonly output?: 'text' | 'json' | 'table';
   readonly onCommit?: (id: string, text: string) => boolean;
   readonly onRun?: (id: string) => void;
   readonly onCancel?: () => void;
   readonly onOpenModel?: (id: string) => void;
+  readonly onCycleOutput?: (id: string, next: 'text' | 'json' | 'table') => void;
 } = {}) {
   const rootElements: FakeElement[] = [];
   const card = createAiNodeCard({
     id: 'ai1',
     text: overrides.text ?? '已保存',
     model: 'qwen3:8b',
+    output: overrides.output,
     classNames,
     createElement: (tag) => {
       const element = fakeElement(tag);
@@ -99,6 +102,7 @@ function fixture(overrides: {
     onRun: overrides.onRun ?? (() => undefined),
     onCancel: overrides.onCancel ?? (() => undefined),
     onOpenModel: overrides.onOpenModel,
+    onCycleOutput: overrides.onCycleOutput,
   });
   const root = card.root as unknown as FakeElement;
   const all = descendants(root);
@@ -197,4 +201,48 @@ void test('只读提交失败时不执行 AI', () => {
   fire(textarea, 'input');
   fire(run, 'click');
   assert.equal(runs, 0);
+});
+
+void test('输出 chip：单击/回车按 text→json→table→text 循环', () => {
+  const calls: string[] = [];
+  const { card, all } = fixture({
+    output: 'text',
+    onCycleOutput: (id, next) => calls.push(`${id}:${next}`),
+  });
+  const chip = all.find((element) => element.className === 'output');
+  assert.ok(chip !== undefined);
+  assert.equal(chip.attributes['data-node-control'], 'true');
+  assert.equal(chip.attributes.role, 'button');
+  assert.equal(chip.textContent, '文本');
+  assert.equal(chip.dataset.output, 'text');
+
+  fire(chip, 'click');
+  card.setOutput('json');
+  assert.equal(chip.textContent, 'JSON');
+  fire(chip, 'click');
+  card.setOutput('table');
+  fire(chip, 'keydown', { key: 'Enter' });
+  assert.deepEqual(calls, ['ai1:json', 'ai1:table', 'ai1:text']);
+});
+
+void test('输出 chip：运行中不响应且标记 disabled', () => {
+  const calls: string[] = [];
+  const { card, all } = fixture({
+    output: 'json',
+    onCycleOutput: (_id, next) => calls.push(next),
+  });
+  const chip = all.find((element) => element.className === 'output');
+  assert.ok(chip !== undefined);
+
+  card.setRunning(true);
+  assert.equal(chip.attributes['aria-disabled'], 'true');
+  assert.match(chip.title, /运行中不可切换/);
+  fire(chip, 'click');
+  fire(chip, 'keydown', { key: ' ' });
+  assert.deepEqual(calls, []);
+
+  card.setRunning(false);
+  assert.equal(chip.attributes['aria-disabled'], 'false');
+  fire(chip, 'click');
+  assert.deepEqual(calls, ['table'], 'JSON 的下一个是表格');
 });

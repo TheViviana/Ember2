@@ -14,6 +14,7 @@ import {
   createAddTextNodeCommand,
   createRemoveNodeCommands,
   createUpdateAiModelCommand,
+  createUpdateAiOutputCommand,
   createUpdateDocPathCommand,
   createUpdateLabelCommand,
   createUpdatePromptTextCommand,
@@ -214,5 +215,10 @@ void test('CR-20261121-53：AI/提示词节点创建命令与 text/model 更新�
     kind: 'updateNode',
     id: 'ai',
     changes: { model: null },
+  });
+  assert.deepEqual(createUpdateAiOutputCommand('ai', 'table'), {
+    kind: 'updateNode',
+    id: 'ai',
+    changes: { output: 'table' },
   });
 });

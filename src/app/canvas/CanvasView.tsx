@@ -52,7 +52,6 @@ import {
   createReverseEdgeCommands,
   createSetEdgeLabelCommands,
   createUpdateAiModelCommand,
-  createUpdateAiTextCommand,
   createUpdateCanvasAiContextCommand,
   createUpdateDocPathCommand,
   createUpdateSplitConfigCommand,
@@ -112,6 +111,7 @@ import { clampMenuPoint } from './menu-position.ts';
 import { useCreateEmptyArticle } from './use-create-empty-article.ts';
 import { useConnectionNodeChoice } from './use-connection-node-choice.ts';
 import { useCanvasEditing } from './use-canvas-editing.ts';
+import { useAiNodeSettings } from './use-ai-node-settings.ts';
 import { PromptEditorWindow } from './PromptEditorWindow.tsx';
 import { SplitRerunConfirmDialog } from './SplitRerunConfirmDialog.tsx';
 import styles from './CanvasView.module.css';
@@ -329,6 +329,8 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
   const [ambientSource, setAmbientSource] = useState<AmbientPhotoSource | null>(null);
   const { editing, setEditing, commitPromptEdit, commitEdit, commitTextEdit, cancelEdit } =
     useCanvasEditing(sessionRef, readOnly);
+  const { updateText: updateAiNodeText, updateOutput: updateAiNodeOutput } =
+    useAiNodeSettings(sessionRef);
   const [docViewer, dispatchDocViewer] = useReducer(docViewerReducer, undefined, createDocViewerState);
   const [rebindNodeId, setRebindNodeId] = useState<string | null>(null);
 
@@ -1456,16 +1458,8 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
             back: index.backlinks.get(path)?.length ?? 0,
           };
         },
-        onUpdateAiText: (id, text) => {
-          const sessionNow = sessionRef.current;
-          if (sessionNow === null || sessionNow.engine.isReadOnly()) {
-            pushNotice('画布只读，无法编辑提示词', 'warning');
-            return false;
-          }
-          const ok = sessionNow.engine.executeCommands([createUpdateAiTextCommand(id, text)]);
-          if (!ok) pushNotice('提示词保存失败，请查看画布通知', 'error');
-          return ok;
-        },
+        onUpdateAiText: updateAiNodeText,
+        onUpdateAiOutput: updateAiNodeOutput,
         onRunAi: (id) => { void runAiNodeRef.current(id); },
         onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); },
         onCancelRun: (kind) => { if (kind === 'ai') cancelAiRun(); else cancelStepRun(); },
@@ -1530,7 +1524,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       setReadOnly(engine.isReadOnly());
       setCanvasStatus(engine.getCanvasStatus());
     },
-    [store, registry, handleEngineEvent, onOpenReadMode, setEditing, runAiNodeRef, runStepNodeRef, retryStepBlockRef, cancelAiRun, cancelStepRun],
+    [store, registry, handleEngineEvent, onOpenReadMode, setEditing, runAiNodeRef, runStepNodeRef, retryStepBlockRef, cancelAiRun, cancelStepRun, updateAiNodeText, updateAiNodeOutput],
   );
 
   useEffect(() => {
