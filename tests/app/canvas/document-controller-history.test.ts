@@ -14,7 +14,7 @@ import type { CanvasSchemaIssue } from '#canvas-format';
 
 function document(): CanvasDocument {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     nodes: [
       { id: 'a', label: 'A', x: 0, y: 0 },
       { id: 'b', label: 'B', x: 100, y: 0 },
@@ -95,7 +95,7 @@ void test('updateNode 区分字段原缺失与原空串，undo 精确还原', ()
 
   // label 原缺失：undo 必须删除字段而不是写回空串/null。
   const missingLabel: CanvasDocument = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     nodes: [{ id: 'a', x: 0, y: 0 }],
     edges: [],
   };
@@ -225,7 +225,7 @@ void test(`历史上限 ${CANVAS_HISTORY_LIMIT}：超出丢最旧`, () => {
 
 void test('A3：split 整批一次 undo，旧块与边一并恢复', async () => {
   const before: CanvasDocument = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     nodes: [
       { id: 'd1', type: 'document', docPath: 'a.md', label: 'A', x: 0, y: 0 },
       { id: 's1', type: 'split', x: 200, y: 0 },

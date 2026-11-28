@@ -637,7 +637,7 @@ void test('M2：split 运行态在 footer 显示 k/N，body 始终保留块数�
 
 void test('A1：运行中取消 → 运行态清除、旧块可编辑、无新块、历史不增', async () => {
   const before: CanvasDocument = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     nodes: [
       { id: 'd1', type: 'document', docPath: 'a.md', label: 'A', x: 0, y: 0 },
       { id: 's1', type: 'split', mode: 'refine', x: 200, y: 0 },

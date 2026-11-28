@@ -13,7 +13,7 @@ import {
 type MutateSuccess = Extract<CanvasMutateResult, { readonly ok: true }>;
 
 function document(nodes: readonly unknown[], edges: readonly unknown[] = []): CanvasDocument {
-  return { schemaVersion: 3, nodes, edges };
+  return { schemaVersion: 4, nodes, edges };
 }
 
 function ai(id: string, extra: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> {

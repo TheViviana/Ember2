@@ -5,7 +5,7 @@
  * v2 边预留 flow?: string（数据流扩展点 X1），节点 type 'ai' 为 AI 节点化扩展点 X2。
  */
 export const CANVAS_FORMAT_VERSION = '3.0.0-p0';
-export const CANVAS_SCHEMA_VERSION = 3 as const;
+export const CANVAS_SCHEMA_VERSION = 4 as const;
 
 export { CANVAS_NODE_TYPES, isCanvasNodeType } from './node-types.ts';
 export type { CanvasNodeType } from './node-types.ts';

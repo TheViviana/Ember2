@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { inspect, validate, type CanvasDocument } from '#canvas-format';
 
 function document(nodes: readonly unknown[], edges: readonly unknown[]): CanvasDocument {
-  return { schemaVersion: 3, nodes, edges };
+  return { schemaVersion: 4, nodes, edges };
 }
 
 function text(id: string): Readonly<Record<string, unknown>> {

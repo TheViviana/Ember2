@@ -8,7 +8,7 @@ function succeed(result: CanvasMutateResult) {
 }
 
 const original: CanvasDocument = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   nodes: [
     {
       id: 'a',

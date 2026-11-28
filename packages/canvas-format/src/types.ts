@@ -1,7 +1,7 @@
-/** 画布 v3 的无损原文、渲染投影与可逆命令公共类型。 */
+/** 画布 v4 的无损原文、渲染投影与可逆命令公共类型。 */
 
 export interface CanvasDocument {
-  readonly schemaVersion: 3;
+  readonly schemaVersion: 4;
   readonly nodes: readonly unknown[];
   readonly edges: readonly unknown[];
   readonly [key: string]: unknown;

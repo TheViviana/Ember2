@@ -217,7 +217,7 @@ void test('C4 框选：zoom 0.05/8 相交即选、不选边、支持反向矩形
 void test('裁决 2A：非 24 倍数 lastOrigin 原样接受，打开未编辑时存盘字节不变', () => {
   const text = `${JSON.stringify(
     {
-      schemaVersion: 3,
+      schemaVersion: 4,
       lastOrigin: { x: 17, y: -29 },
       nodes: [{ type: 'text', id: 'a', label: 'A', x: 101, y: 203 }],
       edges: [],

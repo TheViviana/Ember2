@@ -13,7 +13,7 @@ import {
 
 function documentWithEdges(): CanvasDocument {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     nodes: [
       { id: 'a', x: 0, y: 0, type: 'text', ports: createConnectionNodePorts() },
       { id: 'b', x: 200, y: 0, type: 'text', ports: createConnectionNodePorts() },

@@ -6,7 +6,7 @@ import type { CanvasDocument } from '../../../src/app/canvas/format.ts';
 
 function sourceDocument(): CanvasDocument {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     nodes: [
       { id: 'a', label: 'A', x: 0, y: 0 },
       { id: 'b', label: 'B', x: 200, y: 0 },

@@ -13,7 +13,7 @@ function document(
   edges: readonly unknown[] = [],
   extra: Readonly<Record<string, unknown>> = {},
 ): CanvasDocument {
-  return { ...extra, schemaVersion: 3, nodes, edges };
+  return { ...extra, schemaVersion: 4, nodes, edges };
 }
 
 function text(id: string, extra: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> {

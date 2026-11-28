@@ -420,7 +420,7 @@ export class CanvasEngine {
       if (opened.text !== null && isLegacyCanvasText(opened.text)) {
         this.emitNotice({
           code: 'E_UPGRADED',
-          message: '此画布为 v2 格式：保存后将升级为 v3，旧版 Ember 将无法再打开。',
+          message: '此画布为旧版格式：保存后将升级为 v4，旧版 Ember 将无法再打开。',
           persistent: false,
         });
       }
@@ -1711,7 +1711,7 @@ export class CanvasEngine {
   getDocument(): CanvasDocument {
     const doc = this.controller?.getDocument();
     if (doc !== undefined) return doc;
-    return { schemaVersion: 3, nodes: [], edges: [] };
+    return { schemaVersion: 4, nodes: [], edges: [] };
   }
 
   /** C0-D：暴露当前视口变换（只读）供 CanvasView 定位编辑层。 */

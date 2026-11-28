@@ -14,7 +14,7 @@ import {
 
 function documentWithOrigin(): CanvasDocument {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     lastOrigin: { x: 24, y: -48 },
     nodes: [
       { id: 'a', label: 'A', x: 1, y: 2 },

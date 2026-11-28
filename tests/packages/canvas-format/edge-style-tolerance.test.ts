@@ -8,7 +8,7 @@ import { inspect, mutate, type CanvasCommand, type CanvasDocument } from '#canva
 
 function document(edges: readonly unknown[]): CanvasDocument {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     nodes: [
       { id: 'a', type: 'text', x: 0, y: 0 },
       { id: 'b', type: 'text', x: 200, y: 0 },

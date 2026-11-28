@@ -13,7 +13,7 @@ import type { CanvasMoveCommand } from '../../../src/app/canvas/interaction.ts';
 type MutateSuccess = Extract<CanvasMutateResult, { readonly ok: true }>;
 
 function document(nodes: readonly unknown[] = [], edges: readonly unknown[] = []): CanvasDocument {
-  return { schemaVersion: 3, nodes, edges, customRoot: { kept: true } };
+  return { schemaVersion: 4, nodes, edges, customRoot: { kept: true } };
 }
 
 function text(id: string, extra: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> {

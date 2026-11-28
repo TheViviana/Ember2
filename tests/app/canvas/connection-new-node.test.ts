@@ -15,7 +15,7 @@ import {
 } from '../../../src/app/canvas/interaction.ts';
 
 const sourceDocument: CanvasDocument = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   nodes: [
     {
       id: 'a',

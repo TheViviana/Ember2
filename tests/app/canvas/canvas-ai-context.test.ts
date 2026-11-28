@@ -11,7 +11,7 @@ import {
 
 function document(aiContext?: string): CanvasDocument {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     nodes: [],
     edges: [],
     customRoot: { kept: true },
