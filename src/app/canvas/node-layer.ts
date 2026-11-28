@@ -20,7 +20,6 @@ import {
 import { mediaLoadErrorMessage } from '../../features/media/media-playback.ts';
 import type { CanvasAiOutput } from '#canvas-format';
 import { createRouteNodeCard, type RouteNodeCard } from './route-node-card.ts';
-import { pushNotice } from '../stores/notice-store.ts';
 import {
   CARD_TAG_LIMIT,
   deriveSummaryFallback,
@@ -152,7 +151,8 @@ export interface NodeLayerOptions {
   /** 分块/汇总节点：执行切分、逐块提炼或合并。 */
   readonly onRunSplit?: (id: string) => void;
   readonly onRunMerge?: (id: string) => void;
-  readonly onCancelRun?: (kind: 'ai' | 'step') => void;
+  readonly onRunRoute?: (id: string) => void;
+  readonly onCancelRun?: (kind: 'ai' | 'step' | 'route') => void;
   /** 分块节点内联配置：mode 切换与块大小循环；chunkChars=null 删除字段（按预算自动）。 */
   readonly onUpdateSplitConfig?: (
     id: string,
@@ -1177,8 +1177,8 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         match: node.routeMatch,
         classNames: stepClassNames,
         createElement: createChild,
-        onRun: () => pushNotice('执行链未接入', 'info'),
-        onCancel: () => undefined,
+        onRun: (id) => options.onRunRoute?.(id),
+        onCancel: () => options.onCancelRun?.('route'),
       });
       routeParts.set(node.id, card);
       item.append(card.root);
@@ -1191,7 +1191,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         model: node.aiModel,
         dedupe: node.routeDedupe,
       },
-      false,
+      aiRunning === node.id,
     );
   };
 
@@ -1493,6 +1493,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       }
       for (const [nodeId, card] of aiParts) card.setRunning(aiRunning === nodeId);
       for (const [nodeId, card] of stepParts) card.setRunning(aiRunning === nodeId);
+      for (const [nodeId, card] of routeParts) card.setRunning(aiRunning === nodeId);
       for (const [nodeId, parts] of simpleParts) {
         if (!parts.isBlock) continue;
         const locked =

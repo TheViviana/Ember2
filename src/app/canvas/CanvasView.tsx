@@ -698,14 +698,14 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
     runAiNode,
     cancelAiRun,
     runStepNode,
-    cancelStepRun,
+    cancelStepRun, cancelRouteRun,
     confirmSplitRerun,
     cancelSplitRerun,
     confirmRetryBlock,
     cancelRetryBlock,
     retryStepBlockRef,
     runAiNodeRef,
-    runStepNodeRef,
+    runStepNodeRef, runRouteRef,
   } = useCanvasAiRuns({
     getEngine: () => sessionRef.current?.engine ?? null,
     readOnly,
@@ -1466,8 +1466,8 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         onUpdateAiText: updateAiNodeText,
         onUpdateAiOutput: updateAiNodeOutput,
         onRunAi: (id) => { void runAiNodeRef.current(id); },
-        onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); },
-        onCancelRun: (kind) => { if (kind === 'ai') cancelAiRun(); else cancelStepRun(); },
+        onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); }, onRunRoute: (id) => { void runRouteRef.current(id); },
+        onCancelRun: (kind) => { if (kind === 'ai') cancelAiRun(); else if (kind === 'route') cancelRouteRun(); else cancelStepRun(); },
         onRetryBlock: (id) => { void retryStepBlockRef.current(id); },
         onUpdateSplitConfig: (id, patch) => {
           const sessionNow = sessionRef.current;
@@ -1529,7 +1529,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       setReadOnly(engine.isReadOnly());
       setCanvasStatus(engine.getCanvasStatus());
     },
-    [store, registry, handleEngineEvent, onOpenReadMode, setEditing, runAiNodeRef, runStepNodeRef, retryStepBlockRef, cancelAiRun, cancelStepRun, updateAiNodeText, updateAiNodeOutput],
+    [store, registry, handleEngineEvent, onOpenReadMode, setEditing, runAiNodeRef, runStepNodeRef, runRouteRef, retryStepBlockRef, cancelAiRun, cancelStepRun, cancelRouteRun, updateAiNodeText, updateAiNodeOutput],
   );
 
   useEffect(() => {

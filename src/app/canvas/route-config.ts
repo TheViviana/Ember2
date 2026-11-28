@@ -20,8 +20,18 @@ export interface RouteTarget {
   readonly count: number;
 }
 
-function nodeById(nodes: readonly RouteNodeLike[], id: string): RouteNodeLike | null {
-  return nodes.find((node) => node.id === id) ?? null;
+function asRecord(value: unknown): Readonly<Record<string, unknown>> | null {
+  return typeof value === 'object' && value !== null
+    ? (value as Readonly<Record<string, unknown>>)
+    : null;
+}
+
+function nodeById(nodes: readonly unknown[], id: string): RouteNodeLike | null {
+  for (const value of nodes) {
+    const node = asRecord(value);
+    if (node !== null && node.id === id) return node;
+  }
+  return null;
 }
 
 /**
@@ -29,14 +39,18 @@ function nodeById(nodes: readonly RouteNodeLike[], id: string): RouteNodeLike | 
  */
 export function collectRouteInputs(
   nodeId: string,
-  nodes: readonly RouteNodeLike[],
-  edges: readonly RouteEdgeLike[],
+  nodes: readonly unknown[],
+  edges: readonly unknown[],
 ): readonly string[] {
   const fragments: string[] = [];
   const seen = new Set<string>();
-  for (const edge of edges) {
-    if (edge.to?.nodeId !== nodeId) continue;
-    const sourceId = edge.from?.nodeId;
+  for (const value of edges) {
+    const edge = asRecord(value);
+    if (edge === null) continue;
+    const to = asRecord(edge.to);
+    if (to?.nodeId !== nodeId) continue;
+    const from = asRecord(edge.from);
+    const sourceId = from?.nodeId;
     if (typeof sourceId !== 'string' || sourceId === nodeId || seen.has(sourceId)) continue;
     const source = nodeById(nodes, sourceId);
     if (source === null || source.type !== 'text') continue;
@@ -49,13 +63,17 @@ export function collectRouteInputs(
 /** 直连出边上的唯一 text 目标；0 个或多于 1 个时 targetId=null。 */
 export function collectRouteTarget(
   nodeId: string,
-  nodes: readonly RouteNodeLike[],
-  edges: readonly RouteEdgeLike[],
+  nodes: readonly unknown[],
+  edges: readonly unknown[],
 ): RouteTarget {
   const targetIds = new Set<string>();
-  for (const edge of edges) {
-    if (edge.from?.nodeId !== nodeId) continue;
-    const targetId = edge.to?.nodeId;
+  for (const value of edges) {
+    const edge = asRecord(value);
+    if (edge === null) continue;
+    const from = asRecord(edge.from);
+    if (from?.nodeId !== nodeId) continue;
+    const to = asRecord(edge.to);
+    const targetId = to?.nodeId;
     if (typeof targetId !== 'string' || targetId === nodeId) continue;
     const target = nodeById(nodes, targetId);
     if (target === null || target.type !== 'text') continue;

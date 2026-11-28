@@ -5,6 +5,7 @@
  * 失败块在文档同步时按现存 nodeId 裁剪，避免手动删除后残留。
  */
 import type { SplitPreview } from './split-preview.ts';
+import type { RouteRunOutcome } from './route-node-run.ts';
 
 /** 分块运行态进度：只做 k/N 文本，不引入进度条。 */
 export interface StepProgressView {
@@ -14,6 +15,12 @@ export interface StepProgressView {
 
 export interface StepProgressUpdate extends StepProgressView {
   readonly nodeId: string;
+}
+
+/** 路由最近一次运行结果（瞬态，不落盘）。 */
+export interface RouteOutcomeUpdate {
+  readonly nodeId: string;
+  readonly outcome: RouteRunOutcome;
 }
 
 export interface CanvasTransientStore {
@@ -26,6 +33,9 @@ export interface CanvasTransientStore {
   /** 返回标记是否变化。 */
   setStepFailed(id: string, failed: boolean): boolean;
   readStepFailed(id: string): boolean;
+  /** route 运行结果：返回旧/新节点 id 供重绘。 */
+  setRouteOutcome(update: RouteOutcomeUpdate | null): readonly string[];
+  readRouteOutcome(id: string): RouteRunOutcome | null;
   /** 按现存节点 id 裁掉已删除块的失败标记。 */
   pruneFailedBlocks(existingIds: ReadonlySet<string>): void;
   clear(): void;
@@ -34,6 +44,7 @@ export interface CanvasTransientStore {
 export function createCanvasTransientStore(): CanvasTransientStore {
   let splitPreviews: ReadonlyMap<string, SplitPreview> = new Map();
   let stepProgress: StepProgressUpdate | null = null;
+  let routeOutcome: RouteOutcomeUpdate | null = null;
   const failedBlocks = new Set<string>();
 
   return {
@@ -74,6 +85,18 @@ export function createCanvasTransientStore(): CanvasTransientStore {
       return failedBlocks.has(id);
     },
 
+    setRouteOutcome(update: RouteOutcomeUpdate | null): readonly string[] {
+      const changed: string[] = [];
+      if (routeOutcome !== null) changed.push(routeOutcome.nodeId);
+      if (update !== null && !changed.includes(update.nodeId)) changed.push(update.nodeId);
+      routeOutcome = update;
+      return changed;
+    },
+
+    readRouteOutcome(id: string): RouteRunOutcome | null {
+      return routeOutcome !== null && routeOutcome.nodeId === id ? routeOutcome.outcome : null;
+    },
+
     pruneFailedBlocks(existingIds: ReadonlySet<string>): void {
       for (const id of failedBlocks) {
         if (!existingIds.has(id)) failedBlocks.delete(id);
@@ -83,6 +106,7 @@ export function createCanvasTransientStore(): CanvasTransientStore {
     clear(): void {
       splitPreviews = new Map();
       stepProgress = null;
+      routeOutcome = null;
       failedBlocks.clear();
     },
   };

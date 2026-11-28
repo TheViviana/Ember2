@@ -75,7 +75,8 @@ import { createCanvasNodeClassNames } from './node-class-names.ts';
 import { createDocPreviewRenderer } from './preview-dom.ts';
 import type { SplitPreview } from './split-preview.ts';
 import { countMergeInputs } from './split-node-execution.ts';
-import { createCanvasTransientStore, type StepProgressView } from './canvas-transient-store.ts';
+import { createCanvasTransientStore, type RouteOutcomeUpdate, type StepProgressView } from './canvas-transient-store.ts';
+import type { RouteRunOutcome } from './route-node-run.ts';
 import {
   createEmptyCanvasDocument,
   isLegacyCanvasText,
@@ -149,7 +150,8 @@ export interface CanvasEngineOptions {
   /** 分块/汇总节点：执行切分、逐块提炼或合并。 */
   readonly onRunSplit?: (id: string) => void;
   readonly onRunMerge?: (id: string) => void;
-  readonly onCancelRun?: (kind: 'ai' | 'step') => void;
+  readonly onRunRoute?: (id: string) => void;
+  readonly onCancelRun?: (kind: 'ai' | 'step' | 'route') => void;
   /** 分块节点内联配置：mode 切换与块大小循环（chunkChars=null 删除字段）。 */
   readonly onUpdateSplitConfig?: (
     id: string,
@@ -369,7 +371,7 @@ export class CanvasEngine {
       // CR-20261121-59：提示词右下角「开始」钮 → 所连 AI 节点执行。
       onRunPrompt: options.onRunPrompt,
       onUpdateAiText: options.onUpdateAiText, onRunAi: options.onRunAi, onUpdateAiOutput: options.onUpdateAiOutput,
-      onRunSplit: options.onRunSplit, onRunMerge: options.onRunMerge, onCancelRun: options.onCancelRun,
+      onRunSplit: options.onRunSplit, onRunMerge: options.onRunMerge, onRunRoute: options.onRunRoute, onCancelRun: options.onCancelRun,
       onUpdateSplitConfig: options.onUpdateSplitConfig,
       onOpenAiModel: (id) => this.emitEngineEvent({ kind: 'doubleClickNode', nodeId: id }),
       simpleClassNames: classNames.simple, aiClassNames: classNames.ai, stepClassNames: classNames.step,
@@ -1767,6 +1769,18 @@ export class CanvasEngine {
 
   readStepProgress(id: string): StepProgressView | null {
     return this.transient.readStepProgress(id);
+  }
+
+  /** M2-b：路由最近一次运行结果（瞬态，不入 schema、不落盘）。 */
+  setRouteOutcome(update: RouteOutcomeUpdate | null): void {
+    const changed = this.transient.setRouteOutcome(update);
+    if (!this.mounted || changed.length === 0) return;
+    for (const id of changed) this.dirtyNodeIds.add(id);
+    this.scheduleFrame();
+  }
+
+  readRouteOutcome(id: string): RouteRunOutcome | null {
+    return this.transient.readRouteOutcome(id);
   }
 
   /** B1：失败块持久标记（瞬态）；只重绘对应节点。 */

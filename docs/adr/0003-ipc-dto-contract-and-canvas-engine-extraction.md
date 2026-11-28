@@ -81,6 +81,19 @@
 
 两条提交必须各自可编译、测试通过（否则 bisect 与回滚失效）。review 时用 `git show --color-moved --color-moved-ws=allow-indentation-change` 区分纯移动与修改：跨文件搬方法缩进必变，缺这个参数会把纯移动显示成删除加新增。`git log --follow` 只跟单文件重命名，不能作为方法级移动的保障。若出现第二次同类重构，再考虑 PR 模板。
 
+### 棘轮上调记录（2026-11-28）
+
+决策二要求「预算只允许下调」，但自 `4ca6a6f` 起出现必须落在 engine 的增长。记录累计曲线，供后续审计：
+
+| 节点 | engine 行数 | 变更 | 理由 |
+|---|---|---|---|
+| 冻结基线（`4ca6a6f` 之前） | 2113 | — | 决策二冻结值 |
+| `4ca6a6f` | 2161 | +48（+55/−7） | 新增 edge `style` 与 `meta.aiContext` 的编排；方案口径记为 +49，按 git diff 实测净 +48 |
+| M1-c | 2162 | +1 | `ai.output` 选项透传到节点层，无可替代落点 |
+| M2-b | 2176 | +14 | 新增 `RouteRunOutcome` 瞬态与运行态字段；runner 不在 engine 内，只能由 engine 持有 |
+
+每次上调同步 `scripts/size-budget.json` 与 `tests/architecture/limits.json` 的 `target`/`frozenMax`，并在提交说明写明「为什么只能放在 engine」。除此之外仍沿用只降不升。
+
 ## 决策三：节点注册表继续暂缓，改为观测加覆盖断言
 
 [ADR 0002 决策二](0002-ipc-thickness-and-canvas-extension.md#L12-L18) 已明确暂缓注册表并给出触发条件。本决策不改变该结论，只把"采集漏改点"变成可执行流程：

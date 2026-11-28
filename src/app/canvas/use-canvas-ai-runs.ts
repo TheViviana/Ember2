@@ -33,6 +33,23 @@ import {
 import { createMergeNodeRunner } from './merge-node-run.ts';
 import { createSplitNodeRunner } from './split-node-run.ts';
 import { createSplitFailureCleanup, finishRetryBlock } from './split-failure-cleanup.ts';
+import { startChatSession } from '../../features/ai/chat-session.ts';
+import {
+  buildAiJudgeMessages,
+  collectRouteInputs,
+  collectRouteTarget,
+  parseAiJudgeResponse,
+} from './route-config.ts';
+import { runRouteNode } from './route-node-run.ts';
+
+function readRawNode(nodes: readonly unknown[], id: string): Record<string, unknown> | null {
+  for (const value of nodes) {
+    if (typeof value !== 'object' || value === null) continue;
+    const node = value as Record<string, unknown>;
+    if (node.id === id) return node;
+  }
+  return null;
+}
 
 export interface RunningAiState {
   readonly nodeId: string;
@@ -80,6 +97,9 @@ export interface CanvasAiRuns {
     options?: { readonly replace?: boolean },
   ) => Promise<void>;
   readonly cancelStepRun: () => void;
+  /** 路由节点：预检 → 判定 → 单条 label 写回；与 AI/分块共用单任务锁。 */
+  readonly runRoute: (nodeId: string) => Promise<void>;
+  readonly cancelRouteRun: () => void;
   /** 确认覆盖：带 replace:true 重跑；取消则零命令、零历史。 */
   readonly confirmSplitRerun: () => Promise<void>;
   readonly cancelSplitRerun: () => void;
@@ -93,6 +113,7 @@ export interface CanvasAiRuns {
     (kind: 'split' | 'merge', nodeId: string, options?: { readonly replace?: boolean }) => Promise<void> | void
   >;
   readonly retryStepBlockRef: RefObject<(blockId: string) => Promise<void> | void>;
+  readonly runRouteRef: RefObject<(nodeId: string) => Promise<void> | void>;
 }
 
 interface ActiveRunner {
@@ -106,6 +127,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
   const [retryConfirm, setRetryConfirm] = useState<RetryBlockConfirm | null>(null);
   const aiRunnerRef = useRef<ActiveRunner | null>(null);
   const stepRunnerRef = useRef<ActiveRunner | null>(null);
+  const routeRunnerRef = useRef<ActiveRunner | null>(null);
   const pendingSplitConflictRef = useRef<SplitRerunConflict | null>(null);
   const splitFailureCleanupRef = useRef(createSplitFailureCleanup());
   const { getEngine, readOnly, clearAiFlash, flashAiResult } = options;
@@ -146,7 +168,11 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
         pushNotice('画布只读，无法执行 AI 节点', 'warning');
         return;
       }
-      if (aiRunnerRef.current !== null || stepRunnerRef.current !== null) {
+      if (
+        aiRunnerRef.current !== null ||
+        stepRunnerRef.current !== null ||
+        routeRunnerRef.current !== null
+      ) {
         pushNotice('已有 AI 节点在执行，请先取消', 'warning');
         return;
       }
@@ -205,6 +231,139 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
     setStepProgress(null);
     runner.cancel();
   }, []);
+
+  const runRouteRef = useRef<(nodeId: string) => Promise<void> | void>(() => undefined);
+  const cancelRouteRun = useCallback((): void => {
+    const runner = routeRunnerRef.current;
+    if (runner === null) return;
+    routeRunnerRef.current = null;
+    setRunningAi(null);
+    runner.cancel();
+  }, []);
+
+  const runRoute = useCallback(
+    async (nodeId: string): Promise<void> => {
+      const engine = getEngine();
+      if (engine === null) return;
+      if (readOnly) {
+        pushNotice('画布只读，无法运行路由', 'warning');
+        return;
+      }
+      if (
+        aiRunnerRef.current !== null ||
+        stepRunnerRef.current !== null ||
+        routeRunnerRef.current !== null
+      ) {
+        pushNotice('已有 AI 节点在执行，请先取消', 'warning');
+        return;
+      }
+      clearAiFlash();
+      engine.setRouteOutcome(null);
+      const controller = new AbortController();
+      let judgeCancel: (() => void) | null = null;
+      const runner: ActiveRunner = {
+        cancel: () => {
+          controller.abort();
+          judgeCancel?.();
+        },
+      };
+      routeRunnerRef.current = runner;
+      setRunningAi({ nodeId, requestId: 'route' });
+      try {
+        const outcome = await runRouteNode(nodeId, {
+          isReadOnly: () => engine.isReadOnly(),
+          signal: controller.signal,
+          readNode: (id) => {
+            const node = readRawNode(engine.getDocument().nodes, id);
+            if (node === null || typeof node.id !== 'string') return null;
+            return {
+              id: node.id,
+              type: node.type,
+              label: node.label,
+              text: node.text,
+              match: node.match,
+              model: node.model,
+              dedupe: node.dedupe,
+            };
+          },
+          collectInputs: (id) => {
+            const doc = engine.getDocument();
+            return {
+              fragments: collectRouteInputs(id, doc.nodes, doc.edges),
+              targetId: collectRouteTarget(id, doc.nodes, doc.edges).targetId,
+            };
+          },
+          judgeByAi: (rule, fragments, model, signal) =>
+            new Promise((resolve) => {
+              if (signal?.aborted === true) {
+                resolve({ ok: false });
+                return;
+              }
+              const config = useAiChatStore.getState().config;
+              const messages = buildAiJudgeMessages(rule, fragments);
+              let full = '';
+              let settled = false;
+              const settle = (
+                value: { readonly ok: true; readonly hits: readonly number[] } | { readonly ok: false },
+              ): void => {
+                if (settled) return;
+                settled = true;
+                judgeCancel = null;
+                resolve(value);
+              };
+              const session = startChatSession(
+                {
+                  config: { ...config, model: model ?? config.model },
+                  messages: [
+                    { id: 'route-judge', role: 'user', content: messages.user, completed: true },
+                  ],
+                  system: messages.system,
+                },
+                {
+                  onDelta: (text) => {
+                    full = text;
+                  },
+                  onDone: () => {
+                    settle(
+                      signal?.aborted === true
+                        ? { ok: false }
+                        : parseAiJudgeResponse(full, fragments.length),
+                    );
+                  },
+                  onError: () => settle({ ok: false }),
+                },
+                {
+                  stream: (request, handlers) =>
+                    aiApi.chatStream(request, {
+                      onDelta: (event) => handlers.onDelta(event.text),
+                      onDone: () => handlers.onDone(),
+                      onError: (_error, event) => handlers.onError(event.code, event.message),
+                    }),
+                  cancel: (requestId) => {
+                    void aiApi.cancel(requestId).catch(() => undefined);
+                  },
+                },
+              );
+              judgeCancel = session.cancel;
+            }),
+          notice: (message) => pushNotice(message, 'warning'),
+          flash: (id, kind) =>
+            flashAiResult(engine, id, kind === 'ok' ? 'ok' : 'error'),
+          executeCommands: (commands) => {
+            engine.executeCommands(commands);
+          },
+        });
+        engine.setRouteOutcome({ nodeId, outcome });
+      } finally {
+        if (routeRunnerRef.current === runner) {
+          routeRunnerRef.current = null;
+          setRunningAi(null);
+        }
+      }
+    },
+    [clearAiFlash, flashAiResult, getEngine, readOnly],
+  );
+  runRouteRef.current = runRoute;
 
   const createSplitRunnerFor = useCallback(
     (engine: CanvasEngine, runNodeId: string, onCommitted?: () => void) =>
@@ -294,7 +453,11 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
         pushNotice('画布只读，无法执行节点', 'warning');
         return;
       }
-      if (stepRunnerRef.current !== null || aiRunnerRef.current !== null) {
+      if (
+        stepRunnerRef.current !== null ||
+        aiRunnerRef.current !== null ||
+        routeRunnerRef.current !== null
+      ) {
         pushNotice('已有 AI 节点在执行，请先取消', 'warning');
         return;
       }
@@ -360,7 +523,11 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
         pushNotice('画布只读，无法重试', 'warning');
         return;
       }
-      if (stepRunnerRef.current !== null || aiRunnerRef.current !== null) {
+      if (
+        stepRunnerRef.current !== null ||
+        aiRunnerRef.current !== null ||
+        routeRunnerRef.current !== null
+      ) {
         pushNotice('已有 AI 节点在执行，请先取消', 'warning');
         return;
       }
@@ -393,7 +560,11 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
         pushNotice('画布只读，无法重试', 'warning');
         return;
       }
-      if (stepRunnerRef.current !== null || aiRunnerRef.current !== null) {
+      if (
+        stepRunnerRef.current !== null ||
+        aiRunnerRef.current !== null ||
+        routeRunnerRef.current !== null
+      ) {
         pushNotice('已有 AI 节点在执行，请先取消', 'warning');
         return;
       }
@@ -426,6 +597,8 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
     cancelAiRun,
     runStepNode,
     cancelStepRun,
+    runRoute,
+    cancelRouteRun,
     confirmSplitRerun,
     cancelSplitRerun,
     retryStepBlock,
@@ -433,6 +606,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
     cancelRetryBlock,
     runAiNodeRef,
     runStepNodeRef,
+    runRouteRef,
     retryStepBlockRef,
   };
 }
