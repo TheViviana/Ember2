@@ -1239,7 +1239,9 @@
 
 /* 2026-11-28：分块 / 汇总节点——固定尺寸卡片，模式与块大小内联切换。 */
 .node[data-node-type='split'],
-.node[data-node-type='merge'] {
+.node[data-node-type='merge'],
+.node[data-node-type='route'],
+.node[data-node-type='fetch'] {
   display: block;
   padding: 0;
   overflow: visible;
@@ -1259,19 +1261,37 @@
   height: 160px;
 }
 
+/* route/fetch 与 node-layout 的固定尺寸常量一致；缺这段会让 DOM 停在 160×96，
+   端口圆点与命中锚点（320 边缘）错位，表现为「拉不出线」。 */
+.node[data-node-type='route'] {
+  width: 320px;
+  height: 170px;
+}
+
+.node[data-node-type='fetch'] {
+  width: 320px;
+  height: 150px;
+}
+
 /* 主题 §3.4：运行/失败只改 1px 边框语义，不做 2px 外描边或整块发光。 */
 .node[data-node-type='split'][data-ai-running='true'],
-.node[data-node-type='merge'][data-ai-running='true'] {
+.node[data-node-type='merge'][data-ai-running='true'],
+.node[data-node-type='route'][data-ai-running='true'],
+.node[data-node-type='fetch'][data-ai-running='true'] {
   border-color: var(--ember-ai-border);
 }
 
 .node[data-node-type='split'][data-ai-flash],
-.node[data-node-type='merge'][data-ai-flash] {
+.node[data-node-type='merge'][data-ai-flash],
+.node[data-node-type='route'][data-ai-flash],
+.node[data-node-type='fetch'][data-ai-flash] {
   border-color: var(--ember-ai);
 }
 
 .node[data-node-type='split'][data-ai-flash='error'],
-.node[data-node-type='merge'][data-ai-flash='error'] {
+.node[data-node-type='merge'][data-ai-flash='error'],
+.node[data-node-type='route'][data-ai-flash='error'],
+.node[data-node-type='fetch'][data-ai-flash='error'] {
   border-color: var(--ember-danger);
 }
 
