@@ -98,6 +98,8 @@ void test('输出超长：拒绝并提示', async () => {
   assert.match(result.notices[0] ?? '', /筛选结果超过 100000 字符/);
 });
 
+// 口径：runner 取消仍返回 failed/cancelled（与 plan §4.5 一致）；
+// UI 层对 cancelled 不展示状态、不记录可展示 outcome，所以场景日志里看到的是 [null]。
 void test('取消：不写、不闪、不新增历史', async () => {
   const controller = new AbortController();
   controller.abort();

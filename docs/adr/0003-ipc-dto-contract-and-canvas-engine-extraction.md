@@ -95,6 +95,8 @@
 
 每次上调同步 `scripts/size-budget.json` 与 `tests/architecture/limits.json` 的 `target`/`frozenMax`，并在提交说明写明「为什么只能放在 engine」。除此之外仍沿用只降不升。
 
+> 历史说明：`4ca6a6f` 时 `limits.json` 未同步至 2161（仍为 2162），M1-c 后对齐；上表按实际值记录，不回改历史数字。
+
 ## 决策三：节点注册表继续暂缓，改为观测加覆盖断言
 
 [ADR 0002 决策二](0002-ipc-thickness-and-canvas-extension.md#L12-L18) 已明确暂缓注册表并给出触发条件。本决策不改变该结论，只把"采集漏改点"变成可执行流程：
