@@ -256,7 +256,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
         return;
       }
       clearAiFlash();
-      engine.setRouteOutcome(null);
+      engine.setRunOutcome(null);
       const controller = new AbortController();
       const runner: ActiveRunner = { cancel: () => controller.abort() };
       routeRunnerRef.current = runner;
@@ -310,7 +310,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
               ? readRawNode(engine.getDocument().nodes, outcome.targetNodeId)
               : null;
           const targetLabel = typeof target?.label === 'string' ? target.label : undefined;
-          engine.setRouteOutcome({ nodeId, outcome, targetLabel });
+          engine.setRunOutcome({ nodeId, outcome, targetLabel });
         }
       } finally {
         if (routeRunnerRef.current === runner) {

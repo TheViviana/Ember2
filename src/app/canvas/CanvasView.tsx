@@ -101,6 +101,7 @@ import {
   type ConnectionMenuState,
 } from './CanvasMenus.tsx';
 import { useCanvasAiRuns } from './use-canvas-ai-runs.ts';
+import { dispatchNodeRun } from './node-run-dispatch.ts';
 import { startSplitPreviewProjection } from './split-preview-projection.ts';
 import { findPromptAiNode } from './ai-node-execution.ts';
 import type { MediaEntry } from '../../features/media/media-groups.ts';
@@ -1469,7 +1470,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         onUpdateAiText: updateAiNodeText,
         onUpdateAiOutput: updateAiNodeOutput,
         onRunAi: (id) => { void runAiNodeRef.current(id); },
-        onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); }, onRunRoute: (id) => { void runRouteRef.current(id); },
+        onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); }, onRunNode: (id, type) => { dispatchNodeRun(type, id, { route: (nodeId) => { void runRouteRef.current(nodeId); } }); },
         onUpdateRouteMatch: updateRouteMatch,
         onCancelRun: (kind) => { if (kind === 'ai') cancelAiRun(); else if (kind === 'route') cancelRouteRun(); else cancelStepRun(); },
         onRetryBlock: (id) => { void retryStepBlockRef.current(id); },

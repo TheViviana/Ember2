@@ -25,6 +25,46 @@ export interface RouteOutcomeUpdate {
   readonly targetLabel?: string;
 }
 
+/** fetch 失败原因；Rust 错误码在 runner 内收敛到这里。 */
+export type FetchFailureReason =
+  | 'readonly'
+  | 'no-url'
+  | 'invalid-url'
+  | 'no-target'
+  | 'blocked-host'
+  | 'redirect'
+  | 'timeout'
+  | 'too-large'
+  | 'http'
+  | 'network'
+  | 'type'
+  | 'encoding'
+  | 'empty'
+  | 'cancelled'
+  | 'apply';
+
+/** fetch 最近一次运行结果（瞬态，不落盘）。 */
+export type FetchRunOutcome =
+  | {
+      readonly kind: 'ok';
+      readonly targetNodeId: string;
+      /** 写入的字符数，供「已写入 12.4k 字」状态行使用。 */
+      readonly chars: number;
+      /** TS 层按 AI_RUN_MAX_CHARS 截断时为 true。 */
+      readonly truncated: boolean;
+    }
+  | { readonly kind: 'failed'; readonly reason: FetchFailureReason };
+
+export interface FetchOutcomeUpdate {
+  readonly nodeId: string;
+  readonly outcome: FetchRunOutcome;
+  /** 成功写入时的目标文本节点 label；其它情况缺省。 */
+  readonly targetLabel?: string;
+}
+
+/** 单槽运行结果的联合：route 与 fetch 共用，不新增 engine 状态字段。 */
+export type NodeRunOutcomeUpdate = RouteOutcomeUpdate | FetchOutcomeUpdate;
+
 export interface CanvasTransientStore {
   /** 返回需要重绘的节点 id（新增/移除都算）。 */
   setSplitPreviews(previews: ReadonlyMap<string, SplitPreview>): readonly string[];
@@ -35,9 +75,9 @@ export interface CanvasTransientStore {
   /** 返回标记是否变化。 */
   setStepFailed(id: string, failed: boolean): boolean;
   readStepFailed(id: string): boolean;
-  /** route 运行结果：返回旧/新节点 id 供重绘。 */
-  setRouteOutcome(update: RouteOutcomeUpdate | null): readonly string[];
-  readRouteOutcome(id: string): RouteOutcomeUpdate | null;
+  /** 单槽运行结果（route/fetch）：返回旧/新节点 id 供重绘。 */
+  setRunOutcome(update: NodeRunOutcomeUpdate | null): readonly string[];
+  readRunOutcome(id: string): NodeRunOutcomeUpdate | null;
   /** 按现存节点 id 裁掉已删除块的失败标记。 */
   pruneFailedBlocks(existingIds: ReadonlySet<string>): void;
   clear(): void;
@@ -46,7 +86,7 @@ export interface CanvasTransientStore {
 export function createCanvasTransientStore(): CanvasTransientStore {
   let splitPreviews: ReadonlyMap<string, SplitPreview> = new Map();
   let stepProgress: StepProgressUpdate | null = null;
-  let routeOutcome: RouteOutcomeUpdate | null = null;
+  let runOutcome: NodeRunOutcomeUpdate | null = null;
   const failedBlocks = new Set<string>();
 
   return {
@@ -87,16 +127,16 @@ export function createCanvasTransientStore(): CanvasTransientStore {
       return failedBlocks.has(id);
     },
 
-    setRouteOutcome(update: RouteOutcomeUpdate | null): readonly string[] {
+    setRunOutcome(update: NodeRunOutcomeUpdate | null): readonly string[] {
       const changed: string[] = [];
-      if (routeOutcome !== null) changed.push(routeOutcome.nodeId);
+      if (runOutcome !== null) changed.push(runOutcome.nodeId);
       if (update !== null && !changed.includes(update.nodeId)) changed.push(update.nodeId);
-      routeOutcome = update;
+      runOutcome = update;
       return changed;
     },
 
-    readRouteOutcome(id: string): RouteOutcomeUpdate | null {
-      return routeOutcome !== null && routeOutcome.nodeId === id ? routeOutcome : null;
+    readRunOutcome(id: string): NodeRunOutcomeUpdate | null {
+      return runOutcome !== null && runOutcome.nodeId === id ? runOutcome : null;
     },
 
     pruneFailedBlocks(existingIds: ReadonlySet<string>): void {
@@ -108,7 +148,7 @@ export function createCanvasTransientStore(): CanvasTransientStore {
     clear(): void {
       splitPreviews = new Map();
       stepProgress = null;
-      routeOutcome = null;
+      runOutcome = null;
       failedBlocks.clear();
     },
   };

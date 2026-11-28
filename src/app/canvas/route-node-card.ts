@@ -4,7 +4,7 @@
  */
 import type { CanvasRouteMatch } from '#canvas-format';
 import { parseKeywordRule } from './route-config.ts';
-import type { RouteOutcomeUpdate } from './canvas-transient-store.ts';
+import type { NodeRunOutcomeUpdate } from './canvas-transient-store.ts';
 
 export interface RouteNodeCardClassNames {
   readonly root: string;
@@ -26,7 +26,7 @@ export interface RouteNodeCardView {
   readonly model?: string;
   readonly dedupe?: boolean;
   /** 最近一次运行结果（瞬态）；null/缺省时状态行隐藏。 */
-  readonly outcome?: RouteOutcomeUpdate | null;
+  readonly outcome?: NodeRunOutcomeUpdate | null;
 }
 
 export interface RouteNodeCard {
@@ -88,7 +88,7 @@ export function createRouteNodeCard(options: RouteNodeCardOptions): RouteNodeCar
   let running = false;
   let currentMatch: CanvasRouteMatch = 'keyword';
   let currentModel: string | undefined;
-  let currentOutcome: RouteOutcomeUpdate | null = null;
+  let currentOutcome: NodeRunOutcomeUpdate | null = null;
 
   if (typeof mode.addEventListener === 'function') {
     mode.addEventListener('click', (event) => {

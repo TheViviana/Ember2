@@ -92,10 +92,13 @@
 | M1-c | 2162 | +1 | `ai.output` 选项透传到节点层，无可替代落点 |
 | M2-b | 2176 | +14 | 新增 `RouteRunOutcome` 瞬态与运行态字段；runner 不在 engine 内，只能由 engine 持有 |
 | M2-c | 2182 | +6 | 路由卡片 chip 接线与运行结果读取透传；卡片逻辑在 `route-node-card.ts`，engine 只做转调 |
+| M3-pre | 2184 | +2 | 运行结果单槽泛化为 route/fetch 联合；`onRunRoute` 改为 `onRunNode(id, type)` 分派，fetch 未接入 |
 
 每次上调同步 `scripts/size-budget.json` 与 `tests/architecture/limits.json` 的 `target`/`frozenMax`，并在提交说明写明「为什么只能放在 engine」。除此之外仍沿用只降不升。
 
 > 历史说明：`4ca6a6f` 时 `limits.json` 未同步至 2161（仍为 2162），M1-c 后对齐；上表按实际值记录，不回改历史数字。
+
+> 技术债：engine 已连续五次上调（2113→2161→2162→2176→2182→2184）。把运行态/锁提取到独立模块列为 1.5.0 候选技术债；M3 阶段不为此单独重构或发版。
 
 ## 决策三：节点注册表继续暂缓，改为观测加覆盖断言
 

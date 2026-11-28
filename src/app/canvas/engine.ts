@@ -77,7 +77,7 @@ import type { SplitPreview } from './split-preview.ts';
 import { countMergeInputs } from './split-node-execution.ts';
 import {
   createCanvasTransientStore,
-  type RouteOutcomeUpdate,
+  type NodeRunOutcomeUpdate,
   type StepProgressView,
 } from './canvas-transient-store.ts';
 import {
@@ -88,6 +88,7 @@ import {
   type CanvasDocument,
 } from './format.ts';
 import type { CanvasAiOutput, CanvasCommand, CanvasNodeInput, CanvasSchemaIssue } from '#canvas-format';
+import type { CanvasNodeType } from '#canvas-format';
 import {
   collectNodeSnapshots,
   createCanvasSelectAllSelection,
@@ -153,7 +154,8 @@ export interface CanvasEngineOptions {
   /** 分块/汇总节点：执行切分、逐块提炼或合并。 */
   readonly onRunSplit?: (id: string) => void;
   readonly onRunMerge?: (id: string) => void;
-  readonly onRunRoute?: (id: string) => void;
+  /** M3-pre：节点类型分派入口；route 由 Card 触发，fetch 在 M3-node 接入。 */
+  readonly onRunNode?: (id: string, type: CanvasNodeType) => void;
   /** M2-c：路由模式 chip 点击循环 keyword ↔ ai。 */
   readonly onUpdateRouteMatch?: (id: string, match: 'keyword' | 'ai') => void;
   readonly onCancelRun?: (kind: 'ai' | 'step' | 'route') => void;
@@ -372,12 +374,12 @@ export class CanvasEngine {
       readSplitPreview: (id) => this.readSplitPreview(id),
       readStepProgress: (id) => this.readStepProgress(id),
       readStepFailed: (id) => this.readStepFailed(id),
-      readRouteOutcome: (id) => this.readRouteOutcome(id),
+      readRunOutcome: (id) => this.readRunOutcome(id),
       readDocLinkCounts: options.readDocLinkCounts,
       // CR-20261121-59：提示词右下角「开始」钮 → 所连 AI 节点执行。
       onRunPrompt: options.onRunPrompt,
       onUpdateAiText: options.onUpdateAiText, onRunAi: options.onRunAi, onUpdateAiOutput: options.onUpdateAiOutput,
-      onRunSplit: options.onRunSplit, onRunMerge: options.onRunMerge, onRunRoute: options.onRunRoute, onUpdateRouteMatch: options.onUpdateRouteMatch, onCancelRun: options.onCancelRun,
+      onRunSplit: options.onRunSplit, onRunMerge: options.onRunMerge, onRunNode: options.onRunNode, onUpdateRouteMatch: options.onUpdateRouteMatch, onCancelRun: options.onCancelRun,
       onUpdateSplitConfig: options.onUpdateSplitConfig,
       onOpenAiModel: (id) => this.emitEngineEvent({ kind: 'doubleClickNode', nodeId: id }),
       simpleClassNames: classNames.simple, aiClassNames: classNames.ai, stepClassNames: classNames.step,
@@ -1777,16 +1779,16 @@ export class CanvasEngine {
     return this.transient.readStepProgress(id);
   }
 
-  /** M2-b：路由最近一次运行结果（瞬态，不入 schema、不落盘）。 */
-  setRouteOutcome(update: RouteOutcomeUpdate | null): void {
-    const changed = this.transient.setRouteOutcome(update);
+  /** M3-pre：route/fetch 共用的单槽运行结果（瞬态，不入 schema、不落盘）。 */
+  setRunOutcome(update: NodeRunOutcomeUpdate | null): void {
+    const changed = this.transient.setRunOutcome(update);
     if (!this.mounted || changed.length === 0) return;
     for (const id of changed) this.dirtyNodeIds.add(id);
     this.scheduleFrame();
   }
 
-  readRouteOutcome(id: string): RouteOutcomeUpdate | null {
-    return this.transient.readRouteOutcome(id);
+  readRunOutcome(id: string): NodeRunOutcomeUpdate | null {
+    return this.transient.readRunOutcome(id);
   }
 
   /** B1：失败块持久标记（瞬态）；只重绘对应节点。 */

@@ -84,7 +84,7 @@ function createLayer(
     readSplitPreview?: (id: string) => SplitPreview | null;
     readStepProgress?: (id: string) => StepProgressView | null;
     readStepFailed?: (id: string) => boolean;
-    readRouteOutcome?: (id: string) => RouteOutcomeUpdate | null;
+    readRunOutcome?: (id: string) => RouteOutcomeUpdate | null;
   } = {},
 ) {
   const parent = world.getWorldElement() as unknown as NodeLayerParent;
@@ -476,7 +476,7 @@ void test('AI 卡片：aiOutput 投影到输出 chip，缺省为文本', () => {
 void test('路由卡片：标题、模式、规则条数、上游段数占位与命中状态行', () => {
   const world = fakeWorld();
   const layer = createLayer(world, {
-    readRouteOutcome: (id) =>
+    readRunOutcome: (id) =>
       id === 'r'
         ? {
             nodeId: 'r',

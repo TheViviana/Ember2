@@ -18,7 +18,7 @@ import {
   type CanvasNodeView,
 } from './node-layout.ts';
 import { mediaLoadErrorMessage } from '../../features/media/media-playback.ts';
-import type { CanvasAiOutput } from '#canvas-format';
+import type { CanvasAiOutput, CanvasNodeType } from '#canvas-format';
 import { createRouteNodeCard, type RouteNodeCard } from './route-node-card.ts';
 import {
   CARD_TAG_LIMIT,
@@ -42,7 +42,7 @@ import {
   type StepProgressView,
 } from './step-node-card.ts';
 import type { SplitPreview } from './split-preview.ts';
-import type { RouteOutcomeUpdate } from './canvas-transient-store.ts';
+import type { NodeRunOutcomeUpdate } from './canvas-transient-store.ts';
 
 /** 只要求 append：真实世界层与测试替身都满足。 */
 export interface NodeLayerParent {
@@ -152,11 +152,11 @@ export interface NodeLayerOptions {
   /** 分块/汇总节点：执行切分、逐块提炼或合并。 */
   readonly onRunSplit?: (id: string) => void;
   readonly onRunMerge?: (id: string) => void;
-  readonly onRunRoute?: (id: string) => void;
+  readonly onRunNode?: (id: string, type: CanvasNodeType) => void;
   /** M2-c：路由模式 chip 循环 keyword ↔ ai。 */
   readonly onUpdateRouteMatch?: (id: string, match: 'keyword' | 'ai') => void;
-  /** M2-c：路由最近一次运行结果（瞬态）；缺省 null → 状态行隐藏。 */
-  readonly readRouteOutcome?: (id: string) => RouteOutcomeUpdate | null;
+  /** M3-pre：route/fetch 共用的单槽运行结果（瞬态）；缺省 null → 状态行隐藏。 */
+  readonly readRunOutcome?: (id: string) => NodeRunOutcomeUpdate | null;
   readonly onCancelRun?: (kind: 'ai' | 'step' | 'route') => void;
   /** 分块节点内联配置：mode 切换与块大小循环；chunkChars=null 删除字段（按预算自动）。 */
   readonly onUpdateSplitConfig?: (
@@ -1181,7 +1181,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         id: node.id,
         classNames: stepClassNames,
         createElement: createChild,
-        onRun: (id) => options.onRunRoute?.(id),
+        onRun: (id) => options.onRunNode?.(id, 'route'),
         onUpdateMatch: (id, match) => options.onUpdateRouteMatch?.(id, match),
         onOpenModel: (id) => options.onOpenAiModel?.(id),
         onCancel: () => options.onCancelRun?.('route'),
@@ -1196,7 +1196,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         match: node.routeMatch,
         model: node.aiModel,
         dedupe: node.routeDedupe,
-        outcome: options.readRouteOutcome?.(node.id) ?? null,
+        outcome: options.readRunOutcome?.(node.id) ?? null,
       },
       aiRunning === node.id,
     );
