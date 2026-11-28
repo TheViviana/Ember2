@@ -94,6 +94,7 @@
 | M2-c | 2182 | +6 | 路由卡片 chip 接线与运行结果读取透传；卡片逻辑在 `route-node-card.ts`，engine 只做转调 |
 | M3-pre | 2184 | +2 | 运行结果单槽泛化为 route/fetch 联合；`onRunRoute` 改为 `onRunNode(id, type)` 分派，fetch 未接入 |
 | M3-node | 2184 | +0 | fetch 复用 M3-pre 的 `onRunNode` 与单槽；engine 只转调，卡片与 runner 在独立文件 |
+| 1.4.0 fix | 2166 | -18 | `hitTestPort` 抽为 `node-layout.ts::hitTestPortAt` 纯函数，engine 只转调并可单测 |
 
 每次上调同步 `scripts/size-budget.json` 与 `tests/architecture/limits.json` 的 `target`/`frozenMax`，并在提交说明写明「为什么只能放在 engine」。除此之外仍沿用只降不升。
 

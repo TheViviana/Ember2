@@ -17,6 +17,7 @@ import { isCanvasNodeType, MAX_NODE_DIMENSION, type CanvasAiOutput, type CanvasN
 import type { CanvasDocument } from './format.ts';
 import { mergeOutputKind } from './split-node-execution.ts';
 import type { Point, Rect, ViewportTransform } from './viewport.ts';
+import { PORT_HALF_HIT } from './consts.ts';
 
 /**
  * 节点盒尺寸（世界单位，scale = 1 时即 CSS px）。
@@ -394,6 +395,31 @@ export function nodeScreenRect(node: CanvasNodeView, transform: ViewportTransfor
     right: topLeft.x + size.w * transform.scale,
     bottom: topLeft.y + size.h * transform.scale,
   };
+}
+
+/** 端口命中：默认 in 左 / out 右，热区 ±PORT_HALF_HIT（纯函数，engine 与测试共用）。 */
+export interface PortHit {
+  readonly nodeId: string;
+  readonly portId: 'in' | 'out';
+  readonly dir: 'in' | 'out';
+}
+
+export function hitTestPortAt(
+  nodes: readonly CanvasNodeView[],
+  transform: ViewportTransform,
+  point: Point,
+): PortHit | null {
+  for (const node of nodes) {
+    const rect = nodeScreenRect(node, transform);
+    const cy = (rect.top + rect.bottom) / 2;
+    if (Math.abs(point.x - rect.left) <= PORT_HALF_HIT && Math.abs(point.y - cy) <= PORT_HALF_HIT) {
+      return { nodeId: node.id, portId: 'in', dir: 'in' };
+    }
+    if (Math.abs(point.x - rect.right) <= PORT_HALF_HIT && Math.abs(point.y - cy) <= PORT_HALF_HIT) {
+      return { nodeId: node.id, portId: 'out', dir: 'out' };
+    }
+  }
+  return null;
 }
 
 /** 节点命中优先级高于连线；同层重叠时取 nodes 数组靠后者（DOM 绘制顺序更靠上）。 */

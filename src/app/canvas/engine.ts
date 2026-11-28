@@ -52,6 +52,7 @@ import {
   extractNodes,
   extractNodeViews,
   hitTestNodes,
+  hitTestPortAt,
   isFixedSizeNodeKind,
   isNodeContentMode,
   marqueeNodeIds,
@@ -214,7 +215,7 @@ export type CanvasEngineEvent =
     };
 
 // CR-20261119-11：常量归 consts.ts，消除与 resize-math.ts 的 ESM 循环。
-import { PORT_HALF_HIT, RESIZE_HANDLE_HIT } from './consts.ts';
+import { RESIZE_HANDLE_HIT } from './consts.ts';
 import { cursorForResizeDir, resolveResizeZone, type ResizeDir } from './resize-math.ts';
 
 /** CSS Modules 的索引签名在 noUncheckedIndexedAccess 下是 string | undefined。 */
@@ -932,26 +933,7 @@ export class CanvasEngine {
 
   /** C0-D：默认端口位置（in 左 / out 右），热区 ±PORT_HALF_HIT。 */
   private hitTestPort(point: Point): CanvasPortHit | null {
-    for (const node of this.nodeViews) {
-      const rect = nodeScreenRect(node, this.transform);
-      const cxIn = rect.left;
-      // N3 修正：端口纵向中点跟随节点实际屏幕高度（含显式 h）。
-      const cy = (rect.top + rect.bottom) / 2;
-      if (
-        Math.abs(point.x - cxIn) <= PORT_HALF_HIT &&
-        Math.abs(point.y - cy) <= PORT_HALF_HIT
-      ) {
-        return { nodeId: node.id, portId: 'in', dir: 'in' };
-      }
-      const cxOut = rect.right;
-      if (
-        Math.abs(point.x - cxOut) <= PORT_HALF_HIT &&
-        Math.abs(point.y - cy) <= PORT_HALF_HIT
-      ) {
-        return { nodeId: node.id, portId: 'out', dir: 'out' };
-      }
-    }
-    return null;
+    return hitTestPortAt(this.nodeViews, this.transform, point);
   }
 
   /**

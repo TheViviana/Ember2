@@ -137,7 +137,15 @@ export function createAddRouteNodeCommand(
   y: number,
   label = '路由节点',
 ): CanvasCommand {
-  const node: CanvasNodeInput = { id: makeNodeId(), x, y, type: 'route', label, match: 'keyword' };
+  const node: CanvasNodeInput = {
+    id: makeNodeId(),
+    x,
+    y,
+    type: 'route',
+    label,
+    match: 'keyword',
+    ports: createConnectionNodePorts(),
+  };
   return { kind: 'addNode', node };
 }
 
@@ -147,7 +155,14 @@ export function createAddFetchNodeCommand(
   y: number,
   label = '抓取节点',
 ): CanvasCommand {
-  const node: CanvasNodeInput = { id: makeNodeId(), x, y, type: 'fetch', label };
+  const node: CanvasNodeInput = {
+    id: makeNodeId(),
+    x,
+    y,
+    type: 'fetch',
+    label,
+    ports: createConnectionNodePorts(),
+  };
   return { kind: 'addNode', node };
 }
 
