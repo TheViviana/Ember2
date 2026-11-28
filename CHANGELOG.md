@@ -5,6 +5,33 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.4.0] - 2026-11-28
+
+### Added
+
+- 连线样式：可设置连线类型、箭头、颜色与走线方式
+- 画布 AI 上下文：画布级 AI 上下文可在 AI 节点中复用
+- AI 节点结构化输出：可切换「文本 / JSON / 表格」；JSON 解析失败时写入原文并提示
+- 路由节点：按关键词或 AI 判定筛选上游文本，去重后拼接写入目标节点
+- 网页抓取节点：输入 HTTPS URL，抓取正文并转为 Markdown 写入文本节点
+
+### Changed
+
+- 画布格式升至 v4，变更为新增路由、网页抓取两种节点类型（连线样式与 AI 上下文在 v3 下即有效，不触发升版）
+- 新增 `web_fetch` 命令：仅 HTTPS，经 Rust 侧 SSRF 防护（禁私网/回环、手动重定向、解压后限 10 MiB）
+
+### Upgrade Notes
+
+- 旧画布可正常读入，首次保存后写为 v4
+- **升级不可逆**：保存为 v4 的画布无法再用 1.3.x 及更早版本编辑；旧版打开会报 `E_UNSUPPORTED_VERSION` 并提示版本不支持，画布不会载入
+- 若不希望升级，打开画布后不要保存
+
+### Known Limitations
+
+- 网页抓取仅支持 UTF-8 页面；显式非 UTF-8（如 `charset=gbk`）返回错误
+- 网页抓取不支持登录态、Cookie、POST、JSON API、RSS、定时轮询
+- HTML 表格降级为纯文本；图片仅保留 alt 文本
+
 ## [1.3.0] - 2026-11-28
 
 ### Added
