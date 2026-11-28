@@ -33,14 +33,12 @@ import {
 import { createMergeNodeRunner } from './merge-node-run.ts';
 import { createSplitNodeRunner } from './split-node-run.ts';
 import { createSplitFailureCleanup, finishRetryBlock } from './split-failure-cleanup.ts';
-import { startChatSession } from '../../features/ai/chat-session.ts';
 import {
-  buildAiJudgeMessages,
   collectRouteInputs,
   collectRouteTarget,
-  parseAiJudgeResponse,
 } from './route-config.ts';
 import { runRouteNode } from './route-node-run.ts';
+import { createRouteAiJudge } from './route-ai-judge.ts';
 
 function readRawNode(nodes: readonly unknown[], id: string): Record<string, unknown> | null {
   for (const value of nodes) {
@@ -260,13 +258,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
       clearAiFlash();
       engine.setRouteOutcome(null);
       const controller = new AbortController();
-      let judgeCancel: (() => void) | null = null;
-      const runner: ActiveRunner = {
-        cancel: () => {
-          controller.abort();
-          judgeCancel?.();
-        },
-      };
+      const runner: ActiveRunner = { cancel: () => controller.abort() };
       routeRunnerRef.current = runner;
       setRunningAi({ nodeId, requestId: 'route' });
       try {
@@ -293,59 +285,18 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
               targetId: collectRouteTarget(id, doc.nodes, doc.edges).targetId,
             };
           },
-          judgeByAi: (rule, fragments, model, signal) =>
-            new Promise((resolve) => {
-              if (signal?.aborted === true) {
-                resolve({ ok: false });
-                return;
-              }
-              const config = useAiChatStore.getState().config;
-              const messages = buildAiJudgeMessages(rule, fragments);
-              let full = '';
-              let settled = false;
-              const settle = (
-                value: { readonly ok: true; readonly hits: readonly number[] } | { readonly ok: false },
-              ): void => {
-                if (settled) return;
-                settled = true;
-                judgeCancel = null;
-                resolve(value);
-              };
-              const session = startChatSession(
-                {
-                  config: { ...config, model: model ?? config.model },
-                  messages: [
-                    { id: 'route-judge', role: 'user', content: messages.user, completed: true },
-                  ],
-                  system: messages.system,
-                },
-                {
-                  onDelta: (text) => {
-                    full = text;
-                  },
-                  onDone: () => {
-                    settle(
-                      signal?.aborted === true
-                        ? { ok: false }
-                        : parseAiJudgeResponse(full, fragments.length),
-                    );
-                  },
-                  onError: () => settle({ ok: false }),
-                },
-                {
-                  stream: (request, handlers) =>
-                    aiApi.chatStream(request, {
-                      onDelta: (event) => handlers.onDelta(event.text),
-                      onDone: () => handlers.onDone(),
-                      onError: (_error, event) => handlers.onError(event.code, event.message),
-                    }),
-                  cancel: (requestId) => {
-                    void aiApi.cancel(requestId).catch(() => undefined);
-                  },
-                },
-              );
-              judgeCancel = session.cancel;
-            }),
+          judgeByAi: createRouteAiJudge({
+            readConfig: () => useAiChatStore.getState().config,
+            stream: (request, handlers) =>
+              aiApi.chatStream(request, {
+                onDelta: (event) => handlers.onDelta(event.text),
+                onDone: () => handlers.onDone(),
+                onError: (_error, event) => handlers.onError(event.code, event.message),
+              }),
+            cancel: (requestId) => {
+              void aiApi.cancel(requestId).catch(() => undefined);
+            },
+          }),
           notice: (message) => pushNotice(message, 'warning'),
           flash: (id, kind) =>
             flashAiResult(engine, id, kind === 'ok' ? 'ok' : 'error'),
