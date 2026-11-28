@@ -42,6 +42,7 @@ import {
   createAddDocumentNodeCommand,
   createAddMediaNodeCommand,
   createAddMergeNodeCommand,
+  createAddRouteNodeCommand,
   createAddSplitNodeCommand,
   createAddTextNodeCommand,
   createConnectNewNodeCommands,
@@ -835,6 +836,10 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           if (worldPt !== null) commands.push(createAddMergeNodeCommand(worldPt.x, worldPt.y));
           break;
         }
+        case 'addRoute': {
+          if (worldPt !== null) commands.push(createAddRouteNodeCommand(worldPt.x, worldPt.y));
+          break;
+        }
         case 'createArticle': {
           if (tgt.kind === 'contextMenu' && 'screenPoint' in tgt) {
             void createEmptyArticleAt(tgt.screenPoint, null);
@@ -1293,7 +1298,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
     chooseText: chooseConnectionText,
     chooseAi: chooseConnectionAi,
     chooseSplit: chooseConnectionSplit,
-    chooseMerge: chooseConnectionMerge,
+    chooseMerge: chooseConnectionMerge, chooseRoute: chooseConnectionRoute,
     chooseDoc: chooseConnectionDoc,
   } = useConnectionNodeChoice(connectionMenu, commitConnectionNode);
 
@@ -1959,6 +1964,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           onChooseAi={chooseConnectionAi}
           onChooseSplit={chooseConnectionSplit}
           onChooseMerge={chooseConnectionMerge}
+          onChooseRoute={chooseConnectionRoute}
           onChooseArticle={chooseConnectionArticle}
           docTree={docTree}
           onPickDoc={chooseConnectionDoc}

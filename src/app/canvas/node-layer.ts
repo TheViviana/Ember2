@@ -19,6 +19,8 @@ import {
 } from './node-layout.ts';
 import { mediaLoadErrorMessage } from '../../features/media/media-playback.ts';
 import type { CanvasAiOutput } from '#canvas-format';
+import { createRouteNodeCard, type RouteNodeCard } from './route-node-card.ts';
+import { pushNotice } from '../stores/notice-store.ts';
 import {
   CARD_TAG_LIMIT,
   deriveSummaryFallback,
@@ -364,6 +366,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   >();
   const aiParts = new Map<string, AiNodeCard>();
   const stepParts = new Map<string, StepNodeCard>();
+  const routeParts = new Map<string, RouteNodeCard>();
 
   /** 12px 细线节点图标（innerHTML 一次性注入静态串；假元素无 innerHTML 时安全跳过）。 */
   const NODE_ICON_HTML: Record<'text' | 'prompt' | 'ai', string> = {
@@ -427,6 +430,10 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   const clearStep = (id: string): void => {
     stepParts.get(id)?.root.remove();
     stepParts.delete(id);
+  };
+  const clearRoute = (id: string): void => {
+    routeParts.get(id)?.root.remove();
+    routeParts.delete(id);
   };
   /* CR-20261121-45 外标题：卡片外左上标注（文档=文档名；媒体=自定义名；缩放补偿 ≥11px 屏幕） */
   const labelEls = new Map<string, HTMLElement>();
@@ -1161,6 +1168,33 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     );
   };
 
+  /** M2-a：路由卡片骨架；M2-b 接执行链、M2-c 补 chip 与命中状态。 */
+  const renderRouteCard = (item: HTMLElement, node: CanvasNodeView): void => {
+    let card = routeParts.get(node.id);
+    if (card === undefined) {
+      card = createRouteNodeCard({
+        id: node.id,
+        match: node.routeMatch,
+        classNames: stepClassNames,
+        createElement: createChild,
+        onRun: () => pushNotice('执行链未接入', 'info'),
+        onCancel: () => undefined,
+      });
+      routeParts.set(node.id, card);
+      item.append(card.root);
+    }
+    card.update(
+      {
+        id: node.id,
+        text: node.promptText,
+        match: node.routeMatch,
+        model: node.aiModel,
+        dedupe: node.routeDedupe,
+      },
+      false,
+    );
+  };
+
   /** 媒体节点：文章式顶部信息 + 内表面预览 + 外轮廓页脚；保留音视频播放交互。 */
   const renderMedia = (item: HTMLElement, node: CanvasNodeView): void => {
     const media = node.media;
@@ -1267,6 +1301,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearSimple(node.id);
             clearAi(node.id);
             clearStep(node.id);
+            clearRoute(node.id);
             item.dataset.nodeType = 'media';
           }
           renderMedia(item, node);
@@ -1277,6 +1312,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearSimple(node.id);
             clearAi(node.id);
             clearStep(node.id);
+            clearRoute(node.id);
             item.dataset.nodeType = 'document';
           }
           renderDocument(item, node, transform, viewport);
@@ -1287,6 +1323,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearDoc(node.id);
             clearSimple(node.id);
             clearStep(node.id);
+            clearRoute(node.id);
             item.dataset.nodeType = 'ai';
             delete item.dataset.empty;
             delete item.dataset.mediaKind;
@@ -1301,6 +1338,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearDoc(node.id);
             clearAi(node.id);
             clearStep(node.id);
+            clearRoute(node.id);
             item.dataset.nodeType = 'prompt';
             delete item.dataset.empty;
             delete item.dataset.mediaKind;
@@ -1317,6 +1355,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearSimple(node.id);
             clearAi(node.id);
             clearStep(node.id);
+            clearRoute(node.id);
             item.dataset.nodeType = stepKind;
             delete item.dataset.empty;
             delete item.dataset.mediaKind;
@@ -1324,11 +1363,27 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             placeholderEls.delete(node.id);
           }
           renderStepCard(item, node, stepKind);
+        } else if (node.kind === 'route') {
+          if (item.dataset.nodeType !== 'route') {
+            if (item.textContent !== '') item.textContent = '';
+            clearMedia(node.id);
+            clearDoc(node.id);
+            clearSimple(node.id);
+            clearAi(node.id);
+            clearStep(node.id);
+            item.dataset.nodeType = 'route';
+            delete item.dataset.empty;
+            delete item.dataset.mediaKind;
+            placeholderEls.get(node.id)?.remove();
+            placeholderEls.delete(node.id);
+          }
+          renderRouteCard(item, node);
         } else {
           if (item.dataset.nodeType === 'media') clearMedia(node.id);
           if (item.dataset.nodeType === 'document') clearDoc(node.id);
           if (item.dataset.nodeType === 'ai') clearAi(node.id);
           clearStep(node.id);
+          clearRoute(node.id);
           delete item.dataset.nodeType;
           delete item.dataset.mediaKind;
           // CR-20261121-59：组节点保持纯标签渲染；自由文本走卡片结构（小标题+内容+渐隐）。
@@ -1398,6 +1453,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         clearSimple(id);
         clearAi(id);
         clearStep(id);
+        clearRoute(id);
         labelEls.get(id)?.remove();
         labelEls.delete(id);
         placeholderEls.get(id)?.remove();

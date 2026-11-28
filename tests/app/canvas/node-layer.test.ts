@@ -471,6 +471,51 @@ void test('AI 卡片：aiOutput 投影到输出 chip，缺省为文本', () => {
   assert.equal(secondHeader?.children[1]?.dataset.output, 'text');
 });
 
+void test('路由卡片：标题、模式、规则条数与上游段数占位', () => {
+  const world = fakeWorld();
+  const layer = createLayer(world);
+  layer.setNodes(
+    [
+      {
+        type: 'route',
+        id: 'r',
+        label: '路由',
+        x: 0,
+        y: 0,
+        kind: 'route',
+        promptText: '成本,预算',
+        routeMatch: 'keyword',
+        routeDedupe: true,
+      },
+      {
+        type: 'route',
+        id: 'a',
+        label: '路由',
+        x: 200,
+        y: 0,
+        kind: 'route',
+        promptText: '判断相关性',
+        routeMatch: 'ai',
+        aiModel: 'gpt-5',
+      },
+    ],
+    createViewportTransform(),
+  );
+  const keywordCard = world.element.children[0]?.children[0]?.children[0];
+  const keywordHeader = keywordCard?.children[0];
+  assert.equal(keywordHeader?.children[0]?.textContent, '路由');
+  assert.equal(keywordHeader?.children[1]?.textContent, '关键词');
+  assert.equal(keywordHeader?.children[2]?.textContent, '未选择模型');
+  assert.equal(keywordHeader?.children[3]?.attributes['aria-label'], '运行路由');
+  assert.equal(keywordCard?.children[1]?.children[0]?.textContent, '上游 — 段 · 规则 2 条 · 去重');
+
+  const aiCard = world.element.children[0]?.children[1]?.children[0];
+  const aiHeader = aiCard?.children[0];
+  assert.equal(aiHeader?.children[1]?.textContent, 'AI 判定');
+  assert.equal(aiHeader?.children[2]?.textContent, 'gpt-5');
+  assert.equal(aiCard?.children[1]?.children[0]?.textContent, '上游 — 段 · AI 判定');
+});
+
 void test('汇总卡片：输出到 document 时显示撤销提示，非 document 时隐藏', () => {
   const world = fakeWorld();
   let outputsToDocument = true;

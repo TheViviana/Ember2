@@ -343,8 +343,8 @@ void test('CR-20261121-53：ai/prompt 节点透出 type/kind/aiModel/promptText�
   assert.deepEqual(views[4], { type: 'text', id: 't1', label: '正文', x: 4, y: 4 });
 });
 
-void test('CanvasNodeView.type：保留八种白名单类型，缺失类型沿用文本卡片兜底', () => {
-  const types = ['document', 'media', 'text', 'group', 'ai', 'prompt', 'split', 'merge'] as const;
+void test('CanvasNodeView.type：保留九种白名单类型，缺失类型沿用文本卡片兜底', () => {
+  const types = ['document', 'media', 'text', 'group', 'ai', 'prompt', 'split', 'merge', 'route'] as const;
   const views = extractNodeViews(types.map((type, index) => ({ id: type, type, x: index, y: 0 })));
   assert.deepEqual(views.map((view) => view.type), types);
   assert.equal(extractNodeViews([{ id: 'legacy', x: 0, y: 0 }])[0]?.type, 'text');

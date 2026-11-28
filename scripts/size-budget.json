@@ -3,8 +3,8 @@
   "files": [
     { "path": "src/features/board/BoardView.tsx", "budget": 2152 },
     { "path": "src/app/canvas/engine.ts", "budget": 2162 },
-    { "path": "src/app/canvas/CanvasView.tsx", "budget": 2069 },
-    { "path": "src/app/canvas/node-layer.ts", "budget": 1488 },
+    { "path": "src/app/canvas/CanvasView.tsx", "budget": 2075 },
+    { "path": "src/app/canvas/node-layer.ts", "budget": 1544 },
     { "path": "src/features/board/network.ts", "budget": 760 }
   ]
 }

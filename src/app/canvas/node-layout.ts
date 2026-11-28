@@ -42,11 +42,16 @@ export const SPLIT_NODE_WIDTH = 320;
 export const SPLIT_NODE_HEIGHT = 180;
 export const MERGE_NODE_WIDTH = 320;
 export const MERGE_NODE_HEIGHT = 160;
+/** 路由节点：模式/规则摘要 + 状态行的固定卡片。 */
+export const ROUTE_NODE_WIDTH = 320;
+export const ROUTE_NODE_HEIGHT = 170;
 
-export type FixedSizeNodeKind = 'ai' | 'prompt' | 'split' | 'merge';
+export type FixedSizeNodeKind = 'ai' | 'prompt' | 'split' | 'merge' | 'route';
 
 export function isFixedSizeNodeKind(kind: string | undefined): kind is FixedSizeNodeKind {
-  return kind === 'ai' || kind === 'prompt' || kind === 'split' || kind === 'merge';
+  return (
+    kind === 'ai' || kind === 'prompt' || kind === 'split' || kind === 'merge' || kind === 'route'
+  );
 }
 
 /**
@@ -84,6 +89,7 @@ export function nodeSizeOf(node: {
   if (node.kind === 'prompt') return { w: PROMPT_NODE_WIDTH, h: PROMPT_NODE_HEIGHT };
   if (node.kind === 'split') return { w: SPLIT_NODE_WIDTH, h: SPLIT_NODE_HEIGHT };
   if (node.kind === 'merge') return { w: MERGE_NODE_WIDTH, h: MERGE_NODE_HEIGHT };
+  if (node.kind === 'route') return { w: ROUTE_NODE_WIDTH, h: ROUTE_NODE_HEIGHT };
   return {
     w: validNodeDimension(node.w) ?? NODE_WIDTH,
     h: node.h !== undefined
@@ -131,6 +137,10 @@ export interface CanvasNodeView {
   readonly splitMode?: 'split' | 'refine';
   /** split 节点目标块大小（字符）；缺省时按 provider 预算决定。 */
   readonly chunkChars?: number;
+  /** route 节点判定方式；缺省视为 keyword。 */
+  readonly routeMatch?: 'keyword' | 'ai';
+  /** route 节点是否去重；缺省 false。 */
+  readonly routeDedupe?: boolean;
   /** 分块子块元数据：仅 split 生成的 text 块携带。 */
   readonly chunkIndex?: number;
   readonly sourceNodeId?: string;
@@ -260,14 +270,21 @@ export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasN
       raw.type === 'document' && typeof raw.docPath === 'string' && raw.docPath !== ''
         ? raw.docPath
         : null;
-    // ai/prompt/split/merge 节点视图字段（text 可为空串，占位由渲染层判定）。
+    // ai/prompt/split/merge/route 节点视图字段（text 可为空串，占位由渲染层判定）。
     const kind =
-      raw.type === 'ai' || raw.type === 'prompt' || raw.type === 'split' || raw.type === 'merge'
+      raw.type === 'ai' ||
+      raw.type === 'prompt' ||
+      raw.type === 'split' ||
+      raw.type === 'merge' ||
+      raw.type === 'route'
         ? raw.type
         : null;
     const group = raw.type === 'group' ? true : null;
     const aiModel =
-      (raw.type === 'ai' || raw.type === 'split' || raw.type === 'merge') &&
+      (raw.type === 'ai' ||
+        raw.type === 'split' ||
+        raw.type === 'merge' ||
+        raw.type === 'route') &&
       typeof raw.model === 'string' &&
       raw.model !== ''
         ? raw.model
@@ -280,6 +297,9 @@ export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasN
       raw.type === 'split' && typeof raw.chunkChars === 'number' && Number.isFinite(raw.chunkChars)
         ? raw.chunkChars
         : null;
+    const routeMatch =
+      raw.type === 'route' && raw.match === 'ai' ? ('ai' as const) : null;
+    const routeDedupe = raw.type === 'route' && raw.dedupe === true ? true : null;
     const chunkIndex =
       raw.type === 'text' && typeof raw.chunkIndex === 'number' && Number.isInteger(raw.chunkIndex)
         ? raw.chunkIndex
@@ -298,6 +318,8 @@ export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasN
       ...(promptText === null ? {} : { promptText }),
       ...(splitMode === null ? {} : { splitMode }),
       ...(chunkChars === null ? {} : { chunkChars }),
+      ...(routeMatch === null ? {} : { routeMatch }),
+      ...(routeDedupe === null ? {} : { routeDedupe }),
       ...(chunkIndex === null ? {} : { chunkIndex }),
       ...(sourceNodeId === null ? {} : { sourceNodeId }),
     };

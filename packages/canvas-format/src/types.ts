@@ -116,6 +116,21 @@ export interface CanvasMergeNode extends CanvasNodeBase {
   readonly model?: string;
 }
 
+/** 路由判定方式：关键词包含匹配，或 AI 逐段判定。 */
+export type CanvasRouteMatch = 'keyword' | 'ai';
+
+export interface CanvasRouteNode extends CanvasNodeBase {
+  readonly type: 'route';
+  /** 规则正文：keyword=换行/逗号分隔关键词；ai=自然语言判定说明。 */
+  readonly text?: string;
+  /** 判定方式；缺省 keyword。 */
+  readonly match?: CanvasRouteMatch;
+  /** ai 判定选用的模型；keyword 模式忽略。 */
+  readonly model?: string;
+  /** 命中段拼接前按归一化文本去重；缺省 false。 */
+  readonly dedupe?: boolean;
+}
+
 export type CanvasNode =
   | CanvasDocumentNode
   | CanvasMediaNode
@@ -124,7 +139,8 @@ export type CanvasNode =
   | CanvasAiNode
   | CanvasPromptNode
   | CanvasSplitNode
-  | CanvasMergeNode;
+  | CanvasMergeNode
+  | CanvasRouteNode;
 
 /** 连线样式（纯渲染提示）：缺省键 = 实线 / 单向 / 默认色 / 曲线。 */
 export type CanvasEdgeLine = 'solid' | 'dashed';
@@ -185,7 +201,7 @@ export interface CanvasNodeInput {
   readonly y: number;
   readonly w?: number;
   readonly h?: number;
-  readonly type?: 'document' | 'media' | 'text' | 'group' | 'ai' | 'prompt' | 'split' | 'merge';
+  readonly type?: 'document' | 'media' | 'text' | 'group' | 'ai' | 'prompt' | 'split' | 'merge' | 'route';
   readonly ports?: readonly CanvasPortInput[];
   readonly label?: string;
   readonly parentId?: string;
@@ -194,6 +210,8 @@ export interface CanvasNodeInput {
   readonly mode?: CanvasSplitMode;
   readonly chunkChars?: number;
   readonly output?: CanvasAiOutput;
+  readonly match?: CanvasRouteMatch;
+  readonly dedupe?: boolean;
   readonly [key: string]: unknown;
 }
 
@@ -234,9 +252,9 @@ export type CanvasCommand =
         readonly docPath?: string | null;
         readonly w?: number | null;
         readonly h?: number | null;
-        /** ai/prompt 节点正文；null 删除字段。 */
+        /** ai/prompt/split/merge/route 节点正文；null 删除字段。 */
         readonly text?: string | null;
-        /** CR-20261121-53：ai 节点选用模型；null 删除字段（未选择）。 */
+        /** CR-20261121-53：ai/split/merge/route 节点选用模型；null 删除字段（未选择）。 */
         readonly model?: string | null;
         /** split 节点的分块方式；null 删除字段（缺省 split）。 */
         readonly mode?: CanvasSplitMode | null;
@@ -244,6 +262,10 @@ export type CanvasCommand =
         readonly chunkChars?: number | null;
         /** ai 节点的输出形态；null 删除字段（缺省 text）。 */
         readonly output?: CanvasAiOutput | null;
+        /** route 节点的判定方式；null 删除字段（缺省 keyword）。 */
+        readonly match?: CanvasRouteMatch | null;
+        /** route 节点是否按归一化文本去重；null 删除字段（缺省 false）。 */
+        readonly dedupe?: boolean | null;
       };
     };
 

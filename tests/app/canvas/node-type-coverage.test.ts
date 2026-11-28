@@ -216,6 +216,28 @@ const COVERAGE: Readonly<Record<CanvasNodeType, Readonly<Record<Touchpoint, Land
       note: '右键/拉线菜单「汇总节点」；节点菜单含选择模型与执行',
     },
   },
+  route: {
+    schema: {
+      files: ['packages/canvas-format/src/types.ts', 'packages/canvas-format/src/document.ts'],
+      note: 'CanvasRouteNode：text/match/model/dedupe；match/dedupe 仅 route，text/model 归属扩为 route',
+    },
+    projection: {
+      files: ['src/app/canvas/node-layout.ts'],
+      note: 'extractNodeViews 写入 kind=route、routeMatch/routeDedupe 与 promptText/aiModel；固定尺寸 ROUTE_NODE_WIDTH/HEIGHT',
+    },
+    factory: {
+      files: ['src/app/canvas/canvas-interactions.ts'],
+      note: 'createAddRouteNodeCommand（默认 match=keyword）；拉线落空菜单可新建并连边',
+    },
+    render: {
+      files: ['src/app/canvas/route-node-card.ts', 'src/app/canvas/node-layer.ts'],
+      note: '路由卡片：模式/规则摘要 + 运行钮；M2-a 运行钮提示「执行链未接入」',
+    },
+    menu: {
+      files: ['src/app/canvas/CanvasMenus.tsx'],
+      note: '右键/拉线菜单「路由节点」；执行项待 M2-b 解禁',
+    },
+  },
 };
 
 void test('每个画布节点类型都声明了五个触点', () => {

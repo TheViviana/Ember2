@@ -26,8 +26,8 @@ export interface CanvasMenu {
   readonly nodeLabel: string | null;
   /** 原始节点类型：用于区分文本正文编辑与独立标题改名。 */
   readonly nodeType: string | null;
-  /** CR-20261121-53：右键命中节点的种类（ai/prompt/split/merge），null=其他。 */
-  readonly nodeKind: 'ai' | 'prompt' | 'split' | 'merge' | null;
+  /** CR-20261121-53：右键命中节点的种类（ai/prompt/split/merge/route），null=其他。 */
+  readonly nodeKind: 'ai' | 'prompt' | 'split' | 'merge' | 'route' | null;
   /** 右键命中连线时的原始 label（null=非连线）。 */
   readonly edgeLabel: string | null;
   /** 右键命中连线时的归一后样式（null=非连线）。 */
@@ -245,6 +245,23 @@ export function CanvasContextMenu({
                 </Icon>
               </span>
               新建汇总节点
+              <MenuNote reason={disabledReason} />
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.contextMenuItem}
+              onClick={() => onAction('addRoute')}
+              disabled={disabled}
+            >
+              <span className={styles.menuIcon} aria-hidden="true">
+                <Icon size={12} viewBox="0 0 12 12">
+                  <path d="M1.5 3h3.5l2 3h3.5M1.5 9h3.5l2-3" />
+                </Icon>
+              </span>
+              新建路由节点
               <MenuNote reason={disabledReason} />
             </button>
           </li>
@@ -527,6 +544,7 @@ export interface CanvasConnectionMenuProps {
   readonly onChooseAi: () => void;
   readonly onChooseSplit: () => void;
   readonly onChooseMerge: () => void;
+  readonly onChooseRoute: () => void;
   /** 用户 2026-11-23：直接新建空文章（库根）并连边。 */
   readonly onChooseArticle: () => void;
   readonly docTree: readonly TreeNode[];
@@ -544,6 +562,7 @@ export function CanvasConnectionMenu({
   onChooseAi,
   onChooseSplit,
   onChooseMerge,
+  onChooseRoute,
   onChooseArticle,
   docTree,
   onPickDoc,
@@ -627,6 +646,18 @@ export function CanvasConnectionMenu({
           disabled={readOnly}
         >
           新建汇总节点
+          <MenuNote reason={disabledReason} />
+        </button>
+      </li>
+      <li>
+        <button
+          type="button"
+          role="menuitem"
+          className={styles.contextMenuItem}
+          onClick={onChooseRoute}
+          disabled={readOnly}
+        >
+          新建路由节点
           <MenuNote reason={disabledReason} />
         </button>
       </li>

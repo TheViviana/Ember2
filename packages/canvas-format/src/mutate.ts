@@ -27,12 +27,18 @@ type MutableChanges = {
   chunkChars?: number | null;
   /** ai 节点的输出形态；null=缺省 text。 */
   output?: CanvasAiOutput | null;
+  /** route 节点的判定方式；null=缺省 keyword。 */
+  match?: 'keyword' | 'ai' | null;
+  /** route 节点是否去重；null=缺省 false。 */
+  dedupe?: boolean | null;
 };
 const TEXT_CHANGE_KEYS = ['label', 'docPath', 'text', 'model'] as const;
 const SIZE_CHANGE_KEYS = ['w', 'h'] as const;
 const MODE_CHANGE_KEYS = ['mode'] as const;
 const CHUNK_CHANGE_KEYS = ['chunkChars'] as const;
 const OUTPUT_CHANGE_KEYS = ['output'] as const;
+const MATCH_CHANGE_KEYS = ['match'] as const;
+const DEDUPE_CHANGE_KEYS = ['dedupe'] as const;
 
 interface Draft {
   nodes: unknown[];
@@ -342,13 +348,15 @@ function applyUpdateNode(draft: Draft, command: RawRecord, commandIndex: number)
     key === 'model' ||
     key === 'mode' ||
     key === 'chunkChars' ||
-    key === 'output';
+    key === 'output' ||
+    key === 'match' ||
+    key === 'dedupe';
   if (keys.length === 0 || !keys.every(isAllowedKey)) {
     return failure(
       commandIndex,
       'E_MUTATE_COMMAND',
       changesPath,
-      'updateNode.changes 至少含一个 label/docPath/w/h/text/model/mode/chunkChars/output，且不得夹带其他键',
+      'updateNode.changes 至少含一个 label/docPath/w/h/text/model/mode/chunkChars/output/match/dedupe，且不得夹带其他键',
     );
   }
 
@@ -422,6 +430,34 @@ function applyUpdateNode(draft: Draft, command: RawRecord, commandIndex: number)
       "output 只能是 'text'、'json'、'table' 或 null",
     );
   }
+  for (const key of MATCH_CHANGE_KEYS) {
+    if (!hasOwn(changes, key)) continue;
+    const value = changes[key];
+    if (value === null || value === 'keyword' || value === 'ai') {
+      updates.match = value;
+      continue;
+    }
+    return failure(
+      commandIndex,
+      'E_MUTATE_COMMAND',
+      `${changesPath}/${key}`,
+      "match 只能是 'keyword'、'ai' 或 null",
+    );
+  }
+  for (const key of DEDUPE_CHANGE_KEYS) {
+    if (!hasOwn(changes, key)) continue;
+    const value = changes[key];
+    if (value === null || typeof value === 'boolean') {
+      updates.dedupe = value;
+      continue;
+    }
+    return failure(
+      commandIndex,
+      'E_MUTATE_COMMAND',
+      `${changesPath}/${key}`,
+      'dedupe 只能是 boolean 或 null',
+    );
+  }
 
   const index = findNodeIndex(draft.nodes, id);
   if (index < 0) {
@@ -475,6 +511,24 @@ function applyUpdateNode(draft: Draft, command: RawRecord, commandIndex: number)
     if (value === null) {
       delete next[key];
     } else if (typeof value === 'string') {
+      next[key] = value;
+    }
+  }
+  for (const key of MATCH_CHANGE_KEYS) {
+    if (!hasOwn(changes, key)) continue;
+    const value = updates[key];
+    if (value === null) {
+      delete next[key];
+    } else if (typeof value === 'string') {
+      next[key] = value;
+    }
+  }
+  for (const key of DEDUPE_CHANGE_KEYS) {
+    if (!hasOwn(changes, key)) continue;
+    const value = updates[key];
+    if (value === null) {
+      delete next[key];
+    } else if (typeof value === 'boolean') {
       next[key] = value;
     }
   }

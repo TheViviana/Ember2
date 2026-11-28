@@ -233,35 +233,60 @@ function inspectNode(value: unknown, index: number, issues: CanvasSchemaIssue[])
   if (type === 'media' && raw.kind !== 'image' && raw.kind !== 'audio' && raw.kind !== 'video' && raw.kind !== 'doc') {
     issues.push(makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/kind`, 'media 节点 kind 非法', { node: state }));
   }
-  // ai/split/merge 的 model、ai/prompt/split/merge 的 text——形状校验 + 禁止跨类型携带。
-  const carriesModel = type === 'ai' || type === 'split' || type === 'merge';
-  const carriesText = type === 'ai' || type === 'prompt' || type === 'split' || type === 'merge';
+  // ai/split/merge/route 的 model、ai/prompt/split/merge/route 的 text——形状校验 + 禁止跨类型携带。
+  const carriesModel = type === 'ai' || type === 'split' || type === 'merge' || type === 'route';
+  const carriesText = type === 'ai' || type === 'prompt' || type === 'split' || type === 'merge' || type === 'route';
   if (carriesModel && hasOwn(raw, 'model') && typeof raw.model !== 'string') {
     issues.push(
-      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/model`, 'ai/split/merge 节点 model 若存在必须是字符串', {
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/model`, 'ai/split/merge/route 节点 model 若存在必须是字符串', {
         node: state,
       }),
     );
   }
   if (!carriesModel && hasOwn(raw, 'model')) {
     issues.push(
-      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/model`, '非 ai/split/merge 节点禁止携带 model', {
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/model`, '非 ai/split/merge/route 节点禁止携带 model', {
         node: state,
       }),
     );
   }
   if (carriesText && hasOwn(raw, 'text') && typeof raw.text !== 'string') {
     issues.push(
-      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/text`, 'ai/prompt/split/merge 节点 text 若存在必须是字符串', {
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/text`, 'ai/prompt/split/merge/route 节点 text 若存在必须是字符串', {
         node: state,
       }),
     );
   }
   if (!carriesText && hasOwn(raw, 'text')) {
     issues.push(
-      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/text`, '非 ai/prompt/split/merge 节点禁止携带 text', {
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/text`, '非 ai/prompt/split/merge/route 节点禁止携带 text', {
         node: state,
       }),
+    );
+  }
+  // match/dedupe 仅属于 route。
+  if (type === 'route' && hasOwn(raw, 'match') && raw.match !== 'keyword' && raw.match !== 'ai') {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/match`, "route 节点 match 必须是 'keyword' 或 'ai'", {
+        node: state,
+      }),
+    );
+  }
+  if (type !== 'route' && hasOwn(raw, 'match')) {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/match`, '非 route 节点禁止携带 match', { node: state }),
+    );
+  }
+  if (type === 'route' && hasOwn(raw, 'dedupe') && typeof raw.dedupe !== 'boolean') {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/dedupe`, 'route 节点 dedupe 若存在必须是 boolean', {
+        node: state,
+      }),
+    );
+  }
+  if (type !== 'route' && hasOwn(raw, 'dedupe')) {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/dedupe`, '非 route 节点禁止携带 dedupe', { node: state }),
     );
   }
   // output 仅属于 ai；缺省 text。

@@ -131,6 +131,16 @@ export function createAddMergeNodeCommand(
   return { kind: 'addNode', node };
 }
 
+/** 路由节点：按关键词或 AI 判定筛选上游文本并写回唯一目标。 */
+export function createAddRouteNodeCommand(
+  x: number,
+  y: number,
+  label = '路由节点',
+): CanvasCommand {
+  const node: CanvasNodeInput = { id: makeNodeId(), x, y, type: 'route', label, match: 'keyword' };
+  return { kind: 'addNode', node };
+}
+
 /** 分块节点内联配置；chunkChars=null 删除字段（按 provider 预算自动）。 */
 export function createUpdateSplitConfigCommand(
   id: string,
