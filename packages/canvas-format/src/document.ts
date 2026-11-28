@@ -331,6 +331,20 @@ function inspectNode(value: unknown, index: number, issues: CanvasSchemaIssue[])
       }),
     );
   }
+  // url 仅属于 fetch；存在时必须是非空字符串。协议与主机策略不在 schema 校验，
+  // 否则手写 http:// 会让整幅画布进 R8 只读；运行时预检 + Rust 强制。
+  if (type === 'fetch' && hasOwn(raw, 'url') && nonEmptyString(raw.url) === null) {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/url`, 'fetch 节点 url 若存在必须是非空字符串', {
+        node: state,
+      }),
+    );
+  }
+  if (type !== 'fetch' && hasOwn(raw, 'url')) {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/url`, '非 fetch 节点禁止携带 url', { node: state }),
+    );
+  }
   // 分块子块元数据：仅 text 节点可携带，chunkIndex/sourceNodeId 成对出现。
   const carriesChunkMeta = type === 'text';
   const hasChunkIndex = hasOwn(raw, 'chunkIndex');

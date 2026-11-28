@@ -45,12 +45,20 @@ export const MERGE_NODE_HEIGHT = 160;
 /** 路由节点：模式/规则摘要 + 状态行的固定卡片。 */
 export const ROUTE_NODE_WIDTH = 320;
 export const ROUTE_NODE_HEIGHT = 170;
+/** 抓取节点：URL 输入 + 状态行。 */
+export const FETCH_NODE_WIDTH = 320;
+export const FETCH_NODE_HEIGHT = 150;
 
-export type FixedSizeNodeKind = 'ai' | 'prompt' | 'split' | 'merge' | 'route';
+export type FixedSizeNodeKind = 'ai' | 'prompt' | 'split' | 'merge' | 'route' | 'fetch';
 
 export function isFixedSizeNodeKind(kind: string | undefined): kind is FixedSizeNodeKind {
   return (
-    kind === 'ai' || kind === 'prompt' || kind === 'split' || kind === 'merge' || kind === 'route'
+    kind === 'ai' ||
+    kind === 'prompt' ||
+    kind === 'split' ||
+    kind === 'merge' ||
+    kind === 'route' ||
+    kind === 'fetch'
   );
 }
 
@@ -90,6 +98,7 @@ export function nodeSizeOf(node: {
   if (node.kind === 'split') return { w: SPLIT_NODE_WIDTH, h: SPLIT_NODE_HEIGHT };
   if (node.kind === 'merge') return { w: MERGE_NODE_WIDTH, h: MERGE_NODE_HEIGHT };
   if (node.kind === 'route') return { w: ROUTE_NODE_WIDTH, h: ROUTE_NODE_HEIGHT };
+  if (node.kind === 'fetch') return { w: FETCH_NODE_WIDTH, h: FETCH_NODE_HEIGHT };
   return {
     w: validNodeDimension(node.w) ?? NODE_WIDTH,
     h: node.h !== undefined
@@ -141,6 +150,8 @@ export interface CanvasNodeView {
   readonly routeMatch?: 'keyword' | 'ai';
   /** route 节点是否去重；缺省 false。 */
   readonly routeDedupe?: boolean;
+  /** fetch 节点目标 URL；缺省视为未填写。 */
+  readonly fetchUrl?: string;
   /** 分块子块元数据：仅 split 生成的 text 块携带。 */
   readonly chunkIndex?: number;
   readonly sourceNodeId?: string;
@@ -276,7 +287,8 @@ export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasN
       raw.type === 'prompt' ||
       raw.type === 'split' ||
       raw.type === 'merge' ||
-      raw.type === 'route'
+      raw.type === 'route' ||
+      raw.type === 'fetch'
         ? raw.type
         : null;
     const group = raw.type === 'group' ? true : null;
@@ -300,6 +312,8 @@ export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasN
     const routeMatch =
       raw.type === 'route' && raw.match === 'ai' ? ('ai' as const) : null;
     const routeDedupe = raw.type === 'route' && raw.dedupe === true ? true : null;
+    const fetchUrl =
+      raw.type === 'fetch' && typeof raw.url === 'string' && raw.url !== '' ? raw.url : null;
     const chunkIndex =
       raw.type === 'text' && typeof raw.chunkIndex === 'number' && Number.isInteger(raw.chunkIndex)
         ? raw.chunkIndex
@@ -320,6 +334,7 @@ export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasN
       ...(chunkChars === null ? {} : { chunkChars }),
       ...(routeMatch === null ? {} : { routeMatch }),
       ...(routeDedupe === null ? {} : { routeDedupe }),
+      ...(fetchUrl === null ? {} : { fetchUrl }),
       ...(chunkIndex === null ? {} : { chunkIndex }),
       ...(sourceNodeId === null ? {} : { sourceNodeId }),
     };

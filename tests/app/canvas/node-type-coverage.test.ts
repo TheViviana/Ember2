@@ -235,7 +235,32 @@ const COVERAGE: Readonly<Record<CanvasNodeType, Readonly<Record<Touchpoint, Land
     },
     menu: {
       files: ['src/app/canvas/CanvasMenus.tsx'],
-      note: '右键/拉线菜单「路由节点」；执行项待 M2-b 解禁',
+      note: '右键/拉线菜单「路由节点」；节点菜单含执行/取消执行',
+    },
+  },
+  fetch: {
+    schema: {
+      files: ['packages/canvas-format/src/types.ts', 'packages/canvas-format/src/document.ts'],
+      note: 'CanvasFetchNode：url 仅 fetch 且存在时非空字符串；协议/主机不在 schema 校验',
+    },
+    projection: {
+      files: ['src/app/canvas/node-layout.ts'],
+      note: 'extractNodeViews 写入 kind=fetch 与 fetchUrl；固定尺寸 FETCH_NODE_WIDTH/HEIGHT',
+    },
+    factory: {
+      files: [
+        'src/app/canvas/canvas-interactions.ts',
+        'src/app/canvas/use-connection-node-choice.ts',
+      ],
+      note: 'createAddFetchNodeCommand / chooseFetch；拉线落空菜单可新建并连边',
+    },
+    render: {
+      files: ['src/app/canvas/fetch-node-card.ts', 'src/app/canvas/node-layer.ts'],
+      note: '抓取卡片：URL 输入 + 运行钮 + 最近一次结果状态行',
+    },
+    menu: {
+      files: ['src/app/canvas/CanvasMenus.tsx'],
+      note: '右键/拉线菜单「抓取节点」；节点菜单含执行/取消执行',
     },
   },
 };

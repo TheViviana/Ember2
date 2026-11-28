@@ -8,6 +8,7 @@ import type { CanvasNodeType } from '#canvas-format';
 
 export interface NodeRunHandlers {
   readonly route?: (id: string) => void;
+  readonly fetch?: (id: string) => void;
 }
 
 export function dispatchNodeRun(
@@ -15,9 +16,17 @@ export function dispatchNodeRun(
   id: string,
   handlers: NodeRunHandlers,
 ): boolean {
-  if (type !== 'route') return false;
-  const run = handlers.route;
-  if (run === undefined) return false;
-  run(id);
-  return true;
+  if (type === 'route') {
+    const run = handlers.route;
+    if (run === undefined) return false;
+    run(id);
+    return true;
+  }
+  if (type === 'fetch') {
+    const run = handlers.fetch;
+    if (run === undefined) return false;
+    run(id);
+    return true;
+  }
+  return false;
 }

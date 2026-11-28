@@ -20,6 +20,7 @@ import {
 import { mediaLoadErrorMessage } from '../../features/media/media-playback.ts';
 import type { CanvasAiOutput, CanvasNodeType } from '#canvas-format';
 import { createRouteNodeCard, type RouteNodeCard } from './route-node-card.ts';
+import { createFetchNodeCard, type FetchNodeCard, type FetchNodeCardClassNames } from './fetch-node-card.ts';
 import {
   CARD_TAG_LIMIT,
   deriveSummaryFallback,
@@ -42,7 +43,7 @@ import {
   type StepProgressView,
 } from './step-node-card.ts';
 import type { SplitPreview } from './split-preview.ts';
-import type { NodeRunOutcomeUpdate } from './canvas-transient-store.ts';
+import type { FetchOutcomeUpdate, NodeRunOutcomeUpdate } from './canvas-transient-store.ts';
 
 /** 只要求 append：真实世界层与测试替身都满足。 */
 export interface NodeLayerParent {
@@ -130,7 +131,7 @@ export interface NodeLayerOptions {
   readonly mediaClassNames?: NodeMediaClassNames;
   /** P6-C1-C：媒体内部元素工厂；缺省 `document.createElement`。 */
   readonly createChildElement?: (
-    tagName: 'img' | 'span' | 'div' | 'audio' | 'video' | 'button' | 'textarea',
+    tagName: 'img' | 'span' | 'div' | 'audio' | 'video' | 'button' | 'textarea' | 'input',
   ) => HTMLElement;
   /** CR-20261119-05：文档节点内部元素类名；缺省为固定字符串（测试用）。 */
   readonly docClassNames?: NodeDocClassNames;
@@ -155,9 +156,13 @@ export interface NodeLayerOptions {
   readonly onRunNode?: (id: string, type: CanvasNodeType) => void;
   /** M2-c：路由模式 chip 循环 keyword ↔ ai。 */
   readonly onUpdateRouteMatch?: (id: string, match: 'keyword' | 'ai') => void;
+  /** M3：fetch 卡片部件类名；缺省复用 step 样式并单独提供 URL 输入框类名。 */
+  readonly fetchClassNames?: FetchNodeCardClassNames;
+  /** fetch 节点 URL 提交（失焦或 Enter）；返回是否接受。 */
+  readonly onUpdateFetchUrl?: (id: string, url: string) => void;
   /** M3-pre：route/fetch 共用的单槽运行结果（瞬态）；缺省 null → 状态行隐藏。 */
   readonly readRunOutcome?: (id: string) => NodeRunOutcomeUpdate | null;
-  readonly onCancelRun?: (kind: 'ai' | 'step' | 'route') => void;
+  readonly onCancelRun?: (kind: 'ai' | 'step' | 'route' | 'fetch') => void;
   /** 分块节点内联配置：mode 切换与块大小循环；chunkChars=null 删除字段（按预算自动）。 */
   readonly onUpdateSplitConfig?: (
     id: string,
@@ -258,7 +263,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   const createChild =
     options.createChildElement ??
     ((
-      tagName: 'img' | 'span' | 'div' | 'audio' | 'video' | 'button' | 'textarea',
+      tagName: 'img' | 'span' | 'div' | 'audio' | 'video' | 'button' | 'textarea' | 'input',
     ): HTMLElement => document.createElement(tagName));
   const mediaClassNames = options.mediaClassNames ?? {
     image: 'media-image',
@@ -372,6 +377,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   const aiParts = new Map<string, AiNodeCard>();
   const stepParts = new Map<string, StepNodeCard>();
   const routeParts = new Map<string, RouteNodeCard>();
+  const fetchParts = new Map<string, FetchNodeCard>();
 
   /** 12px 细线节点图标（innerHTML 一次性注入静态串；假元素无 innerHTML 时安全跳过）。 */
   const NODE_ICON_HTML: Record<'text' | 'prompt' | 'ai', string> = {
@@ -440,6 +446,10 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     routeParts.get(id)?.root.remove();
     routeParts.delete(id);
   };
+  const clearFetch = (id: string): void => {
+    fetchParts.get(id)?.root.remove();
+    fetchParts.delete(id);
+  };
   /* CR-20261121-45 外标题：卡片外左上标注（文档=文档名；媒体=自定义名；缩放补偿 ≥11px 屏幕） */
   const labelEls = new Map<string, HTMLElement>();
   /* 项E：空文本节点占位 */
@@ -452,6 +462,17 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     empty: 'node-card-empty',
     footer: 'node-card-footer',
     edit: 'node-edit-btn',
+  };
+  const fetchClassNames = options.fetchClassNames ?? {
+    root: 'step-card',
+    header: 'step-header',
+    title: 'step-title',
+    body: 'step-body',
+    meta: 'step-meta',
+    footer: 'step-footer',
+    status: 'step-status',
+    run: 'step-run',
+    url: 'fetch-url',
   };
   const aiClassNames = options.aiClassNames ?? {
     root: 'ai-card', header: 'ai-header', title: 'ai-title', model: 'ai-model',
@@ -1202,6 +1223,31 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     );
   };
 
+  /** M3：抓取卡片——URL 输入 + 运行态 + 最近一次结果状态行。 */
+  const renderFetchCard = (item: HTMLElement, node: CanvasNodeView): void => {
+    let card = fetchParts.get(node.id);
+    if (card === undefined) {
+      card = createFetchNodeCard({
+        id: node.id,
+        classNames: fetchClassNames,
+        createElement: createChild,
+        onRun: (id) => options.onRunNode?.(id, 'fetch'),
+        onCancel: () => options.onCancelRun?.('fetch'),
+        onUpdateUrl: (id, url) => options.onUpdateFetchUrl?.(id, url),
+      });
+      fetchParts.set(node.id, card);
+      item.append(card.root);
+    }
+    card.update(
+      {
+        id: node.id,
+        url: node.fetchUrl,
+        outcome: (options.readRunOutcome?.(node.id) ?? null) as FetchOutcomeUpdate | null,
+      },
+      aiRunning === node.id,
+    );
+  };
+
   /** 媒体节点：文章式顶部信息 + 内表面预览 + 外轮廓页脚；保留音视频播放交互。 */
   const renderMedia = (item: HTMLElement, node: CanvasNodeView): void => {
     const media = node.media;
@@ -1309,6 +1355,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearAi(node.id);
             clearStep(node.id);
             clearRoute(node.id);
+            clearFetch(node.id);
             item.dataset.nodeType = 'media';
           }
           renderMedia(item, node);
@@ -1320,6 +1367,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearAi(node.id);
             clearStep(node.id);
             clearRoute(node.id);
+            clearFetch(node.id);
             item.dataset.nodeType = 'document';
           }
           renderDocument(item, node, transform, viewport);
@@ -1331,6 +1379,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearSimple(node.id);
             clearStep(node.id);
             clearRoute(node.id);
+            clearFetch(node.id);
             item.dataset.nodeType = 'ai';
             delete item.dataset.empty;
             delete item.dataset.mediaKind;
@@ -1346,6 +1395,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearAi(node.id);
             clearStep(node.id);
             clearRoute(node.id);
+            clearFetch(node.id);
             item.dataset.nodeType = 'prompt';
             delete item.dataset.empty;
             delete item.dataset.mediaKind;
@@ -1363,6 +1413,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearAi(node.id);
             clearStep(node.id);
             clearRoute(node.id);
+            clearFetch(node.id);
             item.dataset.nodeType = stepKind;
             delete item.dataset.empty;
             delete item.dataset.mediaKind;
@@ -1370,27 +1421,32 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             placeholderEls.delete(node.id);
           }
           renderStepCard(item, node, stepKind);
-        } else if (node.kind === 'route') {
-          if (item.dataset.nodeType !== 'route') {
+        } else if (node.kind === 'route' || node.kind === 'fetch') {
+          const cardKind = node.kind;
+          if (item.dataset.nodeType !== cardKind) {
             if (item.textContent !== '') item.textContent = '';
             clearMedia(node.id);
             clearDoc(node.id);
             clearSimple(node.id);
             clearAi(node.id);
             clearStep(node.id);
-            item.dataset.nodeType = 'route';
+            clearRoute(node.id);
+            clearFetch(node.id);
+            item.dataset.nodeType = cardKind;
             delete item.dataset.empty;
             delete item.dataset.mediaKind;
             placeholderEls.get(node.id)?.remove();
             placeholderEls.delete(node.id);
           }
-          renderRouteCard(item, node);
+          if (node.kind === 'route') renderRouteCard(item, node);
+          else renderFetchCard(item, node);
         } else {
           if (item.dataset.nodeType === 'media') clearMedia(node.id);
           if (item.dataset.nodeType === 'document') clearDoc(node.id);
           if (item.dataset.nodeType === 'ai') clearAi(node.id);
           clearStep(node.id);
           clearRoute(node.id);
+          clearFetch(node.id);
           delete item.dataset.nodeType;
           delete item.dataset.mediaKind;
           // CR-20261121-59：组节点保持纯标签渲染；自由文本走卡片结构（小标题+内容+渐隐）。
@@ -1461,6 +1517,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         clearAi(id);
         clearStep(id);
         clearRoute(id);
+        clearFetch(id);
         labelEls.get(id)?.remove();
         labelEls.delete(id);
         placeholderEls.get(id)?.remove();
@@ -1501,6 +1558,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       for (const [nodeId, card] of aiParts) card.setRunning(aiRunning === nodeId);
       for (const [nodeId, card] of stepParts) card.setRunning(aiRunning === nodeId);
       for (const [nodeId, card] of routeParts) card.setRunning(aiRunning === nodeId);
+      for (const [nodeId, card] of fetchParts) card.setRunning(aiRunning === nodeId);
       for (const [nodeId, parts] of simpleParts) {
         if (!parts.isBlock) continue;
         const locked =

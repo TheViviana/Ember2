@@ -141,6 +141,22 @@ export function createAddRouteNodeCommand(
   return { kind: 'addNode', node };
 }
 
+/** 抓取节点：抓取 HTTPS 页面正文并写回唯一文本目标；URL 在卡片上填写。 */
+export function createAddFetchNodeCommand(
+  x: number,
+  y: number,
+  label = '抓取节点',
+): CanvasCommand {
+  const node: CanvasNodeInput = { id: makeNodeId(), x, y, type: 'fetch', label };
+  return { kind: 'addNode', node };
+}
+
+/** fetch：更新目标 URL；空串删除字段（卡片显示占位）。 */
+export function createUpdateFetchUrlCommand(id: string, url: string): CanvasCommand {
+  const trimmed = url.trim();
+  return { kind: 'updateNode', id, changes: { url: trimmed === '' ? null : trimmed } };
+}
+
 /** 分块节点内联配置；chunkChars=null 删除字段（按 provider 预算自动）。 */
 export function createUpdateSplitConfigCommand(
   id: string,

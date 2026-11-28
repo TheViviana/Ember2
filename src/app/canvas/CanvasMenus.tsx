@@ -26,8 +26,8 @@ export interface CanvasMenu {
   readonly nodeLabel: string | null;
   /** 原始节点类型：用于区分文本正文编辑与独立标题改名。 */
   readonly nodeType: string | null;
-  /** CR-20261121-53：右键命中节点的种类（ai/prompt/split/merge/route），null=其他。 */
-  readonly nodeKind: 'ai' | 'prompt' | 'split' | 'merge' | 'route' | null;
+  /** CR-20261121-53：右键命中节点的种类（ai/prompt/split/merge/route/fetch），null=其他。 */
+  readonly nodeKind: 'ai' | 'prompt' | 'split' | 'merge' | 'route' | 'fetch' | null;
   /** 右键命中连线时的原始 label（null=非连线）。 */
   readonly edgeLabel: string | null;
   /** 右键命中连线时的归一后样式（null=非连线）。 */
@@ -270,6 +270,23 @@ export function CanvasContextMenu({
               type="button"
               role="menuitem"
               className={styles.contextMenuItem}
+              onClick={() => onAction('addFetch')}
+              disabled={disabled}
+            >
+              <span className={styles.menuIcon} aria-hidden="true">
+                <Icon size={12} viewBox="0 0 12 12">
+                  <path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM1.5 6h9M6 1.5c1.4 1.4 1.4 7.6 0 9M6 1.5c-1.4 1.4-1.4 7.6 0 9" />
+                </Icon>
+              </span>
+              新建抓取节点
+              <MenuNote reason={disabledReason} />
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.contextMenuItem}
               onClick={() => onAction('createArticle')}
               disabled={disabled}
             >
@@ -399,6 +416,20 @@ export function CanvasContextMenu({
                 </button>
               </li>
             </>
+          ) : null}
+          {menu.nodeKind === 'fetch' ? (
+            <li>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.contextMenuItem}
+                disabled={disabled}
+                onClick={() => onAction(aiRunningHere ? 'cancelFetch' : 'runFetch')}
+              >
+                {aiRunningHere ? '取消执行' : '执行'}
+                <MenuNote reason={disabledReason} />
+              </button>
+            </li>
           ) : null}
           {menu.nodeKind === 'prompt' ? (
             <li>
@@ -545,6 +576,7 @@ export interface CanvasConnectionMenuProps {
   readonly onChooseSplit: () => void;
   readonly onChooseMerge: () => void;
   readonly onChooseRoute: () => void;
+  readonly onChooseFetch: () => void;
   /** 用户 2026-11-23：直接新建空文章（库根）并连边。 */
   readonly onChooseArticle: () => void;
   readonly docTree: readonly TreeNode[];
@@ -563,6 +595,7 @@ export function CanvasConnectionMenu({
   onChooseSplit,
   onChooseMerge,
   onChooseRoute,
+  onChooseFetch,
   onChooseArticle,
   docTree,
   onPickDoc,
@@ -658,6 +691,18 @@ export function CanvasConnectionMenu({
           disabled={readOnly}
         >
           新建路由节点
+          <MenuNote reason={disabledReason} />
+        </button>
+      </li>
+      <li>
+        <button
+          type="button"
+          role="menuitem"
+          className={styles.contextMenuItem}
+          onClick={onChooseFetch}
+          disabled={readOnly}
+        >
+          新建抓取节点
           <MenuNote reason={disabledReason} />
         </button>
       </li>

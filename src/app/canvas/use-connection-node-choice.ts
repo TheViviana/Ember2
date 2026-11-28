@@ -13,6 +13,7 @@ export interface ConnectionNodeChoice {
   readonly chooseSplit: () => void;
   readonly chooseMerge: () => void;
   readonly chooseRoute: () => void;
+  readonly chooseFetch: () => void;
   readonly chooseDoc: (path: string) => void;
 }
 
@@ -50,6 +51,10 @@ export function useConnectionNodeChoice(
     }));
   }, [choose]);
 
+  const chooseFetch = useCallback((): void => {
+    choose((point) => ({ id: makeNodeId(), x: point.x, y: point.y, type: 'fetch', label: '抓取节点' }));
+  }, [choose]);
+
   const chooseDoc = useCallback(
     (path: string): void => {
       choose((point) => ({
@@ -64,5 +69,5 @@ export function useConnectionNodeChoice(
     [choose],
   );
 
-  return { chooseText, chooseAi, chooseSplit, chooseMerge, chooseRoute, chooseDoc };
+  return { chooseText, chooseAi, chooseSplit, chooseMerge, chooseRoute, chooseFetch, chooseDoc };
 }

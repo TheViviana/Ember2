@@ -1385,6 +1385,35 @@
   line-height: 1.5;
 }
 
+/* M3：fetch 卡片 URL 输入框；与 step 卡片共用外壳，只补输入样式。 */
+.fetchUrl {
+  flex: 1 0 100%;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ember-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--ember-field-bg);
+  color: var(--ember-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  outline: none;
+}
+
+.fetchUrl::placeholder {
+  color: var(--ember-text-muted);
+}
+
+.fetchUrl:focus {
+  border-color: var(--ember-border-strong);
+  background: var(--ember-field-bg-hover);
+}
+
+.fetchUrl:read-only {
+  opacity: 0.6;
+}
+
 /* M4：split 卡片运行前块数预览；三态文案由 step-node-card 写入。 */
 .stepPreview {
   flex: 1 0 100%;

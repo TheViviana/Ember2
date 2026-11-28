@@ -1,4 +1,4 @@
-/** 画布节点 type 白名单（九种）；运行时清单唯一来源。 */
+/** 画布节点 type 白名单（十种）；运行时清单唯一来源。 */
 export const CANVAS_NODE_TYPES = Object.freeze([
   'document',
   'media',
@@ -9,6 +9,7 @@ export const CANVAS_NODE_TYPES = Object.freeze([
   'split',
   'merge',
   'route',
+  'fetch',
 ] as const);
 
 export type CanvasNodeType = (typeof CANVAS_NODE_TYPES)[number];

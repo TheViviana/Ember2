@@ -6,6 +6,7 @@ import type { CanvasEngine } from './engine.ts';
 import {
   createUpdateAiOutputCommand,
   createUpdateAiTextCommand,
+  createUpdateFetchUrlCommand,
   createUpdateRouteMatchCommand,
 } from './canvas-interactions.ts';
 import { pushNotice } from '../stores/notice-store';
@@ -16,6 +17,7 @@ export function useAiNodeSettings(
   readonly updateText: (id: string, text: string) => boolean;
   readonly updateOutput: (id: string, output: CanvasAiOutput) => void;
   readonly updateRouteMatch: (id: string, match: 'keyword' | 'ai') => void;
+  readonly updateFetchUrl: (id: string, url: string) => void;
 } {
   const updateText = useCallback(
     (id: string, text: string): boolean => {
@@ -59,5 +61,19 @@ export function useAiNodeSettings(
     [sessionRef],
   );
 
-  return { updateText, updateOutput, updateRouteMatch };
+  const updateFetchUrl = useCallback(
+    (id: string, url: string): void => {
+      const session = sessionRef.current;
+      if (session === null || session.engine.isReadOnly()) {
+        pushNotice('画布只读，无法修改抓取链接', 'warning');
+        return;
+      }
+      if (!session.engine.executeCommands([createUpdateFetchUrlCommand(id, url)])) {
+        pushNotice('抓取链接保存失败，请查看画布通知', 'error');
+      }
+    },
+    [sessionRef],
+  );
+
+  return { updateText, updateOutput, updateRouteMatch, updateFetchUrl };
 }

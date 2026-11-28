@@ -43,6 +43,7 @@ import {
   createAddMediaNodeCommand,
   createAddMergeNodeCommand,
   createAddRouteNodeCommand,
+  createAddFetchNodeCommand,
   createAddSplitNodeCommand,
   createAddTextNodeCommand,
   createConnectNewNodeCommands,
@@ -335,6 +336,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
     updateText: updateAiNodeText,
     updateOutput: updateAiNodeOutput,
     updateRouteMatch,
+    updateFetchUrl,
   } = useAiNodeSettings(sessionRef);
   const [docViewer, dispatchDocViewer] = useReducer(docViewerReducer, undefined, createDocViewerState);
   const [rebindNodeId, setRebindNodeId] = useState<string | null>(null);
@@ -703,6 +705,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
     cancelAiRun,
     runStepNode,
     cancelStepRun, cancelRouteRun,
+    cancelFetchRun,
     confirmSplitRerun,
     cancelSplitRerun,
     confirmRetryBlock,
@@ -710,6 +713,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
     retryStepBlockRef,
     runAiNodeRef,
     runStepNodeRef, runRouteRef,
+    runFetchRef,
   } = useCanvasAiRuns({
     getEngine: () => sessionRef.current?.engine ?? null,
     readOnly,
@@ -844,6 +848,10 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           if (worldPt !== null) commands.push(createAddRouteNodeCommand(worldPt.x, worldPt.y));
           break;
         }
+        case 'addFetch': {
+          if (worldPt !== null) commands.push(createAddFetchNodeCommand(worldPt.x, worldPt.y));
+          break;
+        }
         case 'createArticle': {
           if (tgt.kind === 'contextMenu' && 'screenPoint' in tgt) {
             void createEmptyArticleAt(tgt.screenPoint, null);
@@ -967,6 +975,21 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         case 'cancelAi': {
           cancelAiRun();
           cancelStepRun();
+          closeMenu();
+          return;
+        }
+        case 'runFetch': {
+          if (tgt.kind !== 'contextMenu' || tgt.target.kind !== 'node') {
+            closeMenu();
+            return;
+          }
+          const fetchNodeId = tgt.target.id;
+          closeMenu();
+          void runFetchRef.current(fetchNodeId);
+          return;
+        }
+        case 'cancelFetch': {
+          cancelFetchRun();
           closeMenu();
           return;
         }
@@ -1167,7 +1190,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       runAiNode,
       runStepNode,
       cancelAiRun,
-      cancelStepRun,
+      cancelStepRun, cancelFetchRun, runFetchRef,
       createEmptyArticleAt,
       setEditing,
       openEdgeStyleMenu,
@@ -1303,6 +1326,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
     chooseAi: chooseConnectionAi,
     chooseSplit: chooseConnectionSplit,
     chooseMerge: chooseConnectionMerge, chooseRoute: chooseConnectionRoute,
+    chooseFetch: chooseConnectionFetch,
     chooseDoc: chooseConnectionDoc,
   } = useConnectionNodeChoice(connectionMenu, commitConnectionNode);
 
@@ -1470,9 +1494,10 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         onUpdateAiText: updateAiNodeText,
         onUpdateAiOutput: updateAiNodeOutput,
         onRunAi: (id) => { void runAiNodeRef.current(id); },
-        onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); }, onRunNode: (id, type) => { dispatchNodeRun(type, id, { route: (nodeId) => { void runRouteRef.current(nodeId); } }); },
+        onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); }, onRunNode: (id, type) => { dispatchNodeRun(type, id, { route: (nodeId) => { void runRouteRef.current(nodeId); }, fetch: (nodeId) => { void runFetchRef.current(nodeId); } }); },
         onUpdateRouteMatch: updateRouteMatch,
-        onCancelRun: (kind) => { if (kind === 'ai') cancelAiRun(); else if (kind === 'route') cancelRouteRun(); else cancelStepRun(); },
+        onUpdateFetchUrl: updateFetchUrl,
+        onCancelRun: (kind) => { if (kind === 'ai') cancelAiRun(); else if (kind === 'route') cancelRouteRun(); else if (kind === 'fetch') cancelFetchRun(); else cancelStepRun(); },
         onRetryBlock: (id) => { void retryStepBlockRef.current(id); },
         onUpdateSplitConfig: (id, patch) => {
           const sessionNow = sessionRef.current;
@@ -1534,7 +1559,8 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       setReadOnly(engine.isReadOnly());
       setCanvasStatus(engine.getCanvasStatus());
     },
-    [store, registry, handleEngineEvent, onOpenReadMode, setEditing, runAiNodeRef, runStepNodeRef, runRouteRef, retryStepBlockRef, cancelAiRun, cancelStepRun, cancelRouteRun, updateAiNodeText, updateAiNodeOutput, updateRouteMatch],
+    [store, registry, handleEngineEvent, onOpenReadMode, setEditing, runAiNodeRef, runStepNodeRef, runRouteRef,
+    runFetchRef, retryStepBlockRef, cancelAiRun, cancelStepRun, cancelRouteRun, cancelFetchRun, updateAiNodeText, updateAiNodeOutput, updateRouteMatch, updateFetchUrl],
   );
 
   useEffect(() => {
@@ -1970,6 +1996,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           onChooseSplit={chooseConnectionSplit}
           onChooseMerge={chooseConnectionMerge}
           onChooseRoute={chooseConnectionRoute}
+          onChooseFetch={chooseConnectionFetch}
           onChooseArticle={chooseConnectionArticle}
           docTree={docTree}
           onPickDoc={chooseConnectionDoc}

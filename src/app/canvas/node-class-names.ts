@@ -4,6 +4,7 @@
  * engine 只负责取哈希类名；把五组映射集中在此，避免装配文件随卡片种类增长。
  */
 import type { AiNodeCardClassNames } from './ai-node-card.ts';
+import type { FetchNodeCardClassNames } from './fetch-node-card.ts';
 import type {
   NodeDocClassNames,
   NodeMediaClassNames,
@@ -17,6 +18,7 @@ export interface CanvasNodeClassNames {
   readonly simple: NodeSimpleClassNames;
   readonly ai: AiNodeCardClassNames;
   readonly step: NodeStepClassNames;
+  readonly fetch: FetchNodeCardClassNames;
 }
 
 export function createCanvasNodeClassNames(
@@ -56,6 +58,12 @@ export function createCanvasNodeClassNames(
       model: classOf('stepModel'), body: classOf('stepBody'), meta: classOf('stepMeta'),
       chip: classOf('stepChip'), preview: classOf('stepPreview'),
       footer: classOf('stepFooter'), status: classOf('stepStatus'), run: classOf('stepRun'),
+    },
+    fetch: {
+      root: classOf('stepCard'), header: classOf('stepHeader'), title: classOf('stepTitle'),
+      body: classOf('stepBody'), meta: classOf('stepMeta'),
+      footer: classOf('stepFooter'), status: classOf('stepStatus'), run: classOf('stepRun'),
+      url: classOf('fetchUrl'),
     },
   };
 }

@@ -131,6 +131,13 @@ export interface CanvasRouteNode extends CanvasNodeBase {
   readonly dedupe?: boolean;
 }
 
+/** 抓取节点：把 HTTPS 页面正文写入唯一文本目标；协议/主机策略在运行时强制。 */
+export interface CanvasFetchNode extends CanvasNodeBase {
+  readonly type: 'fetch';
+  /** 目标 URL；缺省视为未填写。schema 只校验非空字符串，不校验协议。 */
+  readonly url?: string;
+}
+
 export type CanvasNode =
   | CanvasDocumentNode
   | CanvasMediaNode
@@ -140,7 +147,8 @@ export type CanvasNode =
   | CanvasPromptNode
   | CanvasSplitNode
   | CanvasMergeNode
-  | CanvasRouteNode;
+  | CanvasRouteNode
+  | CanvasFetchNode;
 
 /** 连线样式（纯渲染提示）：缺省键 = 实线 / 单向 / 默认色 / 曲线。 */
 export type CanvasEdgeLine = 'solid' | 'dashed';
@@ -201,7 +209,17 @@ export interface CanvasNodeInput {
   readonly y: number;
   readonly w?: number;
   readonly h?: number;
-  readonly type?: 'document' | 'media' | 'text' | 'group' | 'ai' | 'prompt' | 'split' | 'merge' | 'route';
+  readonly type?:
+    | 'document'
+    | 'media'
+    | 'text'
+    | 'group'
+    | 'ai'
+    | 'prompt'
+    | 'split'
+    | 'merge'
+    | 'route'
+    | 'fetch';
   readonly ports?: readonly CanvasPortInput[];
   readonly label?: string;
   readonly parentId?: string;
@@ -212,6 +230,8 @@ export interface CanvasNodeInput {
   readonly output?: CanvasAiOutput;
   readonly match?: CanvasRouteMatch;
   readonly dedupe?: boolean;
+  /** fetch 节点目标 URL；null 删除字段。 */
+  readonly url?: string;
   readonly [key: string]: unknown;
 }
 
@@ -266,6 +286,8 @@ export type CanvasCommand =
         readonly match?: CanvasRouteMatch | null;
         /** route 节点是否按归一化文本去重；null 删除字段（缺省 false）。 */
         readonly dedupe?: boolean | null;
+        /** fetch 节点目标 URL；null 删除字段。 */
+        readonly url?: string | null;
       };
     };
 

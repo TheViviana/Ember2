@@ -6,7 +6,8 @@
  * 三段近似的执行编排。
  */
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import { aiApi, docApi } from '../../data/app-api.ts';
+import { aiApi, docApi, webApi } from '../../data/app-api.ts';
+import { htmlToArticle } from '../../core/html-to-markdown.ts';
 import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
 import { pushNotice } from '../stores/notice-store';
 import { useEmberStore } from '../stores/ember-store';
@@ -38,6 +39,7 @@ import {
   collectRouteTarget,
 } from './route-config.ts';
 import { runRouteNode } from './route-node-run.ts';
+import { runFetchNode } from './fetch-node-run.ts';
 import { createRouteAiJudge } from './route-ai-judge.ts';
 
 function readRawNode(nodes: readonly unknown[], id: string): Record<string, unknown> | null {
@@ -98,6 +100,9 @@ export interface CanvasAiRuns {
   /** 路由节点：预检 → 判定 → 单条 label 写回；与 AI/分块共用单任务锁。 */
   readonly runRoute: (nodeId: string) => Promise<void>;
   readonly cancelRouteRun: () => void;
+  /** 抓取节点：预检 → web_fetch → 转换 → 单条 label 写回；与其它运行共用单任务锁。 */
+  readonly runFetch: (nodeId: string) => Promise<void>;
+  readonly cancelFetchRun: () => void;
   /** 确认覆盖：带 replace:true 重跑；取消则零命令、零历史。 */
   readonly confirmSplitRerun: () => Promise<void>;
   readonly cancelSplitRerun: () => void;
@@ -112,6 +117,7 @@ export interface CanvasAiRuns {
   >;
   readonly retryStepBlockRef: RefObject<(blockId: string) => Promise<void> | void>;
   readonly runRouteRef: RefObject<(nodeId: string) => Promise<void> | void>;
+  readonly runFetchRef: RefObject<(nodeId: string) => Promise<void> | void>;
 }
 
 interface ActiveRunner {
@@ -126,6 +132,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
   const aiRunnerRef = useRef<ActiveRunner | null>(null);
   const stepRunnerRef = useRef<ActiveRunner | null>(null);
   const routeRunnerRef = useRef<ActiveRunner | null>(null);
+  const fetchRunnerRef = useRef<ActiveRunner | null>(null);
   const pendingSplitConflictRef = useRef<SplitRerunConflict | null>(null);
   const splitFailureCleanupRef = useRef(createSplitFailureCleanup());
   const { getEngine, readOnly, clearAiFlash, flashAiResult } = options;
@@ -169,7 +176,8 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
       if (
         aiRunnerRef.current !== null ||
         stepRunnerRef.current !== null ||
-        routeRunnerRef.current !== null
+        routeRunnerRef.current !== null ||
+        fetchRunnerRef.current !== null
       ) {
         pushNotice('已有 AI 节点在执行，请先取消', 'warning');
         return;
@@ -250,7 +258,8 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
       if (
         aiRunnerRef.current !== null ||
         stepRunnerRef.current !== null ||
-        routeRunnerRef.current !== null
+        routeRunnerRef.current !== null ||
+        fetchRunnerRef.current !== null
       ) {
         pushNotice('已有 AI 节点在执行，请先取消', 'warning');
         return;
@@ -322,6 +331,83 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
     [clearAiFlash, flashAiResult, getEngine, readOnly],
   );
   runRouteRef.current = runRoute;
+
+  const runFetchRef = useRef<(nodeId: string) => Promise<void> | void>(() => undefined);
+  const cancelFetchRun = useCallback((): void => {
+    const runner = fetchRunnerRef.current;
+    if (runner === null) return;
+    fetchRunnerRef.current = null;
+    setRunningAi(null);
+    runner.cancel();
+  }, []);
+
+  const runFetch = useCallback(
+    async (nodeId: string): Promise<void> => {
+      const engine = getEngine();
+      if (engine === null) return;
+      if (readOnly) {
+        pushNotice('画布只读，无法运行抓取', 'warning');
+        return;
+      }
+      if (
+        aiRunnerRef.current !== null ||
+        stepRunnerRef.current !== null ||
+        routeRunnerRef.current !== null ||
+        fetchRunnerRef.current !== null
+      ) {
+        pushNotice('已有 AI 节点在执行，请先取消', 'warning');
+        return;
+      }
+      clearAiFlash();
+      engine.setRunOutcome(null);
+      const controller = new AbortController();
+      const runner: ActiveRunner = { cancel: () => controller.abort() };
+      fetchRunnerRef.current = runner;
+      setRunningAi({ nodeId, requestId: 'fetch' });
+      try {
+        const outcome = await runFetchNode(nodeId, {
+          isReadOnly: () => engine.isReadOnly(),
+          signal: controller.signal,
+          readNode: (id) => {
+            const node = readRawNode(engine.getDocument().nodes, id);
+            if (node === null || typeof node.id !== 'string') return null;
+            return {
+              id: node.id,
+              type: node.type,
+              url: typeof node.url === 'string' ? node.url : undefined,
+            };
+          },
+          findTarget: (id) => {
+            const doc = engine.getDocument();
+            return collectRouteTarget(id, doc.nodes, doc.edges);
+          },
+          fetchUrl: (request) => webApi.fetch(request),
+          convert: htmlToArticle,
+          notice: (message) => pushNotice(message, 'warning'),
+          flash: (id, kind) =>
+            flashAiResult(engine, id, kind === 'ok' ? 'ok' : 'error'),
+          executeCommands: (commands) => {
+            if (!engine.executeCommands(commands)) throw new Error('画布命令执行失败');
+          },
+        });
+        if (outcome.kind !== 'failed' || outcome.reason !== 'cancelled') {
+          const target =
+            outcome.kind === 'ok'
+              ? readRawNode(engine.getDocument().nodes, outcome.targetNodeId)
+              : null;
+          const targetLabel = typeof target?.label === 'string' ? target.label : undefined;
+          engine.setRunOutcome({ nodeId, outcome, targetLabel });
+        }
+      } finally {
+        if (fetchRunnerRef.current === runner) {
+          fetchRunnerRef.current = null;
+          setRunningAi(null);
+        }
+      }
+    },
+    [clearAiFlash, flashAiResult, getEngine, readOnly],
+  );
+  runFetchRef.current = runFetch;
 
   const createSplitRunnerFor = useCallback(
     (engine: CanvasEngine, runNodeId: string, onCommitted?: () => void) =>
@@ -414,7 +500,8 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
       if (
         stepRunnerRef.current !== null ||
         aiRunnerRef.current !== null ||
-        routeRunnerRef.current !== null
+        routeRunnerRef.current !== null ||
+        fetchRunnerRef.current !== null
       ) {
         pushNotice('已有 AI 节点在执行，请先取消', 'warning');
         return;
@@ -484,7 +571,8 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
       if (
         stepRunnerRef.current !== null ||
         aiRunnerRef.current !== null ||
-        routeRunnerRef.current !== null
+        routeRunnerRef.current !== null ||
+        fetchRunnerRef.current !== null
       ) {
         pushNotice('已有 AI 节点在执行，请先取消', 'warning');
         return;
@@ -521,7 +609,8 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
       if (
         stepRunnerRef.current !== null ||
         aiRunnerRef.current !== null ||
-        routeRunnerRef.current !== null
+        routeRunnerRef.current !== null ||
+        fetchRunnerRef.current !== null
       ) {
         pushNotice('已有 AI 节点在执行，请先取消', 'warning');
         return;
@@ -557,6 +646,8 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
     cancelStepRun,
     runRoute,
     cancelRouteRun,
+    runFetch,
+    cancelFetchRun,
     confirmSplitRerun,
     cancelSplitRerun,
     retryStepBlock,
@@ -565,6 +656,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
     runAiNodeRef,
     runStepNodeRef,
     runRouteRef,
+    runFetchRef,
     retryStepBlockRef,
   };
 }
