@@ -11,6 +11,10 @@ import {
 } from '../../../src/app/canvas/ai-node-run.ts';
 import { mapAiErrorCode } from '../../../src/features/ai/ai-error-map.ts';
 import { AI_CHAT_CONFIG_INITIAL } from '../../../src/features/ai/ai-chat-store.ts';
+import {
+  AI_OUTPUT_MALFORMED_NOTICE,
+  AI_OUTPUT_TRUNCATED_NOTICE,
+} from '../../../src/app/canvas/ai-output-format.ts';
 
 const AI_NODE = { id: 'ai1', type: 'ai', model: 'test-model' };
 
@@ -201,4 +205,100 @@ void test('取消：cancel() 携带 requestId，后续事件不再写回', async
   await started;
   assert.equal(rec.applied.length, 0);
   assert.equal(rec.flashes.length, 0);
+});
+
+async function runAi(
+  rec: Recorder,
+  aiExtra: Readonly<Record<string, unknown>>,
+  chunks: readonly string[],
+): Promise<void> {
+  const runner = createAiNodeRunner(
+    deps(rec, {
+      getDocument: () => ({
+        nodes: [{ id: 'ai1', type: 'ai', model: 'test-model', ...aiExtra }, docNode('d1', 'a.md', 'A'), { id: 't1', type: 'text' }],
+        edges: [edge('d1', 'ai1'), edge('ai1', 't1')],
+      }),
+      readSnapshot: () => Promise.resolve({ text: 'body', sha256: 's1' }),
+      stream: (_request, handlers) => {
+        rec.streams += 1;
+        for (const chunk of chunks) handlers.onDelta(chunk);
+        handlers.onDone();
+        return Promise.resolve();
+      },
+    }),
+  );
+  await runner.start('ai1');
+}
+
+void test('output=json：剥离围栏并规范化后写入文本节点', async () => {
+  const rec = recorder();
+  await runAi(rec, { output: 'json' }, ['```json\n', '{"a":1}', '\n```']);
+  assert.deepEqual(rec.applied, [{ kind: 'label', nodeId: 't1', text: '{\n  "a": 1\n}' }]);
+  assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'ok' }]);
+  assert.equal(rec.notices[rec.notices.length - 1]?.message, 'AI 结果已写入文本节点');
+});
+
+void test('output=json：格式不符 → 写入原文 + malformed 警告 + 红色闪态', async () => {
+  const rec = recorder();
+  await runAi(rec, { output: 'json' }, ['抱歉，我无法完成。']);
+  assert.deepEqual(rec.applied, [{ kind: 'label', nodeId: 't1', text: '抱歉，我无法完成。' }]);
+  assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'error' }]);
+  const last = rec.notices[rec.notices.length - 1];
+  assert.equal(last?.message, AI_OUTPUT_MALFORMED_NOTICE);
+  assert.equal(last?.tone, 'warning');
+});
+
+void test('output=json：结构未闭合 → 写入原文 + truncated 警告', async () => {
+  const rec = recorder();
+  await runAi(rec, { output: 'json' }, ['{"a": [1']);
+  assert.deepEqual(rec.applied, [{ kind: 'label', nodeId: 't1', text: '{"a": [1' }]);
+  assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'error' }]);
+  const last = rec.notices[rec.notices.length - 1];
+  assert.equal(last?.message, AI_OUTPUT_TRUNCATED_NOTICE);
+  assert.equal(last?.tone, 'warning');
+});
+
+void test('output=table：JSON 数组转 Markdown 表格写入', async () => {
+  const rec = recorder();
+  await runAi(rec, { output: 'table' }, ['[{"a":1,"b":"x"}]']);
+  assert.deepEqual(rec.applied, [
+    { kind: 'label', nodeId: 't1', text: '| a | b |\n| --- | --- |\n| 1 | x |' },
+  ]);
+  assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'ok' }]);
+});
+
+void test('output=json + 文档输出：写入的是后处理结果', async () => {
+  const rec = recorder();
+  const runner = createAiNodeRunner(
+    deps(rec, {
+      getDocument: () => ({
+        nodes: [
+          { id: 'ai1', type: 'ai', model: 'test-model', output: 'json' },
+          docNode('d1', 'a.md', 'A'),
+          docNode('out', 'out.md', '输出'),
+        ],
+        edges: [edge('d1', 'ai1'), edge('ai1', 'out')],
+      }),
+      readSnapshot: (path) =>
+        Promise.resolve(
+          path === 'out.md' ? { text: '', sha256: 'sha-empty' } : { text: 'body', sha256: 's1' },
+        ),
+      stream: (_request, handlers) => {
+        handlers.onDelta('{"ok":true}');
+        handlers.onDone();
+        return Promise.resolve();
+      },
+    }),
+  );
+  await runner.start('ai1');
+  assert.deepEqual(rec.applied, [
+    {
+      kind: 'document',
+      docPath: 'out.md',
+      label: '输出',
+      text: '{\n  "ok": true\n}',
+      expectedSha: 'sha-empty',
+    },
+  ]);
+  assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'ok' }]);
 });

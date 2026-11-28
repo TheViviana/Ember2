@@ -14,6 +14,11 @@ import {
   buildAiRunMessages,
   collectAiNeighbors,
 } from './ai-node-execution.ts';
+import {
+  AI_OUTPUT_MALFORMED_NOTICE,
+  AI_OUTPUT_TRUNCATED_NOTICE,
+  finalizeAiOutput,
+} from './ai-output-format.ts';
 
 export interface AiRunSnapshot {
   readonly text: string;
@@ -125,6 +130,7 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
       docs: sections,
       prompts: collected.prompts,
       context: deps.systemContext,
+      output: collected.output,
     });
     if (!messages.ok) {
       deps.notice(
@@ -159,14 +165,27 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
           deps.notice('AI 未返回内容', 'warning');
           return;
         }
+        const finalized = finalizeAiOutput(full, collected.output);
+        const finalizeWarning = finalized.ok
+          ? null
+          : finalized.reason === 'truncated'
+            ? AI_OUTPUT_TRUNCATED_NOTICE
+            : AI_OUTPUT_MALFORMED_NOTICE;
         if (outputNodeId !== null) {
-          const result = await deps.execute({ kind: 'label', nodeId: outputNodeId, text: output });
+          const result = await deps.execute({
+            kind: 'label',
+            nodeId: outputNodeId,
+            text: finalized.text,
+          });
           if (!isActive()) return;
-          finishWithFlash(result.ok ? 'ok' : 'error');
-          deps.notice(
-            result.ok ? 'AI 结果已写入文本节点' : '画布已切换，结果未写入',
-            result.ok ? 'info' : 'error',
-          );
+          finishWithFlash(result.ok && finalized.ok ? 'ok' : 'error');
+          if (!result.ok) {
+            deps.notice('画布已切换，结果未写入', 'error');
+          } else if (finalizeWarning !== null) {
+            deps.notice(finalizeWarning, 'warning');
+          } else {
+            deps.notice('AI 结果已写入文本节点', 'info');
+          }
           return;
         }
         if (outputDoc === null) {
@@ -185,7 +204,7 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
           kind: 'document',
           docPath: outputDoc.docPath,
           label: outputDoc.label,
-          text: output,
+          text: finalized.text,
           expectedSha: current.sha256,
         });
         if (!isActive()) return;
@@ -197,8 +216,11 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
           }
           throw result.error;
         }
-        finishWithFlash('ok');
-        deps.notice('AI 结果已写入文档节点', 'info');
+        finishWithFlash(finalized.ok ? 'ok' : 'error');
+        deps.notice(
+          finalizeWarning ?? 'AI 结果已写入文档节点',
+          finalized.ok ? 'info' : 'warning',
+        );
       } catch (error: unknown) {
         if (!isActive()) return;
         finishWithFlash('error');

@@ -96,6 +96,7 @@ void test('重复素材文档去重；同一文档可同时作为素材和输出
     outputNodeId: null,
     outputDoc: null,
     model: null,
+    output: 'text',
   });
 });
 
@@ -150,4 +151,30 @@ void test('buildAiRunMessages：超长拒绝、空素材拒绝', () => {
     ok: false,
     reason: 'empty_docs',
   });
+});
+
+void test('collectAiNeighbors：读取 ai.output，缺省/非法回退 text', () => {
+  assert.equal(
+    collectAiNeighbors([{ id: 'ai', type: 'ai', output: 'json' }], [], 'ai').output,
+    'json',
+  );
+  assert.equal(
+    collectAiNeighbors([{ id: 'ai', type: 'ai', output: 'table' }], [], 'ai').output,
+    'table',
+  );
+  assert.equal(
+    collectAiNeighbors([{ id: 'ai', type: 'ai', output: 'yaml' }], [], 'ai').output,
+    'text',
+  );
+});
+
+void test('buildAiRunMessages：json/table 追加输出契约，text 不追加', () => {
+  const base = { docs: [{ title: '甲', content: 'c' }], prompts: ['任务'] };
+  const text = buildAiRunMessages(base);
+  const json = buildAiRunMessages({ ...base, output: 'json' });
+  const table = buildAiRunMessages({ ...base, output: 'table' });
+  assert.ok(text.ok && json.ok && table.ok);
+  assert.equal(text.system, '任务');
+  assert.match(json.system, /^任务\n\n【输出格式】只输出一个 JSON 对象或数组/);
+  assert.match(table.system, /^任务\n\n【输出格式】只输出一个 Markdown 表格/);
 });

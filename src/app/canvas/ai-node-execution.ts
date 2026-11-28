@@ -6,6 +6,7 @@
  * 多篇素材与多条提示词按连线在文档中的顺序收集。
  */
 import { composeSystemPrompt } from '../../features/ai/system-prompt.ts';
+import type { CanvasAiOutput } from '#canvas-format';
 
 export interface AiNeighborDoc {
   readonly nodeId: string;
@@ -23,6 +24,8 @@ export interface AiNeighborCollect {
   readonly outputDoc: AiNeighborDoc | null;
   /** AI 节点已选模型；未选择为 null。 */
   readonly model: string | null;
+  /** 结构化输出形态；缺省 text。 */
+  readonly output: CanvasAiOutput;
 }
 
 type RawRecord = Readonly<Record<string, unknown>>;
@@ -113,7 +116,9 @@ export function collectAiNeighbors(
 
   const model =
     typeof aiNode?.model === 'string' && aiNode.model !== '' ? aiNode.model : null;
-  return { docs, prompts, outputNodeId, outputDoc, model };
+  const output: CanvasAiOutput =
+    aiNode?.output === 'json' || aiNode?.output === 'table' ? aiNode.output : 'text';
+  return { docs, prompts, outputNodeId, outputDoc, model, output };
 }
 
 /** 无提示词节点时的内置默认指令（D4：无提示词直接生成汇总/深化）。 */
@@ -127,23 +132,33 @@ export type AiRunMessages =
   | { readonly ok: true; readonly system: string; readonly user: string }
   | { readonly ok: false; readonly reason: 'empty_docs' | 'too_long' };
 
+const OUTPUT_CONTRACTS = {
+  json: '【输出格式】只输出一个 JSON 对象或数组；不要输出解释、Markdown 围栏或任何多余文字。',
+  table: '【输出格式】只输出一个 Markdown 表格：第一行表头、第二行分隔线；不要输出解释或代码围栏。',
+} as const;
+
 /** 消息构造：全局/画布作为上下文，提示词节点=节点指令（缺省用内置指令），文章分节=user。 */
 export function buildAiRunMessages(args: {
   readonly docs: readonly { readonly title: string; readonly content: string }[];
   readonly prompts: readonly string[];
   readonly context?: { readonly global?: string; readonly canvas?: string };
+  /** 结构化输出契约；缺省 text（不追加任何内容）。 */
+  readonly output?: CanvasAiOutput;
 }): AiRunMessages {
   if (args.docs.length === 0) return { ok: false, reason: 'empty_docs' };
   const sections = args.docs.map(
     (doc, index) => `【文章 ${index + 1}：${doc.title}】\n\n${doc.content}`,
   );
   const user = sections.join('\n\n');
-  const system = composeSystemPrompt({
+  const base = composeSystemPrompt({
     global: args.context?.global,
     canvas: args.context?.canvas,
     node: args.prompts,
     fallback: DEFAULT_AI_INSTRUCTION,
   });
+  const contract =
+    args.output === 'json' || args.output === 'table' ? `\n\n${OUTPUT_CONTRACTS[args.output]}` : '';
+  const system = `${base}${contract}`;
   if (user.length + system.length > AI_RUN_MAX_CHARS) {
     return { ok: false, reason: 'too_long' };
   }
