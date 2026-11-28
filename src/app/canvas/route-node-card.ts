@@ -1,9 +1,10 @@
 /**
- * 路由节点卡片（M2-a 骨架）：模式摘要、规则条数、上游段数占位与运行钮。
- * M2-b 接执行链，M2-c 补可切换 chip 与命中状态行。
+ * 路由节点卡片：模式与模型 chip、上游/规则摘要、命中状态行与运行钮。
+ * M2-a 骨架，M2-b 接执行链，M2-c 补可切换 chip 与命中状态。
  */
 import type { CanvasRouteMatch } from '#canvas-format';
 import { parseKeywordRule } from './route-config.ts';
+import type { RouteOutcomeUpdate } from './canvas-transient-store.ts';
 
 export interface RouteNodeCardClassNames {
   readonly root: string;
@@ -24,6 +25,8 @@ export interface RouteNodeCardView {
   readonly match?: CanvasRouteMatch;
   readonly model?: string;
   readonly dedupe?: boolean;
+  /** 最近一次运行结果（瞬态）；null/缺省时状态行隐藏。 */
+  readonly outcome?: RouteOutcomeUpdate | null;
 }
 
 export interface RouteNodeCard {
@@ -34,10 +37,11 @@ export interface RouteNodeCard {
 
 interface RouteNodeCardOptions {
   readonly id: string;
-  readonly match?: CanvasRouteMatch;
   readonly classNames: RouteNodeCardClassNames;
   readonly createElement: (tag: 'div' | 'span' | 'button') => HTMLElement;
   readonly onRun: (id: string) => void;
+  readonly onUpdateMatch: (id: string, match: CanvasRouteMatch) => void;
+  readonly onOpenModel: (id: string) => void;
   readonly onCancel: () => void;
 }
 
@@ -51,9 +55,11 @@ export function createRouteNodeCard(options: RouteNodeCardOptions): RouteNodeCar
   const title = createElement('div');
   title.className = classes.title;
   title.textContent = '路由';
-  const mode = createElement('span');
+  const mode = createElement('button') as HTMLButtonElement;
   mode.className = classes.chip;
+  mode.setAttribute('type', 'button');
   mode.dataset.routeChip = 'match';
+  mode.setAttribute('data-node-control', 'true');
   const model = createElement('span');
   model.className = classes.model;
   model.dataset.aiModel = 'true';
@@ -80,6 +86,41 @@ export function createRouteNodeCard(options: RouteNodeCardOptions): RouteNodeCar
   footer.append(status);
 
   let running = false;
+  let currentMatch: CanvasRouteMatch = 'keyword';
+  let currentModel: string | undefined;
+  let currentOutcome: RouteOutcomeUpdate | null = null;
+
+  if (typeof mode.addEventListener === 'function') {
+    mode.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (running) return;
+      options.onUpdateMatch(options.id, currentMatch === 'ai' ? 'keyword' : 'ai');
+    });
+    mode.addEventListener('dblclick', (event) => event.stopPropagation());
+    mode.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (running) return;
+      options.onUpdateMatch(options.id, currentMatch === 'ai' ? 'keyword' : 'ai');
+    });
+  }
+
+  if (typeof model.addEventListener === 'function') {
+    model.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (running || currentMatch !== 'ai') return;
+      options.onOpenModel(options.id);
+    });
+    model.addEventListener('dblclick', (event) => event.stopPropagation());
+    model.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (running || currentMatch !== 'ai') return;
+      options.onOpenModel(options.id);
+    });
+  }
 
   if (typeof run.addEventListener === 'function') {
     run.addEventListener('click', (event) => {
@@ -98,6 +139,42 @@ export function createRouteNodeCard(options: RouteNodeCardOptions): RouteNodeCar
     run.dataset.running = value ? 'true' : 'false';
     run.setAttribute('aria-label', value ? '停止路由' : '运行路由');
     run.title = value ? '停止' : '运行';
+    mode.setAttribute('aria-disabled', value ? 'true' : 'false');
+    mode.title = value
+      ? '运行中不可切换判定方式'
+      : `判定方式：${currentMatch === 'ai' ? 'AI 判定' : '关键词'}（单击切换）`;
+    model.setAttribute('aria-disabled', value ? 'true' : 'false');
+    renderModelTitle();
+    renderStatus();
+  };
+
+  const renderModelTitle = (): void => {
+    if (running) {
+      model.title = '运行中不可切换模型';
+    } else if (currentMatch !== 'ai') {
+      model.title = '关键词模式不使用模型（切换为 AI 判定后可选）';
+    } else {
+      model.title =
+        currentModel === undefined ? '单击选择模型' : `模型：${currentModel}（单击切换）`;
+    }
+  };
+
+  const renderStatus = (): void => {
+    let text = '';
+    let tone = '';
+    if (running) {
+      text = '运行中…';
+    } else if (currentOutcome?.outcome.kind === 'matched') {
+      const { inputCount, hitCount } = currentOutcome.outcome;
+      text = `上游 ${inputCount} 段 · 命中 ${hitCount}/${inputCount} · 已写入「${currentOutcome.targetLabel ?? '目标文本'}」`;
+      tone = 'ok';
+    } else if (currentOutcome !== null) {
+      text = '目标未变';
+      tone = 'muted';
+    }
+    if (status.textContent !== text) status.textContent = text;
+    status.dataset.empty = text === '' ? 'true' : 'false';
+    status.dataset.tone = tone;
   };
 
   root.append(header, body, footer);
@@ -105,19 +182,21 @@ export function createRouteNodeCard(options: RouteNodeCardOptions): RouteNodeCar
   return {
     root,
     update(node: RouteNodeCardView, isRunning: boolean): void {
-      const match = node.match === 'ai' ? 'ai' : 'keyword';
-      const modeLabel = match === 'ai' ? 'AI 判定' : '关键词';
+      currentMatch = node.match === 'ai' ? 'ai' : 'keyword';
+      currentModel = node.model;
+      currentOutcome = node.outcome ?? null;
+      const modeLabel = currentMatch === 'ai' ? 'AI 判定' : '关键词';
       if (mode.textContent !== modeLabel) mode.textContent = modeLabel;
-      if (match === 'ai') mode.dataset.active = 'true';
+      if (currentMatch === 'ai') mode.dataset.active = 'true';
       else delete mode.dataset.active;
 
       const modelText = node.model ?? '未选择模型';
       if (model.textContent !== modelText) model.textContent = modelText;
-      if (match === 'ai') delete model.dataset.disabled;
+      if (currentMatch === 'ai') delete model.dataset.disabled;
       else model.dataset.disabled = 'true';
 
       const ruleCount = parseKeywordRule(node.text ?? '').length;
-      const summary = match === 'ai' ? 'AI 判定' : `规则 ${ruleCount} 条`;
+      const summary = currentMatch === 'ai' ? 'AI 判定' : `规则 ${ruleCount} 条`;
       const dedupe = node.dedupe === true ? ' · 去重' : '';
       const metaText = `上游 — 段 · ${summary}${dedupe}`;
       if (meta.textContent !== metaText) meta.textContent = metaText;

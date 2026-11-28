@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { createViewportTransform } from '../../../src/app/canvas/viewport.ts';
 import type { SplitPreview } from '../../../src/app/canvas/split-preview.ts';
 import type { StepProgressView } from '../../../src/app/canvas/step-node-card.ts';
+import type { RouteOutcomeUpdate } from '../../../src/app/canvas/canvas-transient-store.ts';
 import { CanvasInteractionController } from '../../../src/app/canvas/document-controller.ts';
 import { countMergeInputs } from '../../../src/app/canvas/split-node-execution.ts';
 import { createSplitNodeRunner, type SplitRunDeps } from '../../../src/app/canvas/split-node-run.ts';
@@ -83,6 +84,7 @@ function createLayer(
     readSplitPreview?: (id: string) => SplitPreview | null;
     readStepProgress?: (id: string) => StepProgressView | null;
     readStepFailed?: (id: string) => boolean;
+    readRouteOutcome?: (id: string) => RouteOutcomeUpdate | null;
   } = {},
 ) {
   const parent = world.getWorldElement() as unknown as NodeLayerParent;
@@ -471,9 +473,18 @@ void test('AI 卡片：aiOutput 投影到输出 chip，缺省为文本', () => {
   assert.equal(secondHeader?.children[1]?.dataset.output, 'text');
 });
 
-void test('路由卡片：标题、模式、规则条数与上游段数占位', () => {
+void test('路由卡片：标题、模式、规则条数、上游段数占位与命中状态行', () => {
   const world = fakeWorld();
-  const layer = createLayer(world);
+  const layer = createLayer(world, {
+    readRouteOutcome: (id) =>
+      id === 'r'
+        ? {
+            nodeId: 'r',
+            outcome: { kind: 'matched', inputCount: 3, hitCount: 2, targetNodeId: 't' },
+            targetLabel: '筛选结果',
+          }
+        : null,
+  });
   layer.setNodes(
     [
       {
@@ -508,6 +519,10 @@ void test('路由卡片：标题、模式、规则条数与上游段数占位', 
   assert.equal(keywordHeader?.children[2]?.textContent, '未选择模型');
   assert.equal(keywordHeader?.children[3]?.attributes['aria-label'], '运行路由');
   assert.equal(keywordCard?.children[1]?.children[0]?.textContent, '上游 — 段 · 规则 2 条 · 去重');
+  assert.equal(
+    keywordCard?.children[2]?.children[0]?.textContent,
+    '上游 3 段 · 命中 2/3 · 已写入「筛选结果」',
+  );
 
   const aiCard = world.element.children[0]?.children[1]?.children[0];
   const aiHeader = aiCard?.children[0];

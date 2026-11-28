@@ -304,7 +304,14 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
             engine.executeCommands(commands);
           },
         });
-        engine.setRouteOutcome({ nodeId, outcome });
+        if (outcome.kind !== 'failed' || outcome.reason !== 'cancelled') {
+          const target =
+            outcome.kind === 'matched'
+              ? readRawNode(engine.getDocument().nodes, outcome.targetNodeId)
+              : null;
+          const targetLabel = typeof target?.label === 'string' ? target.label : undefined;
+          engine.setRouteOutcome({ nodeId, outcome, targetLabel });
+        }
       } finally {
         if (routeRunnerRef.current === runner) {
           routeRunnerRef.current = null;

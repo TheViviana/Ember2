@@ -169,6 +169,14 @@ export function createUpdateAiOutputCommand(id: string, output: CanvasAiOutput):
   return { kind: 'updateNode', id, changes: { output } };
 }
 
+/** M2-c：路由节点模式切换（关键词 ↔ AI 判定）；可撤销。 */
+export function createUpdateRouteMatchCommand(
+  id: string,
+  match: 'keyword' | 'ai',
+): CanvasCommand {
+  return { kind: 'updateNode', id, changes: { match } };
+}
+
 export type FinderDocumentResolution =
   | { readonly kind: 'library'; readonly path: string }
   | { readonly kind: 'unindexed'; readonly path: string }

@@ -330,8 +330,11 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
   const [ambientSource, setAmbientSource] = useState<AmbientPhotoSource | null>(null);
   const { editing, setEditing, commitPromptEdit, commitEdit, commitTextEdit, cancelEdit } =
     useCanvasEditing(sessionRef, readOnly);
-  const { updateText: updateAiNodeText, updateOutput: updateAiNodeOutput } =
-    useAiNodeSettings(sessionRef);
+  const {
+    updateText: updateAiNodeText,
+    updateOutput: updateAiNodeOutput,
+    updateRouteMatch,
+  } = useAiNodeSettings(sessionRef);
   const [docViewer, dispatchDocViewer] = useReducer(docViewerReducer, undefined, createDocViewerState);
   const [rebindNodeId, setRebindNodeId] = useState<string | null>(null);
 
@@ -1467,6 +1470,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         onUpdateAiOutput: updateAiNodeOutput,
         onRunAi: (id) => { void runAiNodeRef.current(id); },
         onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); }, onRunRoute: (id) => { void runRouteRef.current(id); },
+        onUpdateRouteMatch: updateRouteMatch,
         onCancelRun: (kind) => { if (kind === 'ai') cancelAiRun(); else if (kind === 'route') cancelRouteRun(); else cancelStepRun(); },
         onRetryBlock: (id) => { void retryStepBlockRef.current(id); },
         onUpdateSplitConfig: (id, patch) => {
@@ -1529,7 +1533,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       setReadOnly(engine.isReadOnly());
       setCanvasStatus(engine.getCanvasStatus());
     },
-    [store, registry, handleEngineEvent, onOpenReadMode, setEditing, runAiNodeRef, runStepNodeRef, runRouteRef, retryStepBlockRef, cancelAiRun, cancelStepRun, cancelRouteRun, updateAiNodeText, updateAiNodeOutput],
+    [store, registry, handleEngineEvent, onOpenReadMode, setEditing, runAiNodeRef, runStepNodeRef, runRouteRef, retryStepBlockRef, cancelAiRun, cancelStepRun, cancelRouteRun, updateAiNodeText, updateAiNodeOutput, updateRouteMatch],
   );
 
   useEffect(() => {

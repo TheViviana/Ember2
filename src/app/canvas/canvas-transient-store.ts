@@ -21,6 +21,8 @@ export interface StepProgressUpdate extends StepProgressView {
 export interface RouteOutcomeUpdate {
   readonly nodeId: string;
   readonly outcome: RouteRunOutcome;
+  /** matched 时目标文本节点的 label，供状态行展示；其它情况缺省。 */
+  readonly targetLabel?: string;
 }
 
 export interface CanvasTransientStore {
@@ -35,7 +37,7 @@ export interface CanvasTransientStore {
   readStepFailed(id: string): boolean;
   /** route 运行结果：返回旧/新节点 id 供重绘。 */
   setRouteOutcome(update: RouteOutcomeUpdate | null): readonly string[];
-  readRouteOutcome(id: string): RouteRunOutcome | null;
+  readRouteOutcome(id: string): RouteOutcomeUpdate | null;
   /** 按现存节点 id 裁掉已删除块的失败标记。 */
   pruneFailedBlocks(existingIds: ReadonlySet<string>): void;
   clear(): void;
@@ -93,8 +95,8 @@ export function createCanvasTransientStore(): CanvasTransientStore {
       return changed;
     },
 
-    readRouteOutcome(id: string): RouteRunOutcome | null {
-      return routeOutcome !== null && routeOutcome.nodeId === id ? routeOutcome.outcome : null;
+    readRouteOutcome(id: string): RouteOutcomeUpdate | null {
+      return routeOutcome !== null && routeOutcome.nodeId === id ? routeOutcome : null;
     },
 
     pruneFailedBlocks(existingIds: ReadonlySet<string>): void {

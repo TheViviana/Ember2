@@ -6,6 +6,7 @@ import type { CanvasEngine } from './engine.ts';
 import {
   createUpdateAiOutputCommand,
   createUpdateAiTextCommand,
+  createUpdateRouteMatchCommand,
 } from './canvas-interactions.ts';
 import { pushNotice } from '../stores/notice-store';
 
@@ -14,6 +15,7 @@ export function useAiNodeSettings(
 ): {
   readonly updateText: (id: string, text: string) => boolean;
   readonly updateOutput: (id: string, output: CanvasAiOutput) => void;
+  readonly updateRouteMatch: (id: string, match: 'keyword' | 'ai') => void;
 } {
   const updateText = useCallback(
     (id: string, text: string): boolean => {
@@ -43,5 +45,19 @@ export function useAiNodeSettings(
     [sessionRef],
   );
 
-  return { updateText, updateOutput };
+  const updateRouteMatch = useCallback(
+    (id: string, match: 'keyword' | 'ai'): void => {
+      const session = sessionRef.current;
+      if (session === null || session.engine.isReadOnly()) {
+        pushNotice('画布只读，无法切换判定方式', 'warning');
+        return;
+      }
+      if (!session.engine.executeCommands([createUpdateRouteMatchCommand(id, match)])) {
+        pushNotice('判定方式保存失败，请查看画布通知', 'error');
+      }
+    },
+    [sessionRef],
+  );
+
+  return { updateText, updateOutput, updateRouteMatch };
 }

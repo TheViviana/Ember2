@@ -75,8 +75,11 @@ import { createCanvasNodeClassNames } from './node-class-names.ts';
 import { createDocPreviewRenderer } from './preview-dom.ts';
 import type { SplitPreview } from './split-preview.ts';
 import { countMergeInputs } from './split-node-execution.ts';
-import { createCanvasTransientStore, type RouteOutcomeUpdate, type StepProgressView } from './canvas-transient-store.ts';
-import type { RouteRunOutcome } from './route-node-run.ts';
+import {
+  createCanvasTransientStore,
+  type RouteOutcomeUpdate,
+  type StepProgressView,
+} from './canvas-transient-store.ts';
 import {
   createEmptyCanvasDocument,
   isLegacyCanvasText,
@@ -151,6 +154,8 @@ export interface CanvasEngineOptions {
   readonly onRunSplit?: (id: string) => void;
   readonly onRunMerge?: (id: string) => void;
   readonly onRunRoute?: (id: string) => void;
+  /** M2-c：路由模式 chip 点击循环 keyword ↔ ai。 */
+  readonly onUpdateRouteMatch?: (id: string, match: 'keyword' | 'ai') => void;
   readonly onCancelRun?: (kind: 'ai' | 'step' | 'route') => void;
   /** 分块节点内联配置：mode 切换与块大小循环（chunkChars=null 删除字段）。 */
   readonly onUpdateSplitConfig?: (
@@ -367,11 +372,12 @@ export class CanvasEngine {
       readSplitPreview: (id) => this.readSplitPreview(id),
       readStepProgress: (id) => this.readStepProgress(id),
       readStepFailed: (id) => this.readStepFailed(id),
+      readRouteOutcome: (id) => this.readRouteOutcome(id),
       readDocLinkCounts: options.readDocLinkCounts,
       // CR-20261121-59：提示词右下角「开始」钮 → 所连 AI 节点执行。
       onRunPrompt: options.onRunPrompt,
       onUpdateAiText: options.onUpdateAiText, onRunAi: options.onRunAi, onUpdateAiOutput: options.onUpdateAiOutput,
-      onRunSplit: options.onRunSplit, onRunMerge: options.onRunMerge, onRunRoute: options.onRunRoute, onCancelRun: options.onCancelRun,
+      onRunSplit: options.onRunSplit, onRunMerge: options.onRunMerge, onRunRoute: options.onRunRoute, onUpdateRouteMatch: options.onUpdateRouteMatch, onCancelRun: options.onCancelRun,
       onUpdateSplitConfig: options.onUpdateSplitConfig,
       onOpenAiModel: (id) => this.emitEngineEvent({ kind: 'doubleClickNode', nodeId: id }),
       simpleClassNames: classNames.simple, aiClassNames: classNames.ai, stepClassNames: classNames.step,
@@ -1779,7 +1785,7 @@ export class CanvasEngine {
     this.scheduleFrame();
   }
 
-  readRouteOutcome(id: string): RouteRunOutcome | null {
+  readRouteOutcome(id: string): RouteOutcomeUpdate | null {
     return this.transient.readRouteOutcome(id);
   }
 

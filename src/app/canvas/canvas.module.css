@@ -1356,6 +1356,19 @@
   opacity: 0.7;
 }
 
+/* M2-c：路由关键词模式不使用模型，chip 保留可点但整体降级为灰。 */
+.stepModel[data-disabled='true'],
+.stepModel[data-disabled='true']:hover {
+  border-color: var(--ember-border-subtle);
+  background: transparent;
+  color: var(--ember-text-muted);
+  cursor: help;
+}
+
+.stepModel[data-disabled='true']::after {
+  content: none;
+}
+
 .stepBody {
   display: flex;
   flex-wrap: wrap;
@@ -1483,6 +1496,19 @@
 
 .stepStatus[data-empty='true'] {
   display: none;
+}
+
+/* M2-c：路由运行中 chip 保留但不可切换。 */
+.stepChip[aria-disabled='true'],
+.stepChip[aria-disabled='true']:hover {
+  border-color: var(--ember-border-subtle);
+  background: var(--ember-field-bg);
+  color: var(--ember-text-muted);
+  cursor: default;
+}
+
+.stepStatus[data-tone='muted'] {
+  color: var(--ember-text-secondary);
 }
 
 @media (prefers-reduced-motion: no-preference) {

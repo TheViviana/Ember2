@@ -42,6 +42,7 @@ import {
   type StepProgressView,
 } from './step-node-card.ts';
 import type { SplitPreview } from './split-preview.ts';
+import type { RouteOutcomeUpdate } from './canvas-transient-store.ts';
 
 /** 只要求 append：真实世界层与测试替身都满足。 */
 export interface NodeLayerParent {
@@ -152,6 +153,10 @@ export interface NodeLayerOptions {
   readonly onRunSplit?: (id: string) => void;
   readonly onRunMerge?: (id: string) => void;
   readonly onRunRoute?: (id: string) => void;
+  /** M2-c：路由模式 chip 循环 keyword ↔ ai。 */
+  readonly onUpdateRouteMatch?: (id: string, match: 'keyword' | 'ai') => void;
+  /** M2-c：路由最近一次运行结果（瞬态）；缺省 null → 状态行隐藏。 */
+  readonly readRouteOutcome?: (id: string) => RouteOutcomeUpdate | null;
   readonly onCancelRun?: (kind: 'ai' | 'step' | 'route') => void;
   /** 分块节点内联配置：mode 切换与块大小循环；chunkChars=null 删除字段（按预算自动）。 */
   readonly onUpdateSplitConfig?: (
@@ -1174,10 +1179,11 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     if (card === undefined) {
       card = createRouteNodeCard({
         id: node.id,
-        match: node.routeMatch,
         classNames: stepClassNames,
         createElement: createChild,
         onRun: (id) => options.onRunRoute?.(id),
+        onUpdateMatch: (id, match) => options.onUpdateRouteMatch?.(id, match),
+        onOpenModel: (id) => options.onOpenAiModel?.(id),
         onCancel: () => options.onCancelRun?.('route'),
       });
       routeParts.set(node.id, card);
@@ -1190,6 +1196,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         match: node.routeMatch,
         model: node.aiModel,
         dedupe: node.routeDedupe,
+        outcome: options.readRouteOutcome?.(node.id) ?? null,
       },
       aiRunning === node.id,
     );
