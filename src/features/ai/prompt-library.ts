@@ -20,7 +20,7 @@ export interface BuiltinPromptSeed {
   readonly content: string;
 }
 
-export const BUILTIN_PROMPTS: readonly BuiltinPromptSeed[] = [
+export const BUILTIN_PROMPTS: readonly BuiltinPromptSeed[] = Object.freeze([
   {
     name: '地道中英互译',
     content: '请将我提供的文本进行翻译。如果是中译英，请使用地道的商务/技术英语表达，避免中式英语；如果是英译中，请符合中文母语者的阅读习惯，信达雅兼顾。直接输出翻译结果，无需解释。',
@@ -61,7 +61,7 @@ export const BUILTIN_PROMPTS: readonly BuiltinPromptSeed[] = [
     name: '严谨学者型',
     content: '你是一名严谨、结构化的中文助手。优先基于用户提供的材料回答；不确定时明确说明，不要编造。输出使用简洁的 Markdown，必要时分点，避免冗长套话。',
   },
-];
+]);
 
 export interface PromptStorage {
   getItem(key: string): string | null;

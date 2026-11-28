@@ -51,7 +51,7 @@ const EDGE_COLORS: readonly CanvasEdgeColor[] = ['default', 'primary', 'success'
 const EDGE_ROUTES: readonly CanvasEdgeRoute[] = ['curve', 'orthogonal'];
 
 /** 虚线节距（CSS px）：线宽不变，只换线型。 */
-export const EDGE_DASH_PATTERN: readonly number[] = [7, 5];
+export const EDGE_DASH_PATTERN: readonly number[] = Object.freeze([7, 5]);
 /** 直角折线出线短桩长度（屏幕 px）。 */
 export const EDGE_ORTHOGONAL_STUB = 24;
 /** 直角折线拐角圆角半径（屏幕 px）。 */
