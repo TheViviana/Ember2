@@ -67,6 +67,15 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 | `E_TRANSLATE_NETWORK` | 翻译端点请求失败（含客户端初始化失败） | 联网翻译网络请求失败 |
 | `E_TRANSLATE_HTTP` | 翻译端点返回非 2xx 状态 | 联网翻译服务返回错误状态 |
 | `E_TRANSLATE_INVALID_RESPONSE` | 端点响应不是预期 JSON，或未包含译文 | 联网翻译响应格式非法 |
+| `E_FETCH_INVALID_URL` | `web_fetch` 的 URL 解析失败、含 userinfo、非 `https` | URL 非法：`<原因>` |
+| `E_FETCH_BLOCKED_HOST` | 首次解析的地址属于回环 / 私网 / link-local / 组播 / 未指定 / 保留段 | 目标主机不允许访问 |
+| `E_FETCH_REDIRECT` | 重定向超过 5 次、缺少 Location、重定向到非 HTTPS，或重定向主机被禁 | 重定向被拒绝：`<原因>` |
+| `E_FETCH_TIMEOUT` | 连接或读取超过 15s 总超时 | 请求超时 |
+| `E_FETCH_TOO_LARGE` | 解压后正文超过 10 MiB（硬上限，超限不返回 DTO） | 响应超过 10 MiB 上限 |
+| `E_FETCH_HTTP` | 最终响应非 2xx（`message` 带状态码） | 目标返回 HTTP `<状态码>` |
+| `E_FETCH_NETWORK` | 其他传输失败 | 网络请求失败 |
+| `E_FETCH_TYPE` | `content-type` 不在 `text/html` / `application/xhtml+xml` / `text/plain` / `text/markdown` 白名单 | 不支持的响应类型：`<media type>` |
+| `E_ENCODING` | `content-type` 显式声明非 UTF-8 charset，或正文不是合法 UTF-8 | `暂不支持非 UTF-8 页面（charset=<值>）` / 页面不是合法 UTF-8 |
 
 映射规则：
 
@@ -249,6 +258,23 @@ AI 配置（provider / baseUrl / allowInsecureHttp）不落盘，由前端每次
 - 分段口径由前端传入的正文决定：前端剥离 frontmatter 后按空行分段（围栏感知——代码/公式围栏内空行不切断段落），Rust `plan_segments` 与前端展示层使用同一算法与测试向量。
 - 逐段推送不改变兜底语义：命令 resolve 的全文（段落间 `\n\n` 连接）是最终结果的兜底；前端展示以 `segment` 成对事件为准。取消仅前端丢弃结果，Rust 不中断已发起的请求；已送达的 segment 保留在界面上。
 - 端点为公网 `https://translate.googleapis.com` 与 `https://api.mymemory.translated.net`；翻译内容以明文出网，含敏感内容的文档建议改用本地 AI 端点（前端 UI 已区分两种模式）。
+
+### fetch（M3 已注册 1 条）
+
+`web_fetch` 只做「受控取字节」：HTML→Markdown 属于业务格式转换，留在 TS；Rust 强制 SSRF、大小与编码策略，前端无法绕过。
+
+| 命令 | 请求 | 响应 | 可能错误 |
+|---|---|---|---|
+| `web_fetch` | `{ url }` | `WebFetchDto { url, status, contentType, text, bytes, truncated }` | `E_FETCH_INVALID_URL` `E_FETCH_BLOCKED_HOST` `E_FETCH_REDIRECT` `E_FETCH_TIMEOUT` `E_FETCH_TOO_LARGE` `E_FETCH_HTTP` `E_FETCH_NETWORK` `E_FETCH_TYPE` `E_ENCODING` |
+
+- `url` 必须是 `https`，且不得内嵌 userinfo；其余协议 / 无 scheme 一律 `E_FETCH_INVALID_URL`。
+- SSRF：手动重定向（`redirect(Policy::none())` + 循环），**每一跳**重新解析 DNS、校验 IP，并用校验后的地址钉死连接（保留域名做 SNI / Host）；回环、私网、link-local、组播、未指定与保留段全部拒绝。任一跳解析到被禁地址即 `E_FETCH_REDIRECT`（首次 URL 则为 `E_FETCH_BLOCKED_HOST`）。
+- 重定向最多 5 次，禁止跨协议；`no_proxy()`，不发送 Cookie，UA 固定 `Ember/<version>`。
+- 总超时 15s（连接 + 重定向 + 读取）；流式读取，解压后累计超过 10 MiB 立即中止并 `E_FETCH_TOO_LARGE`，**不返回 DTO**。
+- `content-type` 白名单：`text/html`、`application/xhtml+xml`、`text/plain`、`text/markdown`；二进制直接 `E_FETCH_TYPE`。
+- charset 只看 HTTP 头：显式非 `utf-8`/`utf8` → `E_ENCODING`；缺失按 UTF-8 解码，非法序列同样 `E_ENCODING`；不读 HTML `<meta charset>`，解码前剥离 UTF-8 BOM。
+- `truncated` 仅为契约稳定保留：Rust 不设额外文本上限，恒为 `false`；`AI_RUN_MAX_CHARS` 截断由前端 runner 负责（不进 DTO）。
+- 调用点：`web_fetch` 的唯一直接 `invoke` 在 `src/data/app-api.ts`（IPC 收口适配层）。该层是允许直接 `invoke` 的收口点，不在 `gate:ipc-chokepoint` 的扫描范围（此门禁只保证 `src/**` 除 `data/` 外零直接 `invoke`，当前 0 处）；命令名与 TS 映射的一致性由 `gate:command-registry`（`lib.rs` 注册 ↔ `IpcCommandMap`）与 `tsc` 兜底。因此 `scripts/gates/ipc-allowlist.json` 不含 `web_fetch` 属预期，不要补登记（补了会判「白名单过期」）。
 
 ### III.1 流式对话通道契约（`ai_chat_stream`）
 

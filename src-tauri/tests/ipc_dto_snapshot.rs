@@ -20,6 +20,7 @@ use ember_lib::ipc::doc::{
 use ember_lib::ipc::trash::{TrashResultDto, TrashViaDto};
 use ember_lib::ipc::watch::{FileChangeDto, FileChangeKindDto, FileChangedDto};
 use ember_lib::ipc::{ErrorPayload, ReadonlyReason, VaultConstantsDto, VaultIdentityDto};
+use ember_lib::net::fetch::WebFetchDto;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -198,6 +199,21 @@ fn file_changed_dto() {
                     modified_ms: None,
                 },
             ],
+        },
+    );
+}
+
+#[test]
+fn web_fetch_dto() {
+    snapshot(
+        "WebFetchDto",
+        WebFetchDto {
+            url: "https://example.com/post".to_string(),
+            status: 200,
+            content_type: "text/html; charset=utf-8".to_string(),
+            text: "# 标题\n\n正文\n".to_string(),
+            bytes: 20,
+            truncated: false,
         },
     );
 }

@@ -26,7 +26,8 @@ sha2 = "0.10.9"
 # IPC 错误类型（与树内既有 1.0.69 同版本，不引入第三版本）
 thiserror = "1.0.69"
 # AI 传输层：macOS 走 security-framework，不引 openssl
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream", "native-tls", "query"] }
+# `gzip` 让 reqwest 透明解压：读取循环据此对**解压后**字节计数，防 gzip bomb。
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream", "native-tls", "query", "gzip"] }
 # SSE 取消竞速与定时（运行时由 reqwest 传递依赖提供，此处只补宏与 time）
 tokio = { version = "1.54.1", default-features = false, features = ["macros", "time"] }
 # 库身份 ULID（成熟实现，不自写）
@@ -55,6 +56,8 @@ windows-sys = { version = "0.60.2", features = ["Win32_Foundation", "Win32_UI_Sh
 tempfile = "3.27.0"
 # 双线路竞速单测：暂停时钟与 current-thread 运行时仅在测试构建启用
 tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "test-util", "time"] }
+# gzip bomb 单测：构造压缩体，验证大小按解压后字节计算
+flate2 = "1"
 
 # P7：macOS 27 / Xcode 27 环境下 release 默认的 `-C strip=debuginfo` 会产出
 # 损坏的 proc-macro dylib（dlopen 报 "mis-aligned LINKEDIT string pool"），

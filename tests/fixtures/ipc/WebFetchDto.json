@@ -1,0 +1,8 @@
+{
+  "bytes": 20,
+  "contentType": "text/html; charset=utf-8",
+  "status": 200,
+  "text": "# 标题\n\n正文\n",
+  "truncated": false,
+  "url": "https://example.com/post"
+}

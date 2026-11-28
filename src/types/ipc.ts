@@ -52,6 +52,14 @@ export const IPC_ERROR_CODES = Object.freeze([
   'E_TRANSLATE_NETWORK',
   'E_TRANSLATE_HTTP',
   'E_TRANSLATE_INVALID_RESPONSE',
+  'E_FETCH_INVALID_URL',
+  'E_FETCH_BLOCKED_HOST',
+  'E_FETCH_REDIRECT',
+  'E_FETCH_TIMEOUT',
+  'E_FETCH_TOO_LARGE',
+  'E_FETCH_HTTP',
+  'E_FETCH_NETWORK',
+  'E_FETCH_TYPE',
 ] as const);
 
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[number];
@@ -605,6 +613,27 @@ export interface TranslateSegmentEvent {
 }
 
 export type TranslateEvent = TranslateProgressEvent | TranslateSegmentEvent;
+
+// ------------------------------------------------------------------ §III fetch
+
+/** `web_fetch` 请求：只接受 HTTPS URL，SSRF 策略由 Rust 强制。 */
+export interface WebFetchRequest {
+  readonly url: string;
+}
+
+/** `web_fetch` 响应：已按 UTF-8 解码的正文；正文硬上限 10 MiB（超限即错误，不返回 DTO）。 */
+export interface WebFetchDto {
+  /** 跟随重定向后的最终 URL。 */
+  readonly url: string;
+  readonly status: number;
+  /** 原始 `content-type` 头（可能含 charset 参数）。 */
+  readonly contentType: string;
+  readonly text: string;
+  /** 解码后正文的 UTF-8 字节数。 */
+  readonly bytes: number;
+  /** 仅为契约稳定保留：Rust 不设额外文本上限，恒为 `false`。 */
+  readonly truncated: boolean;
+}
 
 // ------------------------------------------------------------ §III 全局事件
 

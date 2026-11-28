@@ -8,6 +8,7 @@ mod logging;
 // 否则 `-D warnings` 会把它们判成 dead_code；门禁禁止 allow 豁免，故此处公开模块。
 pub mod ai;
 pub mod ipc;
+pub mod net;
 pub mod translate;
 pub mod vault;
 
@@ -60,6 +61,7 @@ pub fn run() {
         ai::commands::ai_chat_stream,
         ai::commands::ai_chat_cancel,
         translate::translate_online,
+        net::commands::web_fetch,
         vault::library::library_list,
         vault::library::library_add,
         vault::library::library_remove,

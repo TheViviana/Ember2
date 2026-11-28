@@ -47,6 +47,8 @@ import type {
   TranslateEvent,
   VaultImportRequest,
   VaultReplaceItem,
+  WebFetchDto,
+  WebFetchRequest,
   WriteDocDto,
 } from '../types/ipc';
 
@@ -206,6 +208,13 @@ export const translateApi = Object.freeze({
     onEvent: (event: TranslateEvent) => void,
   ): Promise<string> {
     return ipcClient.translateOnline(args, onEvent);
+  },
+});
+
+/** 受控网页抓取：SSRF / 大小 / 编码策略全部在 Rust 强制。 */
+export const webApi = Object.freeze({
+  fetch(request: WebFetchRequest): Promise<WebFetchDto> {
+    return ipcClient.invoke('web_fetch', request);
   },
 });
 

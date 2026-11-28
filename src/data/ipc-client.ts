@@ -79,6 +79,8 @@ import type {
   VaultReplaceRequest,
   VaultStatRequest,
   VaultWriteRequest,
+  WebFetchDto,
+  WebFetchRequest,
   WindowResizeFrameRequest,
   WriteCanvasDto,
   WriteDocDto,
@@ -152,6 +154,7 @@ export interface IpcCommandMap {
   ai_chat_stream: { args: AiChatStreamInvokeArgs; result: null };
   ai_chat_cancel: { args: AiChatCancelRequest; result: AiChatCancelDto };
   translate_online: { args: TranslateOnlineInvokeArgs; result: string };
+  web_fetch: { args: WebFetchRequest; result: WebFetchDto };
 
   library_list: { args: undefined; result: LibraryDto[] };
   library_add: { args: LibraryAddRequest; result: LibraryDto };

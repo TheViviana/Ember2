@@ -23,6 +23,7 @@ import type {
   VaultConstantsDto,
   VaultIdentityDto,
   WatchErrorPayload,
+  WebFetchDto,
   WriteDocDto,
 } from '../../src/types/ipc.ts';
 
@@ -108,6 +109,14 @@ const samples = {
     code: 'E_IO',
     message: 'I/O 失败：permission denied',
   } satisfies WatchErrorPayload,
+  WebFetchDto: {
+    url: 'https://example.com/post',
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    text: '# 标题\n\n正文\n',
+    bytes: 20,
+    truncated: false,
+  } satisfies WebFetchDto,
 };
 
 void test('Rust 快照与 TS 类型样本逐字段一致', () => {
@@ -119,7 +128,7 @@ void test('Rust 快照与 TS 类型样本逐字段一致', () => {
 
 const COVERED = new Set(Object.keys(samples));
 
-/** 当前未覆盖的 `*Dto` struct 数量（41 个 struct - 已覆盖 10 个 Dto = 31）；只允许下调。 */
+/** 当前未覆盖的 `*Dto` struct 数量（42 个 struct - 已覆盖 11 个 Dto = 31）；只允许下调。 */
 const UNCOVERED_BASELINE = 31;
 
 function rustFiles(dir: string): string[] {
