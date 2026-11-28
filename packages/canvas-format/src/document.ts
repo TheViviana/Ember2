@@ -264,6 +264,19 @@ function inspectNode(value: unknown, index: number, issues: CanvasSchemaIssue[])
       }),
     );
   }
+  // output 仅属于 ai；缺省 text。
+  if (type === 'ai' && hasOwn(raw, 'output') && raw.output !== 'text' && raw.output !== 'json' && raw.output !== 'table') {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/output`, "ai 节点 output 必须是 'text'、'json' 或 'table'", {
+        node: state,
+      }),
+    );
+  }
+  if (type !== 'ai' && hasOwn(raw, 'output')) {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/output`, '非 ai 节点禁止携带 output', { node: state }),
+    );
+  }
   if (type === 'split' && hasOwn(raw, 'mode') && raw.mode !== 'split' && raw.mode !== 'refine') {
     issues.push(
       makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/mode`, "split 节点 mode 必须是 'split' 或 'refine'", {

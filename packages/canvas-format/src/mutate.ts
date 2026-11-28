@@ -1,5 +1,6 @@
 import { MAX_NODE_DIMENSION, inspect } from './document.ts';
 import type {
+  CanvasAiOutput,
   CanvasCommand,
   CanvasCommandError,
   CanvasDocument,
@@ -24,11 +25,14 @@ type MutableChanges = {
   mode?: CanvasSplitMode | null;
   /** split 节点的目标块大小；null=按预算。 */
   chunkChars?: number | null;
+  /** ai 节点的输出形态；null=缺省 text。 */
+  output?: CanvasAiOutput | null;
 };
 const TEXT_CHANGE_KEYS = ['label', 'docPath', 'text', 'model'] as const;
 const SIZE_CHANGE_KEYS = ['w', 'h'] as const;
 const MODE_CHANGE_KEYS = ['mode'] as const;
 const CHUNK_CHANGE_KEYS = ['chunkChars'] as const;
+const OUTPUT_CHANGE_KEYS = ['output'] as const;
 
 interface Draft {
   nodes: unknown[];
@@ -337,13 +341,14 @@ function applyUpdateNode(draft: Draft, command: RawRecord, commandIndex: number)
     key === 'text' ||
     key === 'model' ||
     key === 'mode' ||
-    key === 'chunkChars';
+    key === 'chunkChars' ||
+    key === 'output';
   if (keys.length === 0 || !keys.every(isAllowedKey)) {
     return failure(
       commandIndex,
       'E_MUTATE_COMMAND',
       changesPath,
-      'updateNode.changes 至少含一个 label/docPath/w/h/text/model/mode/chunkChars，且不得夹带其他键',
+      'updateNode.changes 至少含一个 label/docPath/w/h/text/model/mode/chunkChars/output，且不得夹带其他键',
     );
   }
 
@@ -403,6 +408,20 @@ function applyUpdateNode(draft: Draft, command: RawRecord, commandIndex: number)
     }
     updates.chunkChars = value;
   }
+  for (const key of OUTPUT_CHANGE_KEYS) {
+    if (!hasOwn(changes, key)) continue;
+    const value = changes[key];
+    if (value === null || value === 'text' || value === 'json' || value === 'table') {
+      updates.output = value;
+      continue;
+    }
+    return failure(
+      commandIndex,
+      'E_MUTATE_COMMAND',
+      `${changesPath}/${key}`,
+      "output 只能是 'text'、'json'、'table' 或 null",
+    );
+  }
 
   const index = findNodeIndex(draft.nodes, id);
   if (index < 0) {
@@ -447,6 +466,15 @@ function applyUpdateNode(draft: Draft, command: RawRecord, commandIndex: number)
     if (value === null) {
       delete next[key];
     } else if (typeof value === 'number') {
+      next[key] = value;
+    }
+  }
+  for (const key of OUTPUT_CHANGE_KEYS) {
+    if (!hasOwn(changes, key)) continue;
+    const value = updates[key];
+    if (value === null) {
+      delete next[key];
+    } else if (typeof value === 'string') {
       next[key] = value;
     }
   }

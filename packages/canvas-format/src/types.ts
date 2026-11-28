@@ -74,12 +74,17 @@ export interface CanvasGroupNode extends CanvasNodeBase {
   readonly type: 'group';
 }
 
+/** AI 节点输出形态：纯文本、JSON、Markdown 表格；缺省 text。 */
+export type CanvasAiOutput = 'text' | 'json' | 'table';
+
 export interface CanvasAiNode extends CanvasNodeBase {
   readonly type: 'ai';
   /** 本节点提示词正文；缺省视为空提示词。 */
   readonly text?: string;
   /** CR-20261121-53：本节点选用的模型 id；未选择时缺省。 */
   readonly model?: string;
+  /** 结构化输出形态；缺省 text。 */
+  readonly output?: CanvasAiOutput;
 }
 
 export interface CanvasPromptNode extends CanvasNodeBase {
@@ -188,6 +193,7 @@ export interface CanvasNodeInput {
   readonly kind?: 'image' | 'audio' | 'video' | 'doc';
   readonly mode?: CanvasSplitMode;
   readonly chunkChars?: number;
+  readonly output?: CanvasAiOutput;
   readonly [key: string]: unknown;
 }
 
@@ -236,6 +242,8 @@ export type CanvasCommand =
         readonly mode?: CanvasSplitMode | null;
         /** split 节点的目标块大小；null 删除字段（按预算）。 */
         readonly chunkChars?: number | null;
+        /** ai 节点的输出形态；null 删除字段（缺省 text）。 */
+        readonly output?: CanvasAiOutput | null;
       };
     };
 
