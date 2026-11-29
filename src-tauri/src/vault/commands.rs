@@ -11,6 +11,7 @@ mod conflict;
 mod doc;
 mod history;
 mod media;
+mod reading;
 mod trash;
 
 pub use backup::*;
@@ -19,6 +20,7 @@ pub use conflict::*;
 pub use doc::*;
 pub use history::*;
 pub use media::*;
+pub use reading::*;
 pub use trash::*;
 
 /// 当前会话不可用时（身份/锁初始化失败）先于一切命令返回同一份失败。

@@ -1,0 +1,122 @@
+/*
+ * EPUB 正文样式（深色）。经 Vite `?no-inline` 注入 iframe，必须是同源静态资产。
+ *
+ * 颜色来源：与 docs 设计 token 的深色档对齐（正文 #e6e6e8 / 背景 #1c1c1e /
+ * 描边 #3a3a3c / 次要文字 #b0b0b4），iframe 跨 browsing context 读不到宿主 CSS 变量，
+ * 故在此显式列出；P3/P4 审查时需与 tokens.css 同步。禁止 url()/@import/@font-face。
+ */
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  max-width: 40em;
+  margin: 0 auto;
+  padding: 40px 32px 64px;
+  background: #1c1c1e;
+  color: #e6e6e8;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    sans-serif;
+  font-size: 17px;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+  text-rendering: optimizeLegibility;
+}
+
+p,
+blockquote,
+ul,
+ol,
+dl,
+pre,
+figure {
+  margin: 0 0 1em;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 1.6em 0 0.7em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+h1 {
+  font-size: 1.7em;
+}
+
+h2 {
+  font-size: 1.4em;
+}
+
+h3 {
+  font-size: 1.2em;
+}
+
+a {
+  color: #7aa7ff;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+blockquote {
+  margin-left: 0;
+  padding-left: 1em;
+  border-left: 3px solid #3a3a3c;
+  color: #b0b0b4;
+}
+
+code,
+pre {
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+pre {
+  padding: 0.8em 1em;
+  border-radius: 8px;
+  background: #2a2a2c;
+  overflow-x: auto;
+}
+
+hr {
+  border: none;
+  border-top: 1px solid #3a3a3c;
+  margin: 2em 0;
+}
+
+table {
+  border-collapse: collapse;
+  max-width: 100%;
+}
+
+td,
+th {
+  padding: 0.35em 0.6em;
+  border: 1px solid #3a3a3c;
+}
+
+::selection {
+  background: #2f4a6d;
+}

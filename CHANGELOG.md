@@ -5,6 +5,42 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.5.0] - 2026-11-30
+
+### Added
+
+- PDF 阅读器：PDF.js 6 渲染、文本层选区、四色高亮与备注、页备注、标注侧栏；扫描/图片页用 macOS Vision 识别文字并生成可选文本层
+- EPUB 阅读器：目录、进度记忆、字号与主题切换、四色高亮与备注、正文纵向连续滚动
+- 阅读标注持久化到 `.workbench/reading/<hash>.json`，随备份一起导出
+- 媒体库新增「文档」页：PDF / EPUB 可见、可打开、可删除；删除时询问是否清理阅读标注
+- 「导入知识库」：把 PDF / EPUB 的标注导出为同名 Markdown 文档，同名文件提供覆盖 / 另存 / 取消三选一
+- 画布上双击 PDF / EPUB 节点直接打开阅读器；EPUB 节点显示书名而非内容哈希
+
+### Changed
+
+- 路由、网页抓取节点改为在原节点内直接编辑，不再双击进入独立输入界面
+- 阅读器文本选区改为橙色主题色，深色主题下不再出现白色选区
+- PDF / EPUB 标注侧栏支持拖动左边缘自由调整宽度，宽度在两种阅读器间共享并记忆
+- 各节点状态行提示色统一到同一套语义色
+
+### Fixed
+
+- 旧版本数据打开报错：历史库缺少索引时自动建档，不再阻断启动
+- EPUB 正文无法滚轮翻阅：改为原生连续滚动，可跨章节一直滚到书末
+- 图片型 PDF 无法提取文字标注：稀疏文本页自动 OCR；PDF 文本层因全局 `-webkit-user-select: none` 不可选的问题已修复
+- PDF OCR 选区精度：由整行识别框改为逐字选区盒，行尾不再多选、相邻行不再误选
+
+### Known Limitations
+
+- 图片页 OCR 依赖 macOS Vision；Windows 构建暂不提供 OCR，会回退到 PDF 原生文本层并提示识别失败
+- PDF 旋转页暂不支持标注；暂不支持跨页选择
+- Windows WebView2 实机验收尚未执行（本轮仅有 macOS 环境），发版前需在 Windows 实机补跑
+
+### Internal
+
+- 版本号统一升至 1.5.0；IPC 契约 51 条命令与 `docs/contract.md` 对齐
+- 新增 `ocr_image` 命令与 `OcrLineDto` 契约快照
+
 ## [1.4.0] - 2026-11-28
 
 ### Added

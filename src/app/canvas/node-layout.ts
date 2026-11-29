@@ -33,22 +33,22 @@ export const NODE_HEIGHT = 96;
  * 特殊节点（AI / 提示词 / 分块 / 汇总）固定盒尺寸：用户 2026-11-23 要求尺寸固定、不可拖拽改变。
  * 视图层与命中检测都以 kind 为准，不写盘；CSS 侧由 `.node[data-node-type]` 同步钉死。
  */
-export const AI_NODE_WIDTH = 420;
+export const AI_NODE_WIDTH = 360;
 /** 提示词编辑区 + 底部操作行的固定宽扁卡片。 */
-export const AI_NODE_HEIGHT = 190;
-export const PROMPT_NODE_WIDTH = 320;
-export const PROMPT_NODE_HEIGHT = 136;
+export const AI_NODE_HEIGHT = 140;
+export const PROMPT_NODE_WIDTH = 280;
+export const PROMPT_NODE_HEIGHT = 116;
 /** 分块 / 汇总节点：模式与运行入口 + 说明的固定卡片。 */
-export const SPLIT_NODE_WIDTH = 320;
-export const SPLIT_NODE_HEIGHT = 180;
-export const MERGE_NODE_WIDTH = 320;
-export const MERGE_NODE_HEIGHT = 160;
-/** 路由节点：模式/规则摘要 + 状态行的固定卡片。 */
-export const ROUTE_NODE_WIDTH = 320;
-export const ROUTE_NODE_HEIGHT = 170;
+export const SPLIT_NODE_WIDTH = 264;
+export const SPLIT_NODE_HEIGHT = 124;
+export const MERGE_NODE_WIDTH = 264;
+export const MERGE_NODE_HEIGHT = 100;
+/** 路由节点：内联规则输入 + 状态行的固定卡片。 */
+export const ROUTE_NODE_WIDTH = 280;
+export const ROUTE_NODE_HEIGHT = 128;
 /** 抓取节点：URL 输入 + 状态行。 */
-export const FETCH_NODE_WIDTH = 320;
-export const FETCH_NODE_HEIGHT = 150;
+export const FETCH_NODE_WIDTH = 280;
+export const FETCH_NODE_HEIGHT = 128;
 
 export type FixedSizeNodeKind = 'ai' | 'prompt' | 'split' | 'merge' | 'route' | 'fetch';
 

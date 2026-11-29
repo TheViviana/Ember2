@@ -518,7 +518,7 @@ void test('路由卡片：标题、模式、规则条数、上游段数占位与
   assert.equal(keywordHeader?.children[1]?.textContent, '关键词');
   assert.equal(keywordHeader?.children[2]?.textContent, '未选择模型');
   assert.equal(keywordHeader?.children[3]?.attributes['aria-label'], '运行路由');
-  assert.equal(keywordCard?.children[1]?.children[0]?.textContent, '上游 — 段 · 规则 2 条 · 去重');
+  assert.equal(keywordCard?.children[1]?.children[1]?.textContent, '上游 — 段 · 规则 2 条 · 去重');
   assert.equal(
     keywordCard?.children[2]?.children[0]?.textContent,
     '上游 3 段 · 命中 2/3 · 已写入「筛选结果」',
@@ -528,7 +528,7 @@ void test('路由卡片：标题、模式、规则条数、上游段数占位与
   const aiHeader = aiCard?.children[0];
   assert.equal(aiHeader?.children[1]?.textContent, 'AI 判定');
   assert.equal(aiHeader?.children[2]?.textContent, 'gpt-5');
-  assert.equal(aiCard?.children[1]?.children[0]?.textContent, '上游 — 段 · AI 判定');
+  assert.equal(aiCard?.children[1]?.children[1]?.textContent, '上游 — 段 · AI 判定');
 });
 
 void test('汇总卡片：输出到 document 时显示撤销提示，非 document 时隐藏', () => {

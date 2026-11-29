@@ -18,6 +18,7 @@ import { mediaFileName, mediaUrlForPath } from '../../canvas/node-layout.ts';
 import { MEDIA_CONTROL_STRIP_PX } from '../../canvas/consts.ts';
 import { formatBytes, formatTime } from '../../../features/media/media-format.ts';
 import { mediaLoadErrorMessage } from '../../../features/media/media-playback.ts';
+import { readingFormatForPath } from '../../../features/media/reading-record.ts';
 import type { MediaEntry } from '../../../features/media/media-groups.ts';
 import styles from '../media-library.module.css';
 
@@ -52,6 +53,16 @@ function kindIcon(kind: MediaEntry['kind']): string {
     default:
       return '▶';
   }
+}
+
+/** 文档格式徽标：优先阅读记录的 format，旧记录回退扩展名。 */
+function docFormatLabel(item: MediaEntry): string | null {
+  if (item.format === 'pdf') return 'PDF';
+  if (item.format === 'epub') return 'EPUB';
+  const base = item.path.slice(item.path.lastIndexOf('/') + 1).toLowerCase();
+  if (base.endsWith('.pdf')) return 'PDF';
+  if (base.endsWith('.epub')) return 'EPUB';
+  return null;
 }
 
 export const MediaCard = memo(function MediaCard({
@@ -182,8 +193,17 @@ export const MediaCard = memo(function MediaCard({
     item.kind === 'image'
       ? '点击查看大图'
       : item.kind === 'doc'
-        ? '点击预览（只读）'
+        ? readingFormatForPath(item.path) !== null
+          ? '打开阅读器'
+          : '点击预览（只读）'
         : mediaFileName(item.path);
+  const displayName =
+    item.kind === 'doc' ? item.title?.trim() || mediaFileName(item.path) : mediaFileName(item.path);
+  const formatLabel = item.kind === 'doc' ? docFormatLabel(item) : null;
+  const progress =
+    item.progressPercent === undefined || item.progressPercent === null
+      ? null
+      : Math.round(item.progressPercent * 100);
 
   return (
     <div
@@ -223,11 +243,18 @@ export const MediaCard = memo(function MediaCard({
           title={title}
           onClick={handleOpen}
         >
-          {mediaFileName(item.path)}
+          {displayName}
         </button>
-        <p className={styles.sub}>
-          {formatBytes(item.bytes)} · {formatTime(item.modifiedMs)}
-        </p>
+        {item.kind === 'doc' && formatLabel !== null ? (
+          <p className={styles.sub}>
+            {formatLabel} · {item.annotationCount ?? 0} 条标注
+            {progress === null ? '' : ` · ${progress}%`}
+          </p>
+        ) : (
+          <p className={styles.sub}>
+            {formatBytes(item.bytes)} · {formatTime(item.modifiedMs)}
+          </p>
+        )}
       </div>
 
       {item.kind === 'audio' || item.kind === 'video' ? (
@@ -272,7 +299,7 @@ export const MediaCard = memo(function MediaCard({
           style={{ left: ghost.x, top: ghost.y }}
           aria-hidden="true"
         >
-          {mediaFileName(item.path)}
+          {displayName}
         </span>
       )}
     </div>

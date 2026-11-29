@@ -74,6 +74,8 @@ export interface CanvasOverlayRect {
   readonly height: number;
   readonly fontSize?: number;
   readonly title?: boolean;
+  /** 纯文本标签（媒体页脚文件名等）按等宽字体渲染，避免编辑态字形跳变。 */
+  readonly mono?: boolean;
 }
 
 /** 右键菜单悬停：由 pointermove 命中测试托管，避免 WKWebView 在菜单重排后残留 :hover。 */
@@ -792,7 +794,10 @@ export function CanvasEditOverlay({
       className={`${styles.editInput} ${rect.title === true ? styles.editTitleInput : ''}`}
       defaultValue={editing.label}
       aria-label="修改节点标题"
-      style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height, fontSize: rect.fontSize }}
+      style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height, fontSize: rect.fontSize,
+        fontFamily: rect.mono === true ? 'var(--font-mono)' : undefined,
+        fontWeight: rect.mono === true ? 400 : undefined,
+        letterSpacing: rect.mono === true ? '0.06em' : undefined }}
       type="text"
       onFocus={(e) => e.currentTarget.select()}
       onBlur={(e) => onCommitLabel(e.target.value)}

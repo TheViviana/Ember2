@@ -309,6 +309,22 @@
   color: var(--ember-text-primary);
 }
 
+.confirmCheck {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  color: var(--ember-text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.confirmCheck input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
 .confirmActions {
   display: flex;
   justify-content: flex-end;

@@ -61,6 +61,7 @@ export default defineConfig({
             return 'react-vendor';
           }
           if (id.includes('/katex/')) return 'katex-vendor';
+          if (id.includes('/pdfjs-dist/')) return 'pdf-vendor';
           if (
             id.includes('/unified/') ||
             id.includes('/remark-') ||

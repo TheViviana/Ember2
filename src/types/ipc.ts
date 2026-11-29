@@ -60,6 +60,7 @@ export const IPC_ERROR_CODES = Object.freeze([
   'E_FETCH_HTTP',
   'E_FETCH_NETWORK',
   'E_FETCH_TYPE',
+  'E_OCR_FAILED',
 ] as const);
 
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[number];
@@ -341,6 +342,142 @@ export interface MediaSaveBytesRequest {
 export interface MediaDeleteRequest {
   /** 必须带 `media/` 前缀，否则 E_INVALID_ARG。 */
   path: string;
+}
+
+// ---------------------------------------------------------------- §III reading
+
+export type ReadingFormat = 'pdf' | 'epub';
+export type ReadingAnnotationColor = 'yellow' | 'green' | 'blue' | 'pink';
+
+export interface ReadingPdfAnchor {
+  type: 'pdf';
+  /** 1-based 页号。 */
+  page: number;
+  /** 页面归一化坐标 0..1。 */
+  rects: { x: number; y: number; w: number; h: number }[];
+}
+
+export interface ReadingEpubAnchor {
+  type: 'epub';
+  cfiRange: string;
+  chapterHref: string;
+  chapterLabel?: string;
+}
+
+export type ReadingAnchorV1 = ReadingPdfAnchor | ReadingEpubAnchor;
+
+export interface ReadingAnnotationV1 {
+  /** ULID。 */
+  id: string;
+  kind: 'highlight' | 'note';
+  color?: ReadingAnnotationColor;
+  note?: string;
+  quote?: string;
+  createdAt: string;
+  updatedAt: string;
+  /**
+   * 删除墓碑：用户删除标注时保留记录并写入时间，而不是从数组移除。
+   * 冲突合并按 `updatedAt` 新者胜，避免另一窗口的旧副本把删除复活。
+   */
+  deletedAt?: string;
+  anchor: ReadingAnchorV1;
+}
+
+export interface ReadingMediaV1 {
+  hash: string;
+  /** 库内相对路径，固定位于 media/doc/。 */
+  path: string;
+  format: ReadingFormat;
+  title: string;
+  author?: string;
+  /**
+   * 导入时的原始文件名（仅 basename，不含目录）；M3 起 EPUB 写入。
+   * 用于判断 title 是否仍为自动生成值，回填 OPF 书名时不覆盖手改。
+   */
+  sourceName?: string;
+  bytes: number;
+  importedAt: string;
+}
+
+export interface ReadingProgressV1 {
+  /** 1-based，PDF。 */
+  page?: number;
+  /** EPUB 位置。 */
+  cfi?: string;
+  /** 0..1。 */
+  percent?: number;
+  updatedAt: string;
+}
+
+export interface ReadingExportV1 {
+  docPath: string;
+  docSha: string;
+  exportedAt: string;
+  annotationCount: number;
+}
+
+/** `.workbench/reading/<hash>.json` 的 schema v1。 */
+export interface ReadingRecordV1 {
+  schemaVersion: 1;
+  media: ReadingMediaV1;
+  progress?: ReadingProgressV1;
+  annotations: ReadingAnnotationV1[];
+  lastExport?: ReadingExportV1;
+}
+
+export interface ReadingReadDto {
+  hash: string;
+  record: ReadingRecordV1;
+  bytes: number;
+  sha256: string;
+  modifiedMs: number;
+}
+
+export interface ReadingWriteRequest {
+  hash: string;
+  record: ReadingRecordV1;
+  /** 与 vault_write 一致：空串要求目标不存在，缺省 / null 无条件写。 */
+  expectedSha?: string | null;
+}
+
+export interface ReadingWriteDto {
+  hash: string;
+  bytes: number;
+  sha256: string;
+}
+
+export interface ReadingSummaryDto {
+  hash: string;
+  mediaPath: string;
+  format: ReadingFormat;
+  title: string;
+  author: string | null;
+  bytes: number;
+  annotationCount: number;
+  /** 0..1；未记录进度时为 null。 */
+  progressPercent: number | null;
+  /** 媒体文件已不存在。 */
+  orphan: boolean;
+  modifiedMs: number;
+}
+
+export interface ReadingDeleteRequest {
+  hash: string;
+}
+
+// ---------------------------------------------------------------- §III ocr
+
+/**
+ * `ocr_image` 的识别行：坐标归一化到页面视口 0..1，原点左上（与 PDF 标注坐标一致）。
+ * 置信度为 0..1；阅读器按置信度与页面范围过滤噪声行。
+ */
+export interface OcrLineDto {
+  text: string;
+  confidence: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 // ---------------------------------------------------------------- §III trash

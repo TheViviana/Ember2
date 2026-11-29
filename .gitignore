@@ -7,3 +7,5 @@ src-tauri/gen/
 .workbuddy/
 .trae-html-share-packages/
 .trae/
+# PDF.js 运行时资源，由 scripts/copy-pdfjs-assets.mjs 生成
+/public/pdfjs/

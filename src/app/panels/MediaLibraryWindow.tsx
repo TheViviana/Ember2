@@ -9,8 +9,11 @@
  */
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { WindowContentProps } from '../../windows/use-window-manager.ts';
-import { mediaApi } from '../../data/app-api.ts';
+import { mediaApi, readingApi } from '../../data/app-api.ts';
+import type { ReadingSummaryDto } from '../../types/ipc.ts';
+import { openDocumentFiles } from '../../data/dialog.ts';
 import {
+  applyReadingSummaries,
   countByTab,
   filterByTab,
   MEDIA_TABS,
@@ -18,6 +21,7 @@ import {
   type MediaEntry,
   type MediaTab,
 } from '../../features/media/media-groups.ts';
+import { initialReadingRecord, readingFormatForPath } from '../../features/media/reading-record.ts';
 import { mapMediaErrorCode } from '../../features/media/media-errors.ts';
 import { docViewerFor } from '../../features/media/doc-viewer.ts';
 import {
@@ -30,6 +34,9 @@ import { MediaImagePreview } from './media/MediaImagePreview.tsx';
 import { DocViewerOverlay } from './media/DocViewerOverlay.tsx';
 import { DeleteConfirmDialog } from './media/DeleteConfirmDialog.tsx';
 import { useMediaPlayback } from './media/use-media-playback.ts';
+import { openMediaReader } from '../canvas/open-media-reader.ts';
+import { backfillEpubTitle } from '../../features/reading/epub-title-backfill.ts';
+import { mediaFileName } from '../canvas/node-layout.ts';
 import styles from './media-library.module.css';
 
 const TAB_LABELS: Record<MediaTab, string> = {
@@ -40,9 +47,16 @@ const TAB_LABELS: Record<MediaTab, string> = {
   doc: '文档',
 };
 
-export function MediaLibraryBody() {
+export interface MediaLibraryBodyProps {
+  /** 设置壳内嵌时提供：打开阅读器前收起设置面板（H4 窗口层级）。 */
+  readonly onCloseSettings?: () => void;
+}
+
+export function MediaLibraryBody({ onCloseSettings }: MediaLibraryBodyProps = {}) {
   const [state, dispatch] = useReducer(mediaListReducer, undefined, createMediaListState);
   const liveRef = useRef(true);
+  /** 本会话已尝试回填的 EPUB：失败也标记，避免重复读归档。 */
+  const backfillTriedRef = useRef<Set<string>>(new Set());
   const rootRef = useRef<HTMLElement | null>(null);
   // 缩略图加载失败的本地标记（C2c）：占位展示，不弹错误、不崩。
   const [brokenThumbs, setBrokenThumbs] = useState<ReadonlySet<string>>(() => new Set());
@@ -52,8 +66,16 @@ export function MediaLibraryBody() {
   const [previewPath, setPreviewPath] = useState<string | null>(null);
   // 文档附件查看器（CR-20261120-27 C2-fix）：状态机外移 features/media（零 React）。
   const [docViewer, dispatchDocViewer] = useReducer(docViewerReducer, undefined, createDocViewerState);
+  // 文档导入：M1 用系统文件选择器 + media_save，成功后补初始 reading 记录。
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  /** 删除文档时是否同时清理阅读标注（默认保留，用户显式勾选）。 */
+  const [cleanupAnnotations, setCleanupAnnotations] = useState(false);
+  /** 媒体文件已不存在但 reading 记录仍在的条目。 */
+  const [orphans, setOrphans] = useState<readonly ReadingSummaryDto[]>([]);
+  const [orphanBusy, setOrphanBusy] = useState(false);
 
-  const busy = state.status === 'loading' || state.status === 'deleting';
+  const busy = state.status === 'loading' || state.status === 'deleting' || importing;
   const { pauseAllMedia, handlePlay } = useMediaPlayback(rootRef);
 
   const markBroken = useCallback((path: string): void => {
@@ -128,9 +150,19 @@ export function MediaLibraryBody() {
   useEffect(() => {
     if (state.status !== 'loading') return;
     let live = true;
-    void mediaApi.list()
-      .then((entries) => {
-        if (live) dispatch({ type: 'LOAD_OK', entries });
+    void Promise.all([
+      mediaApi.list(),
+      // 阅读记录失败不阻塞媒体列表：标题回退文件名即可。
+      readingApi.list().catch((error: unknown) => {
+        console.warn('[MediaLibraryWindow] reading_list 失败，标题回退文件名', error);
+        return [];
+      }),
+    ])
+      .then(([entries, summaries]) => {
+        if (live) {
+          setOrphans(summaries.filter((summary) => summary.orphan));
+          dispatch({ type: 'LOAD_OK', entries: applyReadingSummaries(entries, summaries) });
+        }
       })
       .catch((e: unknown) => {
         if (!live) {
@@ -145,12 +177,106 @@ export function MediaLibraryBody() {
     };
   }, [state.status]);
 
+  /** EPUB 导入/打开后异步回填 OPF 书名；每个 hash 每会话最多尝试一次。 */
+  const scheduleEpubBackfill = useCallback((hash: string): void => {
+    if (backfillTriedRef.current.has(hash)) return;
+    backfillTriedRef.current.add(hash);
+    void backfillEpubTitle(hash)
+      .then((changed) => {
+        if (changed && liveRef.current) dispatch({ type: 'LOAD_START' });
+      })
+      .catch(() => {
+        /* 回填失败不影响导入/打开 */
+      });
+  }, []);
+
+  /** 导入 PDF/EPUB：逐个入库；成功且没有记录时补一条初始 reading 记录。 */
+  const handleImportDocuments = useCallback(async (): Promise<void> => {
+    setImportError(null);
+    let paths: readonly string[];
+    try {
+      paths = await openDocumentFiles();
+    } catch (error) {
+      setImportError(`无法打开文件选择器：${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    if (paths.length === 0) return;
+
+    setImporting(true);
+    const failures: string[] = [];
+    try {
+      for (const sourcePath of paths) {
+        const name = sourcePath.slice(
+          Math.max(sourcePath.lastIndexOf('/'), sourcePath.lastIndexOf('\\')) + 1,
+        );
+        try {
+          const saved = await mediaApi.save(sourcePath);
+          const format = readingFormatForPath(saved.path);
+          if (format === null) continue;
+          let exists = true;
+          try {
+            await readingApi.read(saved.hash);
+          } catch (error) {
+            const code = (error as { code?: string }).code;
+            if (code === 'E_NOT_FOUND') {
+              exists = false;
+            } else {
+              throw error;
+            }
+          }
+          if (exists) continue;
+          const record = initialReadingRecord({
+            hash: saved.hash,
+            path: saved.path,
+            bytes: saved.bytes,
+            sourceName: sourcePath,
+            format,
+            now: new Date().toISOString(),
+          });
+          try {
+            await readingApi.write(saved.hash, record, '');
+            if (format === 'epub') scheduleEpubBackfill(saved.hash);
+          } catch (error) {
+            // 并发窗口已建记录时以已有记录为准，不把导入判为失败。
+            if ((error as { code?: string }).code !== 'E_CONFLICT') throw error;
+          }
+        } catch (error) {
+          const err = error as { code?: string; message?: string };
+          const mapped = mapMediaErrorCode(err.code, err.message ?? '导入失败');
+          failures.push(`${name}：${mapped.text}`);
+        }
+      }
+    } finally {
+      setImporting(false);
+      if (failures.length > 0) setImportError(failures.join('；'));
+      dispatch({ type: 'LOAD_START' });
+    }
+  }, [scheduleEpubBackfill]);
+
   const handleDeleteConfirm = useCallback((): void => {
     const path = state.pendingPath;
     if (path === null) return;
+    const entry = state.entries.find((item) => item.path === path);
+    const hash = entry?.hash;
+    const shouldCleanup = cleanupAnnotations && hash !== undefined;
     dispatch({ type: 'DELETE_START' });
     void mediaApi.remove(path)
-      .then((result) => {
+      .then(async (result) => {
+        if (shouldCleanup && hash !== undefined) {
+          try {
+            await readingApi.remove(hash);
+          } catch (error) {
+            // 媒体已删除，标注清理失败不反向判删除失败；提示用户可稍后重试。
+            if ((error as { code?: string }).code !== 'E_NOT_FOUND') {
+              setImportError(
+                `媒体已删除，但清理阅读标注失败：${
+                  (error as { message?: string }).message ?? '未知错误'
+                }`,
+              );
+            }
+          }
+        }
+        setCleanupAnnotations(false);
         dispatch({ type: 'DELETE_OK', via: result.via });
       })
       .catch((e: unknown) => {
@@ -161,26 +287,56 @@ export function MediaLibraryBody() {
         const err = e as { code?: string; message: string };
         dispatch({ type: 'DELETE_ERR', code: err.code, message: err.message });
       });
-  }, [state.pendingPath]);
+  }, [state.pendingPath, state.entries, cleanupAnnotations]);
 
-  /** 图片走大图预览；PDF/HTML 走只读查看器；音视频点击文件名不额外动作。 */
+  /** 图片走大图预览；PDF/EPUB（含历史条目）统一走 openMediaReader；其它文档走只读查看器。 */
   const handleOpen = useCallback((item: MediaEntry): void => {
     if (item.kind === 'image') {
       setPreviewPath(item.path);
       return;
     }
+    const format = readingFormatForPath(item.path);
+    if (item.kind === 'doc' && format !== null) {
+      const title = item.title?.trim() || mediaFileName(item.path);
+      onCloseSettings?.();
+      void openMediaReader(item.path, title).then((opened) => {
+        if (!opened) setImportError('找不到该文档的媒体记录，请重新导入');
+      });
+      if (format === 'epub' && item.hash !== undefined) scheduleEpubBackfill(item.hash);
+      return;
+    }
     const viewer = docViewerFor(item.path);
     if (viewer === null) return;
     dispatchDocViewer({ type: 'OPEN_DOC', path: item.path, kind: viewer.kind });
-  }, []);
+  }, [onCloseSettings, scheduleEpubBackfill]);
 
   const handleRequestDelete = useCallback((path: string): void => {
+    setCleanupAnnotations(false);
     dispatch({ type: 'CONFIRM_OPEN', path });
   }, []);
+
+  /** 清理孤立阅读记录（原媒体文件已删除）：逐条删除，失败不阻塞其它条目。 */
+  const handleCleanupOrphans = useCallback((): void => {
+    if (orphans.length === 0 || orphanBusy) return;
+    setOrphanBusy(true);
+    void Promise.allSettled(orphans.map((summary) => readingApi.remove(summary.hash)))
+      .then((results) => {
+        const failures = results.filter((result) => result.status === 'rejected').length;
+        if (failures > 0) {
+          setImportError(`有 ${failures} 条孤立记录清理失败，可稍后重试`);
+        }
+        dispatch({ type: 'LOAD_START' });
+      })
+      .finally(() => setOrphanBusy(false));
+  }, [orphans, orphanBusy]);
 
   // 确认框在 confirming 与 deleting 两个态都保持显示（删除中按钮禁用）。
   const showConfirm =
     (state.status === 'confirming' || state.status === 'deleting') && state.pendingPath !== null;
+  const pendingEntry =
+    state.pendingPath === null
+      ? undefined
+      : state.entries.find((item) => item.path === state.pendingPath);
   const counts = countByTab(state.entries);
   const filtered = filterByTab(state.entries, state.tab);
   const visible = sliceVisible(filtered, state.visibleCount);
@@ -206,8 +362,17 @@ export function MediaLibraryBody() {
         <button
           type="button"
           className={styles.refreshBtn}
+          onClick={() => void handleImportDocuments()}
+          disabled={busy}
+        >
+          导入文档
+        </button>
+        <button
+          type="button"
+          className={styles.refreshBtn}
           onClick={() => {
             pauseAllMedia();
+            setImportError(null);
             dispatch({ type: 'LOAD_START' });
           }}
           disabled={busy}
@@ -219,6 +384,26 @@ export function MediaLibraryBody() {
       {state.lastDeleteVia !== null ? (
         <p className={styles.viaLine} role="status">
           {state.lastDeleteVia === 'system' ? '已移入系统回收站' : '已移入库内回收站'}
+        </p>
+      ) : null}
+
+      {orphans.length > 0 ? (
+        <p className={styles.viaLine} role="status">
+          有 {orphans.length} 条孤立阅读记录（原文件已删除）
+          <button
+            type="button"
+            className={styles.refreshBtn}
+            disabled={orphanBusy}
+            onClick={handleCleanupOrphans}
+          >
+            {orphanBusy ? '清理中…' : '清理'}
+          </button>
+        </p>
+      ) : null}
+
+      {importError !== null ? (
+        <p className={styles.errorBar} role="alert">
+          {importError}
         </p>
       ) : null}
 
@@ -308,6 +493,9 @@ export function MediaLibraryBody() {
         <DeleteConfirmDialog
           path={state.pendingPath}
           deleting={state.status === 'deleting'}
+          cleanupCount={pendingEntry?.annotationCount ?? 0}
+          cleanupChecked={cleanupAnnotations}
+          onCleanupChange={setCleanupAnnotations}
           onCancel={() => dispatch({ type: 'CONFIRM_CANCEL' })}
           onConfirm={handleDeleteConfirm}
         />

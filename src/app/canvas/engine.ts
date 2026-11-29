@@ -158,7 +158,7 @@ export interface CanvasEngineOptions {
   /** M3-pre：节点类型分派入口；route 由 Card 触发，fetch 在 M3-node 接入。 */
   readonly onRunNode?: (id: string, type: CanvasNodeType) => void;
   /** M2-c：路由模式 chip 点击循环 keyword ↔ ai。 */
-  readonly onUpdateRouteMatch?: (id: string, match: 'keyword' | 'ai') => void;
+  readonly onUpdateRouteMatch?: (id: string, match: 'keyword' | 'ai') => void; readonly onUpdateRouteText?: (id: string, text: string) => boolean;
   readonly onUpdateFetchUrl?: (id: string, url: string) => void; readonly onCancelRun?: (kind: 'ai' | 'step' | 'route' | 'fetch') => void;
   /** 分块节点内联配置：mode 切换与块大小循环（chunkChars=null 删除字段）。 */
   readonly onUpdateSplitConfig?: (
@@ -380,7 +380,7 @@ export class CanvasEngine {
       // CR-20261121-59：提示词右下角「开始」钮 → 所连 AI 节点执行。
       onRunPrompt: options.onRunPrompt,
       onUpdateAiText: options.onUpdateAiText, onRunAi: options.onRunAi, onUpdateAiOutput: options.onUpdateAiOutput,
-      onRunSplit: options.onRunSplit, onRunMerge: options.onRunMerge, onRunNode: options.onRunNode, onUpdateRouteMatch: options.onUpdateRouteMatch, onCancelRun: options.onCancelRun, fetchClassNames: classNames.fetch, onUpdateFetchUrl: options.onUpdateFetchUrl,
+      onRunSplit: options.onRunSplit, onRunMerge: options.onRunMerge, onRunNode: options.onRunNode, onUpdateRouteMatch: options.onUpdateRouteMatch, onUpdateRouteText: options.onUpdateRouteText, onCancelRun: options.onCancelRun, fetchClassNames: classNames.fetch, onUpdateFetchUrl: options.onUpdateFetchUrl,
       onUpdateSplitConfig: options.onUpdateSplitConfig,
       onOpenAiModel: (id) => this.emitEngineEvent({ kind: 'doubleClickNode', nodeId: id }),
       simpleClassNames: classNames.simple, aiClassNames: classNames.ai, stepClassNames: classNames.step,

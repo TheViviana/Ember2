@@ -118,7 +118,7 @@ export interface NodeSimpleClassNames {
 }
 
 /** 分块/汇总卡片部件类名（engine 注入 CSS Modules 哈希名）。 */
-export type NodeStepClassNames = StepNodeCardClassNames;
+export type NodeStepClassNames = StepNodeCardClassNames & { readonly text?: string };
 
 export interface NodeLayerOptions {
   readonly className: string;
@@ -154,8 +154,8 @@ export interface NodeLayerOptions {
   readonly onRunSplit?: (id: string) => void;
   readonly onRunMerge?: (id: string) => void;
   readonly onRunNode?: (id: string, type: CanvasNodeType) => void;
-  /** M2-c：路由模式 chip 循环 keyword ↔ ai。 */
-  readonly onUpdateRouteMatch?: (id: string, match: 'keyword' | 'ai') => void;
+  /** M2-c：路由模式 chip 循环 keyword ↔ ai；规则文本走同一 text 通道内联提交。 */
+  readonly onUpdateRouteMatch?: (id: string, match: 'keyword' | 'ai') => void; readonly onUpdateRouteText?: (id: string, text: string) => boolean;
   /** M3：fetch 卡片部件类名；缺省复用 step 样式并单独提供 URL 输入框类名。 */
   readonly fetchClassNames?: FetchNodeCardClassNames;
   /** fetch 节点 URL 提交（失焦或 Enter）；返回是否接受。 */
@@ -1205,7 +1205,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         onRun: (id) => options.onRunNode?.(id, 'route'),
         onUpdateMatch: (id, match) => options.onUpdateRouteMatch?.(id, match),
         onOpenModel: (id) => options.onOpenAiModel?.(id),
-        onCancel: () => options.onCancelRun?.('route'),
+        onCancel: () => options.onCancelRun?.('route'), onCommitText: (id, text) => options.onUpdateRouteText?.(id, text) ?? false,
       });
       routeParts.set(node.id, card);
       item.append(card.root);
@@ -1473,7 +1473,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
           if (labelEl === undefined) {
             labelEl = createElement();
             labelEl.className = options.labelClassName ?? 'node-label';
-            if (typeof labelEl.setAttribute === 'function') labelEl.setAttribute('aria-hidden', 'true');
+            if (typeof labelEl.setAttribute === 'function') { labelEl.setAttribute('aria-hidden', 'true'); labelEl.setAttribute('data-label-for', node.id); }
             labelEls.set(node.id, labelEl);
             element.append(labelEl);
           }

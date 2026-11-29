@@ -5,6 +5,8 @@ pub mod doc;
 pub mod error;
 pub mod history;
 pub mod media;
+pub mod ocr;
+pub mod reading;
 pub mod trash;
 pub mod watch;
 

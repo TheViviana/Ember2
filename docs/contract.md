@@ -41,7 +41,7 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 | `E_TRASH_FAILED` | 移入回收站失败（P1 定义，T3 接线） | 移入回收站失败 |
 | `E_INVALID_ARG` | 参数不合法：空路径、非 UTF-8、写入非 `.md`、rename 目标已存在、超长正文等 | 具体原因 |
 | `E_BAD_ID` | 画布 id 不符合 `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`，或命中 Windows 保留名（`CON`/`PRN`/`AUX`/`NUL`/`COM1-9`/`LPT1-9`） | 画布 id 不合法 |
-| `E_CONFLICT` | `canvas_write` 的 `expectedSha` 与磁盘当前内容不符（`""` 表示期望不存在） | 画布已被外部修改 |
+| `E_CONFLICT` | `reading_write` / `canvas_write` 的 `expectedSha` 与磁盘当前内容不符（`""` 表示期望不存在） | 阅读记录 / 画布已被外部修改 |
 | `E_TOO_LARGE` | 画布读写超过 `MAX_DOC_BYTES`（16 MiB）：写按 `text` 字节数，读按 metadata 或实读字节数 | 画布超出大小上限 |
 | `E_ENCODING` | 画布文件内容不是合法 UTF-8 | 画布内容编码非法 |
 | `E_PERM` | 画布**写**路径上目标 / 画布目录为 symlink 或非普通文件，或剩余权限拒绝（`EPERM` 等；`EACCES` / `EROFS` 已先映射为 `E_READONLY`） | 画布文件不可写 |
@@ -76,6 +76,7 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 | `E_FETCH_NETWORK` | 其他传输失败 | 网络请求失败 |
 | `E_FETCH_TYPE` | `content-type` 不在 `text/html` / `application/xhtml+xml` / `text/plain` / `text/markdown` 白名单 | 不支持的响应类型：`<media type>` |
 | `E_ENCODING` | `content-type` 显式声明非 UTF-8 charset，或正文不是合法 UTF-8 | `暂不支持非 UTF-8 页面（charset=<值>）` / 页面不是合法 UTF-8 |
+| `E_OCR_FAILED` | `ocr_image` 无法解码图片 / Vision 执行失败 / 当前平台不支持 | 图片文字识别失败 |
 
 映射规则：
 
@@ -107,7 +108,13 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 | `vault_stat` | `{ path }` | `StatDto { path, bytes, sha256, modifiedMs }` | `E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_INVALID_ARG` `E_IO` |
 | `list_canvases` | 无 | `CanvasEntryDto[] { id, valid, reason?, path?, bytes?, modifiedMs? }`（见 §III canvas） | `E_IO` |
 | `media_save` | `{ sourcePath }`（绝对路径） | `MediaSaveDto { path, hash, kind: "image"\|"audio"\|"video"\|"doc", bytes, deduped }` | `E_READONLY` `E_MEDIA_TYPE` `E_MEDIA_TOO_LARGE` `E_INVALID_ARG` `E_DISK_FULL` `E_IO` |
+| `media_save_bytes` | `{ data }`（标准 base64，不含 `data:` 前缀；用于粘贴截图等内存字节） | `MediaSaveDto { path, hash, kind: "image"\|"audio"\|"video"\|"doc", bytes, deduped }` | `E_READONLY` `E_MEDIA_TYPE` `E_MEDIA_TOO_LARGE` `E_INVALID_ARG`（非法 base64）`E_DISK_FULL` `E_IO` |
 | `media_list` | 无 | `MediaEntryDto[] { path, hash, kind: "image"\|"audio"\|"video"\|"doc", bytes, modifiedMs }` | `E_IO` |
+| `reading_read` | `{ hash }` | `ReadingReadDto { hash, record, bytes, sha256, modifiedMs }`（`record` 为磁盘 JSON 原样） | `E_INVALID_ARG` `E_NOT_FOUND` `E_TOO_LARGE` `E_IO` |
+| `reading_write` | `{ hash, record, expectedSha? }` | `ReadingWriteDto { hash, bytes, sha256 }` | `E_READONLY` `E_INVALID_ARG` `E_CONFLICT` `E_TOO_LARGE` `E_PATH_ESCAPE` `E_DISK_FULL` `E_IO` |
+| `reading_list` | 无 | `ReadingSummaryDto[] { hash, mediaPath, format: "pdf"\|"epub", title, author, bytes, annotationCount, progressPercent, orphan, modifiedMs }` | `E_PATH_ESCAPE` `E_IO` |
+| `reading_delete` | `{ hash }` | `null`（幂等） | `E_READONLY` `E_INVALID_ARG` `E_PATH_ESCAPE` `E_IO` |
+| `ocr_image` | `{ imageBase64 }`（页面 JPEG/PNG 的 base64，不含 `data:` 前缀） | `OcrLineDto[] { text, confidence, x, y, w, h }`（坐标 0..1，原点左上） | `E_INVALID_ARG`（空图 / 非 base64）`E_OCR_FAILED` |
 | `vault_mkdir` | `{ path }` | `null`（成功） | `E_PATH_ESCAPE` `E_INVALID_ARG` `E_READONLY` `E_IO` |
 | `vault_remove` | `{ path }` | `TrashResultDto { via: "system"\|"workbench", trashId }` | `E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_INVALID_ARG` `E_READONLY` `E_TRASH_FAILED` `E_DISK_FULL` `E_IO` |
 | `media_delete` | `{ path }`（必须 `media/` 前缀） | `TrashResultDto { via: "system"\|"workbench", trashId }` | 同 `vault_remove`，前缀不符报 `E_INVALID_ARG` |
@@ -126,13 +133,25 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 - `vault://file-changed`：库内 `.md` 的外部变更，负载 `FileChangedDto { changes: [{ kind: "created"|"updated"|"removed"|"renamed", path, from?, bytes?, sha256?, modifiedMs? }] }`。一次防抖冲刷对应一条事件（500 ms 尾沿，连续写入最多推迟 2 s），同一路径在窗口内只出现一次；`bytes`/`sha256`/`modifiedMs` 是冲刷时的落盘值，`removed` 不带。监听跳过隐藏项、`media/`、`history/`、`trash/` 与旧库 `settings.json` 的 `watcherIgnoreDirs`；自己通过 `vault_write` / `vault_rename` / `vault_remove` 造成的变更先登记，按内容 sha256 比对后不上报。
 - 改名：只有拿到新旧两端路径时才发 `renamed`（`from` 为旧路径）。macOS FSEvents 通常只给出一端，此时按 `removed`（路径已不存在）或 `created`（路径已存在）兜底上报；前端可能需要把同一窗口内的 `removed` + `created` 推断为一次重命名。
 - `vault://watch-error`：负载与命令错误同形 `{ code, message }`。监听启动失败时发一次；运行期 notify 自身报错（队列溢出、句柄失效）与取哈希失败也发此事件，绝不静默丢弃。取哈希失败的路径不进入同批 `vault://file-changed`（宁可让前端重扫，也不上报无 `sha256` 的变更）。监听失败不阻塞启动，其余命令不受影响。
-- 备份遍历跳过隐藏项与顶层 `history/`、`trash/`，包含 `media/` 与全部文档；`manifest.json` 记录 `version / createdAt / sourceRoot / files[{ path, bytes, sha256 }]`。
+- `reading_*`（M1 定稳，M2/M3 不改协议）：记录固定落 `<库根>/.workbench/reading/<hash>.json`，`hash` 必须是 64 位小写十六进制；单条上限 4 MiB。Rust 只做路径白名单、记录形状校验（`schemaVersion:1`、`media.hash` 与文件名一致、`media.path` 位于 `media/doc/`、`format` 为 `pdf`/`epub`、`annotations` 为数组、`progress.percent` 在 0..1）与原子写，未知字段原样保留。`.workbench` / `.workbench/reading` / 记录文件任一层为 symlink 均 `E_PATH_ESCAPE`。
+- `reading_write` 的 `expectedSha` 与 `vault_write` 同三态：缺省 / `null` 无条件写；`""` 要求目标不存在；hex 要求当前内容精确匹配。条件不符返回 `E_CONFLICT`，调用方重新 `reading_read` 后裁决。M1 按「单书单窗口」设计，多窗口并发只保证最后写入者 + 冲突可检出，不做自动合并。
+- `reading_list` 只读 `.workbench/reading/` 第一层；损坏 / 形状非法 / 超限记录跳过并 warn，不让整列表失败。`orphan: true` 表示 `mediaPath` 已不存在；`progressPercent` 为 `null` 表示未记录进度。
+- 旧媒体没有阅读记录时前端回退 `<hash>.<ext>`；新导入的 PDF/EPUB 在应用层建一条空记录（标题取源文件名），不批量补写历史媒体。M3 起 EPUB 记录额外写 `media.sourceName`（原文件名 basename）：导入与首次打开时异步读 OPF，仅当 `title` 仍属自动值族（空 / 未命名文档 / 源文件名去扩展名 / `<hash>.<ext>`）时回填书名，作者仅在原值为空时补；手改标题永不覆盖。PDF 记录形态不变。
+- M2/M3 阅读器入口：窗口内容类型 `reader`，窗口 id 固定 `reader/<hash>`，同一 `hash` 复用同一窗口（单书单窗口）。媒体库「文档」页的 PDF 与 EPUB 都进入阅读器；HTML 仍走只读沙箱 iframe。画布媒体节点未接入阅读器，留 M4（见 roadmap §5）。EPUB 只走 IframeView（`srcdoc`、脚本与弹窗关闭），章节 Document 先经远程资源预清洗再渲染；正文样式为同源自托管的 light/dark 静态资产（`?no-inline`，符合生产 CSP `style-src-elem 'self'`），由应用解析后的主题选择并支持阅读中热切换；切换必须复用同一主题名（`ember`）只换 URL——用两个主题名会按不同 link id 残留旧样式。EPUB 进度写 `progress.cfi`（600 ms 防抖，`E_CONFLICT` 重读重试一次）；首次打开异步回填一次书名/作者。打开阅读器时有两轮 `reading_read`：一轮判 `media.format`、一轮载入内容，后续可合并为一次（只读，不写记录）。
+- M2 保存语义：标注与进度在内存态合并后 600 ms 防抖写回；发送前按 `JSON.stringify` 的 UTF-8 字节数检查 4 MiB 上限，超限只提示不写。`E_CONFLICT` 时重新 `reading_read`，按标注 `id` 合并后重试一次：同 id 按 `updatedAt` **较新者胜**（last-write-wins，相等则本地优先），远端独有保留；若两端修改了同一条，UI 显示一行提示「另一窗口修改了同一条标注，已保留较新版本」，不静默吞改动。再次冲突则保留本地并提示。滚动停止 600 ms 后写 `progress { page, percent, updatedAt }`；窗口卸载时若 `dirty` 补写一次。
+- M3/P4a 删除语义：标注删除写 `deletedAt` 墓碑并刷新 `updatedAt`，不把条目从数组移除；冲突合并沿用同 id `updatedAt` 较新者胜，因此「远端修改 + 本地删除」「远端删除 + 本地修改」都由较新一方决定，不会因并集把删除复活。渲染、侧栏计数与高亮注入跳过墓碑；墓碑随记录保留，由 M4 的 orphan/清理入口统一回收（清理策略须在 M4/M5 定，避免墓碑长期增长无声消耗 4 MiB 上限）。P4a 只在 EPUB 删除路径写墓碑，PDF 删除仍在 reducer 内移除（M4 统一）。保存失败（只读 / 磁盘满 / 重试仍冲突）时前端把标注回滚到上次成功写入的内容并提示，避免「界面已删、重开又出现」；删除失败文案为「已保留原标注」，与新建/改备注的「已恢复上次内容」区分。
+- P4b 阅读字号：EPUB 字号是单一全局偏好（localStorage `ember.reader.fontSize`，档位 15/17/19/21/23，默认 17px），不写入 reading record、不占 4 MiB；设置面板与阅读器工具条写同一键，后写者生效（工具条调整会覆盖全局默认）。已打开的阅读器不做跨窗口实时推送，下次打开时读取；PDF 缩放是独立控件，不与此键关联。字号变化由 `themes.fontSize` 触发引擎重排（P4b-2 实测每页字数随档位变化），不额外调用 `rendition.resize`；高亮复用 resize 的 300ms 去抖重建。
+- 扫描版 PDF 的 OCR：页面文本层为空或非空白字符少于 160（整页图片通常只带一行页眉/页码）时，阅读器把该页渲染成约 1600px 宽的 JPEG 调用 `ocr_image`，把识别行叠加为透明可选文本层；选区、高亮与引文沿用 PDF 归一化坐标，标注数据格式不变。识别结果只按「文档 + 页码」缓存在内存，不写回 PDF 或阅读记录；识别失败或无结果时保留原生文本层并提示原因，不阻塞阅读。`ocr_image` 只暴露系统能力（macOS Vision），其它平台返回 `E_OCR_FAILED`。
+- M2 缩放与旋转语义：适宽 → 固定比例的首档 = 当前适宽比例 × 1.1；固定比例之间按 1.2 步进。缩放 / 适宽 / 侧栏开合改变布局时保持「当前可见页 + 页内偏移比例」锚点，不保留绝对滚动像素。旋转页（`page.rotate % 360 !== 0`）仍渲染 canvas，但隐藏该页高亮、不建文本层、不接受选区，并显示「该页已旋转，暂不支持标注」；1.5.0 不做旋转后重锚。
+- 备份遍历跳过隐藏项与顶层 `history/`、`trash/`，包含 `media/` 与全部文档；唯一例外是 `.workbench/reading/<64hex>.json`（M1）。`manifest.json` 记录 `version / createdAt / sourceRoot / files[{ path, bytes, sha256 }]`。
 - `backup_export` 先在目标同级 `.tmp_backup-*` 写全量文件，逐个流式复制（1 MiB 缓冲）并从落盘后的目标回读 sha256 复核，最后原子写 `manifest.json` 再回读校验，全部通过才 rename 成最终目录；任一步失败整目录清理，目标已存在一律 `E_INVALID_ARG`，绝不覆盖。
 - 导出只读源库，不持 `WriteGate`，不阻塞正常编辑；`backup_inspect` 逐文件核对大小与 sha256，不符返回 `E_IO`。
 - `media_save` 的 `sourcePath` 来自拖放/文件选择器，不经过库内 `resolve`；Rust 只接受普通文件（symlink 拒绝），流式复制 + 内容寻址去重，`deduped: true` 表示命中已有文件且未产生新文件。
+- `media_save_bytes` 走同一条判型 / 去重 / 上限链路，只把来源换成内存中的 base64（粘贴截图、画布内生成图片）；非法 base64 返回 `E_INVALID_ARG`，成功语义与 `media_save` 完全一致。
 - `media_list` 同时返回类型分目录与旧版平铺 `media/*`；路径一律正斜杠。
-- CR-20261120-26：`media_save` 新增 Doc 判型——`%PDF-` 前缀 → `media/doc/<hash>.pdf`；忽略 BOM/前导空白与大小写后以 `<!doctype html` 或 `<html` 开头 → `media/doc/<hash>.html`；单文件上限复用 500 MiB（与音视频同级，仅防御）；真实类型以 magic bytes 为准。
-- `media://localhost/` 对 `.html`/`.htm` 响应额外下发 `X-Content-Type-Options: nosniff` 与 `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src media: data:`（无脚本、无外链、无表单）；`.pdf` 响应 `application/pdf`；其余类型不带 CSP。
+- CR-20261120-26 / M1：`media_save` 新增 Doc 判型——`%PDF-` 前缀 → `media/doc/<hash>.pdf`；忽略 BOM/前导空白与大小写后以 `<!doctype html` 或 `<html` 开头 → `media/doc/<hash>.html`；ZIP 本地头 + stored `mimetype` 条目内容 `application/epub+zip` → `media/doc/<hash>.epub`。单文件上限复用 500 MiB（与音视频同级，仅防御）；真实类型以 magic bytes / 归档结构为准，不只看扩展名。
+- `media://localhost/` 对 `.html`/`.htm` 响应额外下发 `X-Content-Type-Options: nosniff` 与 `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src media: data:`（无脚本、无外链、无表单）；`.pdf` 响应 `application/pdf`；`.epub` 响应 `application/epub+zip`；其余类型不带 CSP。
+- `media://` 响应 CORS 使用来源白名单（`tauri://localhost`、`http://tauri.localhost`、`https://tauri.localhost`、dev `http://localhost:5173`、`http://127.0.0.1:5173`），不在名单内的 `Origin` 返回 403；所有响应带 `Vary: Origin`，`Access-Control-Expose-Headers: Content-Length, Content-Range, Accept-Ranges, Content-Type`，并支持 `OPTIONS` preflight。
 - `media://localhost/<相对路径>` 只读协议：仅暴露 `media/` 下文件，拒绝越界与 symlink；支持单段 `Range`（206），单次响应内存上限 20 MiB，无 Range 且超限时返回首段并带 `Content-Range`，超出范围返回 416。
 - `vault_scan` 仅返回 `.md`；跳过 `.` 开头的隐藏项、symlink、顶层 `media/`，深度上限取 `vault_constants.maxScanDepth`。
 - `vault_list` 只列单层、跳过隐藏项与 symlink；`vault_rename` 目标已存在固定报 `E_INVALID_ARG`，不覆盖。CR-20261122-64：`vault_rename` 同时接受普通目录（同库内 `rename`，不动内容、不跟随内部 symlink），目录结果的 `bytes=0`、`sha256=""`；目标存在、源为 symlink/特殊文件、或目标位于源目录内部时失败并保留源目录；跨卷失败同样保留源目录，不做递归复制。

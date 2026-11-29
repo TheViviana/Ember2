@@ -1,0 +1,722 @@
+/* M2 PDF 阅读器：只用语义令牌，不写裸色值（标注色在 tokens.css 定义）。 */
+
+.reader {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--ember-bg-base);
+  color: var(--ember-text-primary);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: var(--ember-hairline) solid var(--ember-border);
+  background: var(--ember-bg-surface);
+}
+
+.toolbarGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toolButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ember-text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.toolButton:hover:not(:disabled) {
+  background: var(--ember-bg-hover);
+  color: var(--ember-text-primary);
+}
+
+.toolButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* EPUB 字号：A− / 当前档位 / A+，与前后工具按钮同高。 */
+.fontSizeGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-right: var(--ember-hairline) solid var(--ember-border);
+  border-left: var(--ember-hairline) solid var(--ember-border);
+}
+
+.fontSizeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ember-text-secondary);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fontSizeButton:hover:not(:disabled) {
+  background: var(--ember-bg-hover);
+  color: var(--ember-text-primary);
+}
+
+.fontSizeButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.fontSizeValue {
+  min-width: 20px;
+  color: var(--ember-text-muted);
+  font-size: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.textButton {
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ember-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  background: var(--ember-bg-hover);
+  color: var(--ember-text-primary);
+}
+
+.textButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.textButton:disabled:hover {
+  background: transparent;
+  color: var(--ember-text-secondary);
+}
+
+.pageField {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pageInput {
+  width: 48px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--ember-border-input);
+  border-radius: 6px;
+  background: var(--ember-bg-input);
+  color: var(--ember-text-primary);
+  font-size: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pageTotal {
+  color: var(--ember-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoomLabel {
+  min-width: 56px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ember-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.zoomLabel:hover {
+  background: var(--ember-bg-hover);
+  color: var(--ember-text-primary);
+}
+
+.saveStatus {
+  min-width: 48px;
+  color: var(--ember-text-muted);
+  font-size: 12px;
+  text-align: right;
+}
+
+.saveStatus[data-error='true'] {
+  color: var(--ember-danger);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 24px 0;
+  background: var(--ember-bg-deep);
+  /* 虚拟滚动自己维护缩放锚点；禁用浏览器滚动锚定，避免双重补偿。 */
+  overflow-anchor: none;
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: min-content;
+}
+
+.page {
+  position: relative;
+  flex: none;
+  border-radius: 2px;
+  background: var(--ember-reading-page);
+  box-shadow: var(--ember-panel-shadow);
+  /* WKWebView 只认前缀版本；body 的 -webkit-user-select: none 会继承下来，必须显式覆盖。 */
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: pan-y;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.pageIndex {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ember-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.textLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+}
+
+.textLayer span,
+.textLayer br {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 与 pdf.js viewer 的文本层规则保持一致：字号与 scaleX 由 tokens.css 的变量驱动。 */
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.textLayer .markedContent {
+  display: contents;
+}
+
+.textLayer ::selection {
+  background: var(--ember-reading-selection);
+}
+
+.highlightLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.highlight {
+  position: absolute;
+  border-radius: 2px;
+  mix-blend-mode: multiply;
+}
+
+.hlYellow {
+  background: var(--ember-reading-yellow);
+}
+
+.hlGreen {
+  background: var(--ember-reading-green);
+}
+
+.hlBlue {
+  background: var(--ember-reading-blue);
+}
+
+.hlPink {
+  background: var(--ember-reading-pink);
+}
+
+.selectionBar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 8px 12px;
+  border: 1px solid var(--ember-border);
+  border-radius: 12px;
+  background: var(--ember-float-bg);
+  box-shadow: var(--ember-panel-shadow);
+  transform: translateX(-50%);
+}
+
+.selectionQuote {
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--ember-text-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--ember-border-strong);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.swatchYellow {
+  background: var(--ember-reading-yellow);
+}
+
+.swatchGreen {
+  background: var(--ember-reading-green);
+}
+
+.swatchBlue {
+  background: var(--ember-reading-blue);
+}
+
+.swatchPink {
+  background: var(--ember-reading-pink);
+}
+
+.sidebar {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 280px;
+  min-height: 0;
+  border-left: 1px solid var(--ember-border);
+  background: var(--ember-bg-surface);
+}
+
+/* 标注栏左边缘的拖拽条：6px 命中区，悬停/拖拽时显示主题橙细线。 */
+.sidebarResizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  z-index: 6;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebarResizer::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  background: transparent;
+  content: '';
+}
+
+.sidebarResizer:hover::after,
+.sidebarResizer[data-resizing='true']::after {
+  background: var(--ember-primary);
+}
+
+/* EPUB 目录：与标注侧栏同构，位于正文左侧。 */
+.tocSidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 240px;
+  min-height: 0;
+  border-right: 1px solid var(--ember-border);
+  background: var(--ember-bg-surface);
+}
+
+.tocList {
+  flex: 1;
+  overflow: auto;
+  padding: 8px;
+}
+
+.tocItem {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  overflow: hidden;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ember-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tocItem:hover:not(:disabled) {
+  background: var(--ember-bg-hover);
+  color: var(--ember-text-primary);
+}
+
+.tocItem[data-current='true'] {
+  background: var(--ember-bg-hover);
+  color: var(--ember-text-accent);
+  font-weight: 600;
+}
+
+.tocItem:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sidebarHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 10px 12px;
+  border-bottom: var(--ember-hairline) solid var(--ember-border);
+  font-size: 13px;
+}
+
+.sidebarCount {
+  margin-right: auto;
+  color: var(--ember-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebarList {
+  flex: 1;
+  overflow: auto;
+  padding: 8px;
+}
+
+.sidebarGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.pageHeading {
+  padding: 4px;
+  border: none;
+  background: transparent;
+  color: var(--ember-text-muted);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pageHeading[data-current='true'] {
+  color: var(--ember-text-accent);
+}
+
+.annotationItem {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--ember-border-subtle);
+  border-radius: 8px;
+  background: var(--ember-bg-elevated);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+}
+
+.quote {
+  grid-column: 2;
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ember-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.pageNoteLabel {
+  grid-column: 2;
+  color: var(--ember-text-muted);
+  font-size: 12px;
+}
+
+.noteButton {
+  grid-column: 2;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ember-text-muted);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.noteButton:hover {
+  color: var(--ember-text-accent);
+}
+
+.noteInput {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px;
+  border: 1px solid var(--ember-border-input);
+  border-radius: 6px;
+  background: var(--ember-bg-input);
+  color: var(--ember-text-primary);
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.deleteButton {
+  grid-column: 3;
+  align-self: start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ember-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.deleteButton:hover {
+  color: var(--ember-danger);
+}
+
+.sidebarEmpty {
+  padding: 16px;
+  color: var(--ember-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.banner {
+  position: absolute;
+  left: 50%;
+  bottom: 68px;
+  z-index: 21;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--ember-warning-border);
+  border-radius: 10px;
+  background: var(--ember-bg-elevated);
+  box-shadow: var(--ember-panel-shadow);
+  color: var(--ember-text-primary);
+  font-size: 12px;
+  transform: translateX(-50%);
+}
+
+.centerNotice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 24px;
+  color: var(--ember-text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* EPUB 挂载点：epub-ts 在其中创建 iframe，尺寸由 rendition 管理。 */
+.epubMount {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 加载/错误覆盖层：盖住挂载点，不参与 iframe 布局。 */
+.epubOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: var(--ember-bg-base);
+}
+
+.scanHint,
+.pageError {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ember-bg-menu);
+  box-shadow: var(--ember-panel-shadow);
+  font-size: 12px;
+  transform: translateX(-50%);
+}
+
+.scanHint {
+  color: var(--ember-text-primary);
+}
+
+.pageError {
+  color: var(--ember-danger);
+}
+
+/* ---------------------------------------------------------------- 导出冲突三选一 */
+
+.exportScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--ember-bg-deep) 55%, transparent);
+}
+
+.exportDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(420px, 100%);
+  padding: 16px 18px;
+  border: 1px solid var(--ember-border);
+  border-radius: 12px;
+  background: var(--ember-bg-elevated);
+  box-shadow: var(--ember-panel-shadow);
+}
+
+.exportTitle {
+  color: var(--ember-text-primary);
+  font-size: 13px;
+}
+
+.exportText {
+  margin: 0;
+  color: var(--ember-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.exportPath {
+  color: var(--ember-text-primary);
+  font-family: var(--font-mono);
+}
+
+.exportActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.exportActions button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--ember-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ember-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.exportPrimary {
+  border-color: var(--ember-primary) !important;
+  background: var(--ember-primary) !important;
+  color: var(--ember-text-on-accent) !important;
+}
+
+.exportDanger {
+  border-color: var(--ember-danger-border) !important;
+  color: var(--ember-danger) !important;
+}
+
+.exportActions button:hover:not(:disabled) {
+  background: var(--ember-bg-hover);
+}
+
+.exportPrimary:hover:not(:disabled) {
+  background: var(--ember-primary-hover) !important;
+}
+
+.exportActions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

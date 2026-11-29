@@ -388,6 +388,13 @@ pub(crate) fn sniff(prefix: &[u8]) -> Option<Sniffed> {
             ext: "mp3",
         });
     }
+    // 1.5：EPUB 是 ZIP 容器，必须校验 mimetype 条目，不能只看扩展名。
+    if is_epub(prefix) {
+        return Some(Sniffed {
+            kind: MediaKind::Doc,
+            ext: "epub",
+        });
+    }
     // CR-20261120-26：Doc 附件判型（PDF / HTML）。
     if prefix.starts_with(b"%PDF-") {
         return Some(Sniffed {
@@ -418,6 +425,28 @@ pub(crate) fn sniff(prefix: &[u8]) -> Option<Sniffed> {
         });
     }
     sniff_ftyp(prefix)
+}
+
+/// EPUB 判型：ZIP 本地文件头的第一个条目必须是 stored 的 `mimetype`，
+/// 且内容以 `application/epub+zip` 开头。普通 ZIP / 损坏 EPUB 一律拒绝。
+fn is_epub(prefix: &[u8]) -> bool {
+    const LOCAL_HEADER: &[u8] = b"PK\x03\x04";
+    const MIMETYPE: &[u8] = b"mimetype";
+    const EPUB_MIME: &[u8] = b"application/epub+zip";
+    if !prefix.starts_with(LOCAL_HEADER) || prefix.len() < 30 {
+        return false;
+    }
+    let compression = u16::from_le_bytes([prefix[8], prefix[9]]);
+    if compression != 0 {
+        return false;
+    }
+    let name_len = u16::from_le_bytes([prefix[26], prefix[27]]) as usize;
+    let extra_len = u16::from_le_bytes([prefix[28], prefix[29]]) as usize;
+    let data_start = 30 + name_len + extra_len;
+    if prefix.len() < data_start {
+        return false;
+    }
+    &prefix[30..30 + name_len] == MIMETYPE && prefix[data_start..].starts_with(EPUB_MIME)
 }
 
 /// ISO-BMFF 家族：读 `ftyp` box 的 major brand 与兼容 brand 列表。
@@ -518,6 +547,32 @@ mod tests {
         assert_eq!(sniffed.ext, "html");
 
         assert_eq!(sniff(b"plain text file"), None, "非判型内容仍拒绝");
+
+        let epub = epub_prefix();
+        let sniffed = sniff(&epub).expect("epub");
+        assert_eq!(sniffed.kind, MediaKind::Doc);
+        assert_eq!(sniffed.ext, "epub");
+        assert!(
+            sniff(b"PK\x03\x04plain-zip").is_none(),
+            "普通 ZIP 不能当 EPUB"
+        );
+    }
+
+    fn epub_prefix() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"PK\x03\x04");
+        bytes.extend_from_slice(&[20, 0]); // version
+        bytes.extend_from_slice(&[0, 0]); // flags
+        bytes.extend_from_slice(&[0, 0]); // compression: stored
+        bytes.extend_from_slice(&[0, 0, 0, 0]); // time/date
+        bytes.extend_from_slice(&[0, 0, 0, 0]); // crc
+        bytes.extend_from_slice(&[0, 0, 0, 0]); // compressed size
+        bytes.extend_from_slice(&[0, 0, 0, 0]); // uncompressed size
+        bytes.extend_from_slice(&(8u16).to_le_bytes()); // name length
+        bytes.extend_from_slice(&(0u16).to_le_bytes()); // extra length
+        bytes.extend_from_slice(b"mimetype");
+        bytes.extend_from_slice(b"application/epub+zip");
+        bytes
     }
 
     use tempfile::tempdir;

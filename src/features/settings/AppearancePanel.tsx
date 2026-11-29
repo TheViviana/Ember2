@@ -10,6 +10,11 @@ import {
   writeAmbientMotionPreference,
   type AmbientMotionPreference,
 } from './ambient-motion.ts';
+import {
+  EPUB_FONT_SIZES,
+  readEpubFontSize,
+  writeEpubFontSize,
+} from '../reading/epub-font-size.ts';
 import styles from './appearance-panel.module.css';
 import shared from './settings-shared.module.css';
 import { useSavedFlash } from './use-saved-flash.ts';
@@ -34,6 +39,7 @@ export function AppearanceSettingsBody() {
   const [ambient, setAmbient] = useState<AmbientMotionPreference>(() =>
     readAmbientMotionPreference(),
   );
+  const [fontSize, setFontSize] = useState<number>(() => readEpubFontSize());
 
   const savedFlash = useSavedFlash();
 
@@ -46,6 +52,12 @@ export function AppearanceSettingsBody() {
   const selectAmbient = (value: AmbientMotionPreference): void => {
     setAmbient(value);
     writeAmbientMotionPreference(value);
+    savedFlash.flash();
+  };
+
+  const selectFontSize = (value: number): void => {
+    setFontSize(value);
+    writeEpubFontSize(value);
     savedFlash.flash();
   };
 
@@ -78,6 +90,27 @@ export function AppearanceSettingsBody() {
         </div>
         <p className={styles.hint}>
           「跟随系统」时主题随 macOS 外观自动切换；手动选择立即生效并记住偏好。
+        </p>
+      </section>
+
+      <section className={shared.card}>
+        <h3 className={shared.groupLabel}>EPUB 字号</h3>
+        <div className={styles.segmented} role="radiogroup" aria-label="EPUB 字号">
+          {EPUB_FONT_SIZES.map((size) => (
+            <button
+              key={size}
+              type="button"
+              role="radio"
+              aria-checked={fontSize === size}
+              className={`${styles.option} ${fontSize === size ? styles.optionActive : ''}`}
+              onClick={() => selectFontSize(size)}
+            >
+              {size}
+            </button>
+          ))}
+        </div>
+        <p className={styles.hint}>
+          当前阅读字号（px）；阅读器工具条调整会同步此值。已打开的阅读器在下次打开时生效。
         </p>
       </section>
 

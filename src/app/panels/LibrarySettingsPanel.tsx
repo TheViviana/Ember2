@@ -51,7 +51,12 @@ function asIpcError(error: unknown): { code: string; message: string } {
   return { code: 'E_UNKNOWN', message: error instanceof Error ? error.message : String(error) };
 }
 
-export function LibrarySettingsBody() {
+export interface LibrarySettingsBodyProps {
+  /** 由设置壳提供：媒体库打开阅读器前收起面板。 */
+  readonly onCloseSettings?: () => void;
+}
+
+export function LibrarySettingsBody({ onCloseSettings }: LibrarySettingsBodyProps = {}) {
   const [tab, setTab] = useState<LibraryTab>('vaults');
   const [libraryState, dispatch] = useReducer(libraryListReducer, LIBRARY_LIST_INITIAL);
   const [switchSnap, setSwitchSnap] = useState<SwitchStateSnapshot | null>(null);
@@ -303,7 +308,7 @@ export function LibrarySettingsBody() {
             </div>
           ) : (
             <div className={styles.media}>
-              <MediaLibraryBody />
+              <MediaLibraryBody onCloseSettings={onCloseSettings} />
             </div>
           )}
     </div>

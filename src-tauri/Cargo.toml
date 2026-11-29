@@ -1,6 +1,6 @@
 [package]
 name = "ember"
-version = "1.4.0"
+version = "1.5.0"
 edition = "2021"
 rust-version = "1.85"
 description = "Ember 本地优先知识工作台的宿主进程"
@@ -42,10 +42,14 @@ tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
 tracing-appender = "0.2.3"
 
-# 系统回收站：NSFileManager.trashItemAtURL（vault/trash.rs），只开用到的方法所需 feature
+# 系统回收站：NSFileManager.trashItemAtURL（vault/trash.rs），只开用到的方法所需 feature。
+# OCR：扫描版 PDF 页面走系统 Vision（VNRecognizeTextRequest），页面图像由前端渲染后传入。
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
-objc2-foundation = { version = "0.3.2", features = ["NSFileManager", "NSURL", "NSError", "NSString", "NSValue"] }
+objc2-foundation = { version = "0.3.2", features = ["NSFileManager", "NSURL", "NSError", "NSString", "NSValue", "NSArray", "NSData", "NSDictionary"] }
+objc2-vision = { version = "0.3.2", default-features = false, features = ["std", "VNObservation", "VNRecognizeTextRequest", "VNRequest", "VNRequestHandler", "VNTypes", "objc2-core-foundation"] }
+# 页面图像以 base64 传输；复用锁文件既有 0.23.1，不引入新版本
+base64 = "0.23.1"
 
 # 系统回收站：SHFileOperationW（vault/windows.rs），只开 Shell 与 Foundation 所需 feature
 [target.'cfg(windows)'.dependencies]

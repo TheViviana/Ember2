@@ -1,0 +1,18 @@
+{
+  "bytes": 128,
+  "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "modifiedMs": 1763000000000,
+  "record": {
+    "annotations": [],
+    "media": {
+      "bytes": 24,
+      "format": "pdf",
+      "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "importedAt": "2026-11-29T00:00:00Z",
+      "path": "media/doc/ab/book.pdf",
+      "title": "书名"
+    },
+    "schemaVersion": 1
+  },
+  "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+}

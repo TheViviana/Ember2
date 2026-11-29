@@ -16,6 +16,7 @@ use crate::ipc::{VaultError, VaultResult};
 use crate::vault::atomic;
 use crate::vault::identity;
 use crate::vault::paths;
+use crate::vault::reading;
 
 const MANIFEST_NAME: &str = "manifest.json";
 const MANIFEST_VERSION: u32 = 1;
@@ -173,7 +174,7 @@ pub fn inspect(destination: &Path) -> VaultResult<BackupInspect> {
 
     let mut total = 0u64;
     for entry in &manifest.files {
-        let path = paths::resolve(destination, &entry.path)?;
+        let path = backup_path(destination, &entry.path)?;
         let metadata = fs::metadata(&path).map_err(|error| {
             if error.kind() == io::ErrorKind::NotFound {
                 VaultError::NotFound
@@ -241,7 +242,7 @@ where
 {
     let mut files = Vec::with_capacity(entries.len());
     for (rel, source, _) in entries {
-        let target = paths::resolve(staging, rel)?;
+        let target = backup_path(staging, rel)?;
         let (bytes, sha256) = copy(source, &target)?;
         files.push(ManifestEntry {
             path: rel.clone(),
@@ -293,11 +294,86 @@ fn write_manifest(dir: &Path, manifest: &Manifest) -> VaultResult<()> {
 }
 
 /// 收集源库待备份文件：跳过隐藏项、符号链接，以及顶层 `history/`、`trash/`。
+/// `.workbench/reading/` 是唯一例外，单独收集。
 fn collect(root: &Path) -> VaultResult<Vec<(String, PathBuf, u64)>> {
     let mut out = Vec::new();
     walk(root, root, true, &mut out)?;
+    collect_reading(root, &mut out)?;
     out.sort_by(|left, right| left.0.cmp(&right.0));
     Ok(out)
+}
+
+/// 只收集 `.workbench/reading/<64hex>.json` 第一层；其它 workbench 内容仍不备份。
+fn collect_reading(root: &Path, out: &mut Vec<(String, PathBuf, u64)>) -> VaultResult<()> {
+    let workbench = paths::workbench(root);
+    reject_symlink_dir(&workbench)?;
+    let dir = workbench.join("reading");
+    reject_symlink_dir(&dir)?;
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    for item in entries {
+        let item = item?;
+        let name = item.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
+        let file_type = item.file_type()?;
+        if file_type.is_symlink() || !file_type.is_file() {
+            continue;
+        }
+        let Some(hash) = name.strip_suffix(".json") else {
+            continue;
+        };
+        if !reading::valid_hash(hash) {
+            continue;
+        }
+        let metadata = item.metadata()?;
+        out.push((
+            format!(".workbench/reading/{name}"),
+            item.path(),
+            metadata.len(),
+        ));
+    }
+    Ok(())
+}
+
+/// 备份路径解析：普通文件继续走 `paths::resolve`（拒绝隐藏项），
+/// 只对 `.workbench/reading/<hash>.json` 开一个精确例外，并逐层拒绝 symlink。
+fn backup_path(base: &Path, rel: &str) -> VaultResult<PathBuf> {
+    let Some(name) = rel.strip_prefix(".workbench/reading/") else {
+        return paths::resolve(base, rel);
+    };
+    let valid = !name.is_empty()
+        && !name.starts_with('.')
+        && !name.contains('/')
+        && name.strip_suffix(".json").is_some_and(reading::valid_hash);
+    if !valid {
+        return Err(VaultError::PathEscape);
+    }
+    let workbench = base.join(paths::WORKBENCH_DIR);
+    reject_symlink_dir(&workbench)?;
+    let dir = workbench.join("reading");
+    reject_symlink_dir(&dir)?;
+    let target = dir.join(name);
+    match fs::symlink_metadata(&target) {
+        Ok(metadata) if metadata.file_type().is_symlink() => Err(VaultError::PathEscape),
+        Ok(_) => Ok(target),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(target),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn reject_symlink_dir(path: &Path) -> VaultResult<()> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => Err(VaultError::PathEscape),
+        Ok(metadata) if !metadata.file_type().is_dir() => Err(VaultError::PathEscape),
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
 }
 
 fn walk(
@@ -386,10 +462,21 @@ mod tests {
         seed(root, "notes/b.md", b"# B\n");
         seed(root, "media/image/ab/cat.png", b"\x89PNG");
         seed(root, ".workbench/settings.json", b"{}");
+        seed(root, ".workbench/other/x.json", b"{}");
+        seed(
+            root,
+            &format!(".workbench/reading/{}.json", reading_hash()),
+            br#"{"schemaVersion":1}"#,
+        );
+        seed(root, ".workbench/reading/not-a-hash.json", b"{}");
         seed(root, ".DS_Store", b"junk");
         seed(root, "history/old.md", b"old");
         seed(root, "trash/x/item", b"x");
         dir
+    }
+
+    fn reading_hash() -> String {
+        "ab".repeat(32)
     }
 
     #[test]
@@ -400,11 +487,22 @@ mod tests {
 
         let report = export(source.path(), &target).expect("export");
 
-        assert_eq!(report.files, 3, "只应备份 a.md / notes/b.md / media");
+        assert_eq!(
+            report.files, 4,
+            "只应备份 a.md / notes/b.md / media / reading"
+        );
         assert!(target.join("a.md").exists());
         assert!(target.join("notes/b.md").exists());
         assert!(target.join("media/image/ab/cat.png").exists());
-        assert!(!target.join(".workbench").exists());
+        assert!(
+            target
+                .join(format!(".workbench/reading/{}.json", reading_hash()))
+                .exists(),
+            "reading 是 .workbench 的唯一备份例外"
+        );
+        assert!(!target.join(".workbench/settings.json").exists());
+        assert!(!target.join(".workbench/other").exists());
+        assert!(!target.join(".workbench/reading/not-a-hash.json").exists());
         assert!(!target.join(".DS_Store").exists());
         assert!(!target.join("history").exists());
         assert!(!target.join("trash").exists());
@@ -414,12 +512,23 @@ mod tests {
                 .expect("json");
         assert_eq!(manifest.version, MANIFEST_VERSION);
         assert_eq!(manifest.source_root, source.path().to_string_lossy());
-        assert_eq!(manifest.files.len(), 3);
-        assert_eq!(manifest.files[0].path, "a.md");
-        assert_eq!(manifest.files[0].sha256.len(), 64);
+        assert_eq!(manifest.files.len(), 4);
+        assert!(
+            manifest
+                .files
+                .iter()
+                .any(|entry| entry.path == format!(".workbench/reading/{}.json", reading_hash())),
+            "manifest 必须记录 reading 条目"
+        );
+        let a_md = manifest
+            .files
+            .iter()
+            .find(|entry| entry.path == "a.md")
+            .expect("a.md");
+        assert_eq!(a_md.sha256.len(), 64);
 
         let checked = inspect(&target).expect("inspect");
-        assert_eq!(checked.files, 3);
+        assert_eq!(checked.files, 4);
         assert_eq!(checked.bytes, report.bytes);
     }
 
@@ -538,5 +647,46 @@ mod tests {
         assert_eq!(checked_total([1u64, 2, 3]).expect("正常累加"), 6);
         let error = checked_total([u64::MAX, 1]).expect_err("溢出必须上报");
         assert_eq!(error.code(), "E_INVALID_ARG");
+    }
+
+    #[test]
+    fn backup_path_only_opens_reading_exception() {
+        let dir = tempdir().expect("root");
+        let root = dir.path();
+        let reading = format!(".workbench/reading/{}.json", reading_hash());
+        assert_eq!(
+            backup_path(root, &reading).expect("reading 例外"),
+            root.join(&reading)
+        );
+        for (rel, code) in [
+            (".workbench/settings.json", "E_RESERVED_PATH"),
+            (".workbench/other/x.json", "E_RESERVED_PATH"),
+            (".workbench/reading/not-a-hash.json", "E_PATH_ESCAPE"),
+            (".workbench/reading/../escape.json", "E_PATH_ESCAPE"),
+        ] {
+            assert_eq!(backup_path(root, rel).expect_err(rel).code(), code, "{rel}");
+        }
+
+        let outside = tempdir().expect("outside");
+        std::os::unix::fs::symlink(outside.path(), root.join(".workbench")).expect("symlink");
+        assert_eq!(
+            backup_path(root, &reading).expect_err("symlink").code(),
+            "E_PATH_ESCAPE"
+        );
+    }
+
+    #[test]
+    fn collect_reading_rejects_symlinked_workbench() {
+        let dir = tempdir().expect("root");
+        let root = dir.path();
+        let outside = tempdir().expect("outside");
+        seed(
+            outside.path(),
+            &format!("reading/{}.json", reading_hash()),
+            b"{}",
+        );
+        std::os::unix::fs::symlink(outside.path(), root.join(".workbench")).expect("symlink");
+        let error = collect(root).expect_err("symlinked workbench 必须拒绝");
+        assert_eq!(error.code(), "E_PATH_ESCAPE");
     }
 }

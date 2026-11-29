@@ -12,6 +12,19 @@ use crate::vault::paths;
 /// 单次响应内存上限：图片最大 20 MiB，可整份返回；音视频超过时按分段返回。
 const RESPONSE_CAP: u64 = MAX_IMAGE_BYTES;
 
+/// `media://` 的 CORS 来源白名单。
+///
+/// 只允许应用自身的 WebView 来源；`media:` 是只读协议，但仍不能对任意网页开放。
+/// Windows WebView2 使用 `http://tauri.localhost`，macOS/Linux 使用 `tauri://localhost`，
+/// dev 由 Vite 提供 `http://localhost:5173` / `http://127.0.0.1:5173`。
+const CORS_ORIGINS: &[&str] = &[
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RangeSpec {
     Full,
@@ -25,27 +38,38 @@ pub fn respond(root: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
 }
 
 fn respond_with_cap(root: &Path, request: &Request<Vec<u8>>, cap: u64) -> Response<Vec<u8>> {
+    let origin = request
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|value| value.to_str().ok());
+    let allowed_origin = origin.filter(|value| cors_origin_allowed(value));
+    if origin.is_some() && allowed_origin.is_none() {
+        return cors_empty(StatusCode::FORBIDDEN, None);
+    }
+    if request.method() == tauri::http::Method::OPTIONS {
+        return cors_preflight(allowed_origin);
+    }
     if request.method() != tauri::http::Method::GET && request.method() != tauri::http::Method::HEAD
     {
-        return empty(StatusCode::METHOD_NOT_ALLOWED);
+        return cors_empty(StatusCode::METHOD_NOT_ALLOWED, allowed_origin);
     }
     let raw = request.uri().path().trim_start_matches('/');
     let Some(rel) = percent_decode(raw) else {
-        return empty(StatusCode::BAD_REQUEST);
+        return cors_empty(StatusCode::BAD_REQUEST, allowed_origin);
     };
     if !rel.starts_with("media/") {
-        return empty(StatusCode::FORBIDDEN);
+        return cors_empty(StatusCode::FORBIDDEN, allowed_origin);
     }
     let path = match paths::resolve(root, &rel) {
         Ok(path) => path,
-        Err(_) => return empty(StatusCode::NOT_FOUND),
+        Err(_) => return cors_empty(StatusCode::NOT_FOUND, allowed_origin),
     };
     let metadata = match fs::symlink_metadata(&path) {
         Ok(metadata) => metadata,
-        Err(_) => return empty(StatusCode::NOT_FOUND),
+        Err(_) => return cors_empty(StatusCode::NOT_FOUND, allowed_origin),
     };
     if !metadata.file_type().is_file() {
-        return empty(StatusCode::NOT_FOUND);
+        return cors_empty(StatusCode::NOT_FOUND, allowed_origin);
     }
     let len = metadata.len();
     let range = parse_range(
@@ -57,7 +81,7 @@ fn respond_with_cap(root: &Path, request: &Request<Vec<u8>>, cap: u64) -> Respon
         cap,
     );
     let (status, start, end) = match range {
-        RangeSpec::Unsatisfiable => return unsatisfiable(len),
+        RangeSpec::Unsatisfiable => return unsatisfiable(len, allowed_origin),
         RangeSpec::Full => {
             if len > cap {
                 (StatusCode::PARTIAL_CONTENT, 0, cap.saturating_sub(1))
@@ -73,7 +97,7 @@ fn respond_with_cap(root: &Path, request: &Request<Vec<u8>>, cap: u64) -> Respon
     } else {
         match read_range(&path, start, length) {
             Ok(bytes) => bytes,
-            Err(_) => return empty(StatusCode::INTERNAL_SERVER_ERROR),
+            Err(_) => return cors_empty(StatusCode::INTERNAL_SERVER_ERROR, allowed_origin),
         }
     };
     let content_type_value = content_type(&path);
@@ -82,6 +106,7 @@ fn respond_with_cap(root: &Path, request: &Request<Vec<u8>>, cap: u64) -> Respon
         .header(header::CONTENT_TYPE, content_type_value)
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CONTENT_LENGTH, length.to_string());
+    builder = with_cors(builder, allowed_origin);
     // CR-20261120-26：HTML 附件双保险——nosniff + 沙箱 CSP（无脚本/无外链/无表单）。
     if content_type_value.starts_with("text/html") {
         builder = builder
@@ -215,9 +240,45 @@ fn content_type(path: &Path) -> &'static str {
         Some("m4v") => "video/x-m4v",
         Some("webm") => "video/webm",
         Some("pdf") => "application/pdf",
+        Some("epub") => "application/epub+zip",
         Some("html") | Some("htm") => "text/html; charset=utf-8",
         _ => "application/octet-stream",
     }
+}
+
+fn cors_origin_allowed(origin: &str) -> bool {
+    CORS_ORIGINS.contains(&origin)
+}
+
+fn with_cors(
+    mut builder: tauri::http::response::Builder,
+    origin: Option<&str>,
+) -> tauri::http::response::Builder {
+    builder = builder.header(header::VARY, "Origin");
+    if let Some(origin) = origin {
+        builder = builder
+            .header("Access-Control-Allow-Origin", origin)
+            .header(
+                "Access-Control-Expose-Headers",
+                "Content-Length, Content-Range, Accept-Ranges, Content-Type",
+            );
+    }
+    builder
+}
+
+fn cors_empty(status: StatusCode, origin: Option<&str>) -> Response<Vec<u8>> {
+    with_cors(Response::builder().status(status), origin)
+        .body(Vec::new())
+        .unwrap_or_else(|_| Response::new(Vec::new()))
+}
+
+fn cors_preflight(origin: Option<&str>) -> Response<Vec<u8>> {
+    with_cors(Response::builder().status(StatusCode::NO_CONTENT), origin)
+        .header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+        .header("Access-Control-Allow-Headers", "Range")
+        .header("Access-Control-Max-Age", "600")
+        .body(Vec::new())
+        .unwrap_or_else(|_| Response::new(Vec::new()))
 }
 
 fn empty(status: StatusCode) -> Response<Vec<u8>> {
@@ -227,12 +288,15 @@ fn empty(status: StatusCode) -> Response<Vec<u8>> {
         .unwrap_or_else(|_| Response::new(Vec::new()))
 }
 
-fn unsatisfiable(len: u64) -> Response<Vec<u8>> {
-    Response::builder()
-        .status(StatusCode::RANGE_NOT_SATISFIABLE)
-        .header(header::CONTENT_RANGE, format!("bytes */{len}"))
-        .body(Vec::new())
-        .unwrap_or_else(|_| empty(StatusCode::INTERNAL_SERVER_ERROR))
+fn unsatisfiable(len: u64, origin: Option<&str>) -> Response<Vec<u8>> {
+    with_cors(
+        Response::builder()
+            .status(StatusCode::RANGE_NOT_SATISFIABLE)
+            .header(header::CONTENT_RANGE, format!("bytes */{len}")),
+        origin,
+    )
+    .body(Vec::new())
+    .unwrap_or_else(|_| empty(StatusCode::INTERNAL_SERVER_ERROR))
 }
 
 #[cfg(test)]
@@ -258,6 +322,22 @@ mod tests {
             builder = builder.header(header::RANGE, value);
         }
         builder.body(Vec::new()).expect("request")
+    }
+
+    fn request_with_origin(uri: &str, method: Method, origin: &str) -> Request<Vec<u8>> {
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(header::ORIGIN, origin)
+            .body(Vec::new())
+            .expect("request")
+    }
+
+    fn header_value<'a>(response: &'a Response<Vec<u8>>, name: &str) -> Option<&'a str> {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
     }
 
     #[test]
@@ -440,5 +520,88 @@ mod tests {
                 .is_none(),
             "非 html 不带 CSP"
         );
+    }
+
+    // M1：media:// fetch/XHR 必须带 CORS；只放行应用自身来源。
+    #[test]
+    fn cors_allows_whitelisted_origins_only() {
+        let dir = tempdir().expect("root");
+        let root = dir.path();
+        seed(root.join("media/doc/book.epub"), b"PK\x03\x04epub");
+
+        for origin in [
+            "tauri://localhost",
+            "http://tauri.localhost",
+            "http://localhost:5173",
+        ] {
+            assert!(cors_origin_allowed(origin), "{origin} 应在白名单内");
+            let response = respond(
+                root,
+                &request_with_origin("media://localhost/media/doc/book.epub", Method::GET, origin),
+            );
+            assert_eq!(response.status(), StatusCode::OK, "{origin} 应可读取");
+            assert_eq!(
+                header_value(&response, "Access-Control-Allow-Origin"),
+                Some(origin)
+            );
+            assert_eq!(header_value(&response, "Vary"), Some("Origin"));
+            assert!(
+                header_value(&response, "Access-Control-Expose-Headers")
+                    .unwrap_or_default()
+                    .contains("Content-Range"),
+                "必须暴露 Content-Range，PDF Range 读取才可读"
+            );
+            assert_eq!(
+                header_value(&response, header::CONTENT_TYPE.as_str()),
+                Some("application/epub+zip")
+            );
+        }
+
+        let rejected = respond(
+            root,
+            &request_with_origin(
+                "media://localhost/media/doc/book.epub",
+                Method::GET,
+                "https://evil.example",
+            ),
+        );
+        assert_eq!(rejected.status(), StatusCode::FORBIDDEN);
+        assert!(
+            header_value(&rejected, "Access-Control-Allow-Origin").is_none(),
+            "非白名单来源不得拿到 ACAO"
+        );
+    }
+
+    #[test]
+    fn cors_preflight_and_no_origin_requests() {
+        let dir = tempdir().expect("root");
+        let root = dir.path();
+        seed(root.join("media/doc/book.epub"), b"PK\x03\x04epub");
+        let uri = "media://localhost/media/doc/book.epub";
+
+        let preflight = respond(
+            root,
+            &request_with_origin(uri, Method::OPTIONS, "tauri://localhost"),
+        );
+        assert_eq!(preflight.status(), StatusCode::NO_CONTENT);
+        assert_eq!(
+            header_value(&preflight, "Access-Control-Allow-Methods"),
+            Some("GET, HEAD, OPTIONS")
+        );
+        assert_eq!(
+            header_value(&preflight, "Access-Control-Allow-Headers"),
+            Some("Range")
+        );
+
+        let rejected_preflight = respond(
+            root,
+            &request_with_origin(uri, Method::OPTIONS, "https://evil.example"),
+        );
+        assert_eq!(rejected_preflight.status(), StatusCode::FORBIDDEN);
+
+        // <img>/<video> 这类不带 Origin 的请求继续可用，且不应误加 ACAO。
+        let no_origin = respond(root, &request(uri, None));
+        assert_eq!(no_origin.status(), StatusCode::OK);
+        assert!(header_value(&no_origin, "Access-Control-Allow-Origin").is_none());
     }
 }

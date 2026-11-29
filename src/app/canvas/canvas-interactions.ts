@@ -190,6 +190,11 @@ export function createUpdateAiTextCommand(id: string, text: string): CanvasComma
   return { kind: 'updateNode', id, changes: { text } };
 }
 
+/** 路由规则文本内联更新；与 AI 提示词共用 text 字段，维持 undo 可逆。 */
+export function createUpdateRouteTextCommand(id: string, text: string): CanvasCommand {
+  return { kind: 'updateNode', id, changes: { text } };
+}
+
 /** CR-20261121-53：AI 节点模型选择；null=未选择（删除字段）。 */
 export function createUpdateAiModelCommand(id: string, model: string | null): CanvasCommand {
   return { kind: 'updateNode', id, changes: { model } };

@@ -9,6 +9,7 @@ mod logging;
 pub mod ai;
 pub mod ipc;
 pub mod net;
+pub mod ocr;
 pub mod translate;
 pub mod vault;
 
@@ -40,6 +41,11 @@ pub fn run() {
         vault::commands::media_save,
         vault::commands::media_save_bytes,
         vault::commands::media_list,
+        vault::commands::reading_read,
+        vault::commands::reading_write,
+        vault::commands::reading_list,
+        vault::commands::reading_delete,
+        ocr::ocr_image,
         vault::commands::vault_remove,
         vault::commands::vault_mkdir,
         vault::commands::trash_list,

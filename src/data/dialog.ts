@@ -27,3 +27,15 @@ export async function openMarkdownFiles(): Promise<readonly string[]> {
   const values = Array.isArray(result) ? result : [result];
   return values.filter((value): value is string => typeof value === 'string');
 }
+
+/** 多选外部 PDF / EPUB；取消返回空数组。真实类型仍由 Rust magic bytes 判定。 */
+export async function openDocumentFiles(): Promise<readonly string[]> {
+  const result: unknown = await tauriOpen({
+    directory: false,
+    multiple: true,
+    filters: [{ name: 'PDF / EPUB', extensions: ['pdf', 'epub'] }],
+  });
+  if (result === null || result === undefined) return [];
+  const values = Array.isArray(result) ? result : [result];
+  return values.filter((value): value is string => typeof value === 'string');
+}

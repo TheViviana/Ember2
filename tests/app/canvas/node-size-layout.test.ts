@@ -148,8 +148,8 @@ void test('node-layer：显式 w/h 写内联 px，撤销尺寸后清空由 CSS �
 });
 
 void test('AI / 提示词节点尺寸固定：忽略磁盘历史 w/h，连线端点同步用固定盒', () => {
-  assert.equal(AI_NODE_WIDTH, 420);
-  assert.equal(AI_NODE_HEIGHT, 190);
+  assert.equal(AI_NODE_WIDTH, 360);
+  assert.equal(AI_NODE_HEIGHT, 140);
   assert.deepEqual(nodeSizeOf({ kind: 'ai' }), { w: AI_NODE_WIDTH, h: AI_NODE_HEIGHT });
   assert.deepEqual(nodeSizeOf({ kind: 'prompt' }), { w: PROMPT_NODE_WIDTH, h: PROMPT_NODE_HEIGHT });
   assert.deepEqual(nodeSizeOf({ kind: 'ai', w: 999, h: 999 }), {

@@ -1,7 +1,7 @@
 {
   "name": "ember",
   "license": "PolyForm-Noncommercial-1.0.0",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.15.0",
@@ -15,7 +15,9 @@
     "#canvas-format/*": "./packages/canvas-format/src/*.ts"
   },
   "scripts": {
+    "predev": "node scripts/copy-pdfjs-assets.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/copy-pdfjs-assets.mjs",
     "build": "vite build",
     "verify:spatial": "node scripts/verify-spatial-chunks.mjs",
     "preview": "vite preview",
@@ -36,11 +38,13 @@
     "@codemirror/search": "6.7.2",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.15",
+    "@likecoin/epub-ts": "0.7.4",
     "@tauri-apps/api": "2.12.4",
     "@tauri-apps/plugin-dialog": "2.6.0",
     "@tauri-apps/plugin-updater": "2.14.1",
     "codemirror": "6.0.2",
     "katex": "0.19.1",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remark-gfm": "4.0.1",

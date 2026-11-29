@@ -51,3 +51,25 @@ export function libraryMediaKind(path: string): LibraryMediaKind | null {
   if (LIBRARY_VIDEO_EXTENSIONS.includes(extension)) return 'video';
   return null;
 }
+
+/**
+ * 内容寻址媒体的哈希：取文件名 stem。
+ * 新路径为 `media/doc/<2位>/<hash>.<ext>`，旧版平铺 `media/<hash>.<ext>` 同样是 stem。
+ */
+export function hashFromMediaPath(path: string): string | null {
+  const base = fileNameFromPath(path);
+  const dot = base.lastIndexOf('.');
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  return stem === '' ? null : stem;
+}
+
+/**
+ * 媒体节点 label 是否仍是库内文件名/哈希占位（从未被用户改过名）。
+ * 只有占位值可安全替换成阅读记录标题；用户改过的名字保持原样。
+ */
+export function isPlaceholderMediaLabel(label: string, path: string): boolean {
+  const trimmed = label.trim();
+  if (trimmed === '') return true;
+  if (trimmed === fileNameFromPath(path)) return true;
+  return trimmed === hashFromMediaPath(path);
+}

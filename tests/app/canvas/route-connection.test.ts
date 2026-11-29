@@ -39,34 +39,34 @@ void test('新建 fetch 节点显式带 in/out 端口', () => {
   ]);
 });
 
-void test('route 端口命中锚点与 320×170 卡片边缘一致', () => {
+void test('route 端口命中锚点与 280×128 卡片边缘一致', () => {
   const views = extractNodeViews([{ id: 'r', x: 100, y: 100, type: 'route' }]);
   const view = views[0];
   assert.ok(view !== undefined);
   assert.deepEqual(nodeScreenRect(view, TRANSFORM), {
     left: 100,
     top: 100,
-    right: 420,
-    bottom: 270,
+    right: 380,
+    bottom: 228,
   });
-  assert.deepEqual(hitTestPortAt(views, TRANSFORM, { x: 420, y: 185 }), {
+  assert.deepEqual(hitTestPortAt(views, TRANSFORM, { x: 380, y: 164 }), {
     nodeId: 'r',
     portId: 'out',
     dir: 'out',
   });
-  assert.deepEqual(hitTestPortAt(views, TRANSFORM, { x: 100, y: 185 }), {
+  assert.deepEqual(hitTestPortAt(views, TRANSFORM, { x: 100, y: 164 }), {
     nodeId: 'r',
     portId: 'in',
     dir: 'in',
   });
   // 热区 ±12：边缘外 12px 仍命中，再外 1px 落空。
-  assert.equal(hitTestPortAt(views, TRANSFORM, { x: 432, y: 185 })?.portId, 'out');
-  assert.equal(hitTestPortAt(views, TRANSFORM, { x: 433, y: 185 }), null);
+  assert.equal(hitTestPortAt(views, TRANSFORM, { x: 392, y: 164 })?.portId, 'out');
+  assert.equal(hitTestPortAt(views, TRANSFORM, { x: 393, y: 164 }), null);
 });
 
-void test('fetch 端口命中锚点与 320×150 卡片边缘一致', () => {
+void test('fetch 端口命中锚点与 280×128 卡片边缘一致', () => {
   const views = extractNodeViews([{ id: 'f', x: 0, y: 0, type: 'fetch' }]);
-  const out = hitTestPortAt(views, TRANSFORM, { x: 320, y: 75 });
+  const out = hitTestPortAt(views, TRANSFORM, { x: 280, y: 64 });
   assert.deepEqual(out, { nodeId: 'f', portId: 'out', dir: 'out' });
 });
 

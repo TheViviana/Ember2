@@ -17,6 +17,8 @@ export interface RouteNodeCardClassNames {
   readonly footer: string;
   readonly status: string;
   readonly run: string;
+  /** 路由规则 / AI 判定文本的内联输入框类名（与卡片同层，不再双击进入编辑）。 */
+  readonly text?: string;
 }
 
 export interface RouteNodeCardView {
@@ -38,11 +40,13 @@ export interface RouteNodeCard {
 interface RouteNodeCardOptions {
   readonly id: string;
   readonly classNames: RouteNodeCardClassNames;
-  readonly createElement: (tag: 'div' | 'span' | 'button') => HTMLElement;
+  readonly createElement: (tag: 'div' | 'span' | 'button' | 'textarea') => HTMLElement;
   readonly onRun: (id: string) => void;
   readonly onUpdateMatch: (id: string, match: CanvasRouteMatch) => void;
   readonly onOpenModel: (id: string) => void;
   readonly onCancel: () => void;
+  /** 内联规则文本提交（失焦 / Cmd+Enter）；返回是否接受。 */
+  readonly onCommitText: (id: string, text: string) => boolean;
 }
 
 export function createRouteNodeCard(options: RouteNodeCardOptions): RouteNodeCard {
@@ -74,9 +78,16 @@ export function createRouteNodeCard(options: RouteNodeCardOptions): RouteNodeCar
 
   const body = createElement('div');
   body.className = classes.body;
+  const text = createElement('textarea') as HTMLTextAreaElement;
+  if (classes.text !== undefined) text.className = classes.text;
+  text.placeholder = '关键词 / 判定规则（换行、逗号或 | 分隔）';
+  text.setAttribute('aria-label', '路由规则');
+  text.setAttribute('data-node-control', 'true');
+  text.setAttribute('data-node-scroll', 'true');
+  text.spellcheck = false;
   const meta = createElement('div');
   meta.className = classes.meta;
-  body.append(meta);
+  body.append(text, meta);
 
   const footer = createElement('div');
   footer.className = classes.footer;
@@ -89,6 +100,49 @@ export function createRouteNodeCard(options: RouteNodeCardOptions): RouteNodeCar
   let currentMatch: CanvasRouteMatch = 'keyword';
   let currentModel: string | undefined;
   let currentOutcome: NodeRunOutcomeUpdate | null = null;
+  let committedText = '';
+  let dirty = false;
+  let focused = false;
+
+  const commitText = (): void => {
+    if (!dirty) return;
+    const next = text.value.replace(/\r\n?/g, '\n');
+    if (next === committedText) {
+      dirty = false;
+      return;
+    }
+    if (!options.onCommitText(options.id, next)) return;
+    committedText = next;
+    dirty = false;
+  };
+
+  if (typeof text.addEventListener === 'function') {
+    text.addEventListener('focus', () => {
+      focused = true;
+    });
+    text.addEventListener('blur', () => {
+      focused = false;
+      commitText();
+    });
+    text.addEventListener('input', () => {
+      dirty = true;
+    });
+    text.addEventListener('keydown', (event) => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        text.value = committedText;
+        dirty = false;
+        return;
+      }
+      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        commitText();
+      }
+    });
+    text.addEventListener('dblclick', (event) => event.stopPropagation());
+    text.addEventListener('pointerdown', (event) => event.stopPropagation());
+  }
 
   if (typeof mode.addEventListener === 'function') {
     mode.addEventListener('click', (event) => {
@@ -144,6 +198,7 @@ export function createRouteNodeCard(options: RouteNodeCardOptions): RouteNodeCar
       ? '运行中不可切换判定方式'
       : `判定方式：${currentMatch === 'ai' ? 'AI 判定' : '关键词'}（单击切换）`;
     model.setAttribute('aria-disabled', value ? 'true' : 'false');
+    text.readOnly = value;
     renderModelTitle();
     renderStatus();
   };
@@ -185,6 +240,12 @@ export function createRouteNodeCard(options: RouteNodeCardOptions): RouteNodeCar
       currentMatch = node.match === 'ai' ? 'ai' : 'keyword';
       currentModel = node.model;
       currentOutcome = node.outcome ?? null;
+      const nextText = node.text ?? '';
+      if (!focused) {
+        committedText = nextText;
+        dirty = false;
+        if (text.value !== nextText) text.value = nextText;
+      }
       const modeLabel = currentMatch === 'ai' ? 'AI 判定' : '关键词';
       if (mode.textContent !== modeLabel) mode.textContent = modeLabel;
       if (currentMatch === 'ai') mode.dataset.active = 'true';

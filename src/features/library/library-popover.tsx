@@ -370,6 +370,7 @@ export function LibraryListBody(props: LibraryListBodyProps): ReactNode {
                   切换将关闭当前所有编辑器与画布，已打开文档会自动落盘。确定切换到「
                   {item.name || item.path}」？
                 </span>
+                <button type="button" disabled={isSwitching} onClick={onSwitchCancel}>取消</button>
                 <button
                   type="button"
                   className={styles.popconfirmConfirm}
@@ -378,7 +379,6 @@ export function LibraryListBody(props: LibraryListBodyProps): ReactNode {
                 >
                   {isSwitching ? '切换中…' : '确定切换'}
                 </button>
-                <button type="button" disabled={isSwitching} onClick={onSwitchCancel}>取消</button>
               </div>
             ) : (
               <button

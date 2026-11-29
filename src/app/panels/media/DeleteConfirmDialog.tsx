@@ -10,6 +10,10 @@ export interface DeleteConfirmDialogProps {
   readonly message?: string;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
+  /** 有阅读标注时展示「同时清理」勾选（默认不勾，清理由用户显式选择）。 */
+  readonly cleanupCount?: number;
+  readonly cleanupChecked?: boolean;
+  readonly onCleanupChange?: (checked: boolean) => void;
 }
 
 export function DeleteConfirmDialog({
@@ -19,6 +23,9 @@ export function DeleteConfirmDialog({
   message,
   onCancel,
   onConfirm,
+  cleanupCount = 0,
+  cleanupChecked = false,
+  onCleanupChange,
 }: DeleteConfirmDialogProps) {
   return (
     <div className={styles.confirmScrim} role="presentation">
@@ -31,6 +38,17 @@ export function DeleteConfirmDialog({
         <p className={styles.confirmText}>
           {message ?? `确认删除 ${path} ？文件将移入回收站。`}
         </p>
+        {cleanupCount > 0 && onCleanupChange !== undefined ? (
+          <label className={styles.confirmCheck}>
+            <input
+              type="checkbox"
+              checked={cleanupChecked}
+              disabled={deleting}
+              onChange={(event) => onCleanupChange(event.target.checked)}
+            />
+            同时删除这本书的 {cleanupCount} 条阅读标注
+          </label>
+        ) : null}
         <div className={styles.confirmActions}>
           <button
             type="button"

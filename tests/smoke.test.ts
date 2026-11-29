@@ -26,9 +26,19 @@ function* walkCss(dir: string): Generator<string> {
   }
 }
 
-const STYLES_DIR = fileURLToPath(new URL('../src/', import.meta.url));
-const TOKENS_CSS = readFileSync(`${STYLES_DIR}styles/tokens.css`, 'utf8');
+const STYLES_DIR = fileURLToPath(new URL('../src/', import.meta.url)).replace(/\/$/, '');
+const TOKENS_CSS = readFileSync(`${STYLES_DIR}/styles/tokens.css`, 'utf8');
 const CSS_FILES = [...walkCss(STYLES_DIR)].filter((f) => !f.endsWith('tokens.css'));
+
+/**
+ * EPUB 正文样式注入 iframe：跨 browsing context 读不到宿主 `:root` 令牌，
+ * 必须写具体色值（light/dark 两份资产，由应用解析后的主题选择）。
+ * 这是唯一豁免族，颜色来源需在 P3/P4 与 tokens.css 对齐；其余组件 CSS 仍禁止裸色值。
+ */
+const BARE_COLOR_EXEMPT = new Set([
+  fileURLToPath(new URL('../src/app/panels/reading/epub-content-light.css', import.meta.url)),
+  fileURLToPath(new URL('../src/app/panels/reading/epub-content-dark.css', import.meta.url)),
+]);
 
 // ---- 语义化提取 :root 块内定义的 token（六轮修复：共享提取器排除 @media 条件块，
 // 只在 prefers-reduced-transparency 等条件下生效的 token 不再被误判为全局已定义）----
@@ -62,6 +72,7 @@ void test('所有组件 CSS 引用的 token 必须定义在 :root 作用域', ()
 
 void test('非 tokens.css 的组件 CSS 禁止裸色值（UI 规范第 4/5 条：描边与正文色必须走 token 随主题切换）', () => {
   for (const file of CSS_FILES) {
+    if (BARE_COLOR_EXEMPT.has(file)) continue;
     const css = readFileSync(file, 'utf8');
     // 去掉注释后再查，注释里的示例值不算违规
     const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');

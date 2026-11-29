@@ -79,6 +79,7 @@ import {
   mediaKindFromLibraryPath,
 } from '../dnd/finder-paths.ts';
 import { aiApi, docApi, mediaApi } from '../../data/app-api.ts';
+import { addMediaNodeWithDisplayTitle, healMediaNodeLabels } from './media-node-labels.ts';
 import type { DragDropDropEvent } from '../../data/drag-drop-port';
 import { useEmberStore } from '../stores/ember-store';
 import { useTreeStore } from '../stores/tree-store.ts';
@@ -107,6 +108,8 @@ import { startSplitPreviewProjection } from './split-preview-projection.ts';
 import { findPromptAiNode } from './ai-node-execution.ts';
 import type { MediaEntry } from '../../features/media/media-groups.ts';
 import { docViewerFor } from '../../features/media/doc-viewer.ts';
+import { readingFormatForPath } from '../../features/media/reading-record.ts';
+import { openMediaReader } from './open-media-reader.ts';
 import { createDocViewerState, docViewerReducer } from '../../features/media/doc-viewer-reducer.ts';
 import { DocViewerOverlay } from '../panels/media/DocViewerOverlay.tsx';
 import { modelFieldRect, modelMenuLayout } from './model-menu.ts';
@@ -299,6 +302,22 @@ function editOverlayRect(
     const fontSize = (label.fontSize ?? 13) * transform.scale;
     return { left: point.x, top: point.y, width: label.width * transform.scale, height: fontSize * 1.2, fontSize, title: true };
   }
+  // 媒体节点没有外标题时，文件名就在卡片底部页脚：编辑框贴住页脚，而不是铺满整张卡片。
+  if (current !== undefined && current.media !== undefined) {
+    const size = nodeSizeOf(current);
+    const { tx, ty, scale, originX, originY } = transform;
+    const fontSize = Math.max(9, 10 * scale);
+    const height = Math.max(12, fontSize * 1.4);
+    return {
+      left: (nodeX + originX) * scale + tx + 12 * scale,
+      top: (nodeY + originY + size.h - 8) * scale + ty - height,
+      width: Math.max(40, (size.w - 64) * scale),
+      height,
+      fontSize,
+      title: true,
+      mono: true,
+    };
+  }
   const { tx, ty, scale, originX, originY } = transform;
   const size = nodeSizeOf(current ?? {});
   return {
@@ -332,10 +351,27 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
   const [ambientSource, setAmbientSource] = useState<AmbientPhotoSource | null>(null);
   const { editing, setEditing, commitPromptEdit, commitEdit, commitTextEdit, cancelEdit } =
     useCanvasEditing(sessionRef, readOnly);
+
+  // 原位编辑：只隐藏正在编辑的那份文本，输入层不画边框/底色。
+  useEffect(() => {
+    const host = hostRef.current;
+    if (host === null || editing === null) return;
+    const id = CSS.escape(editing.nodeId);
+    const nodeEl = host.querySelector<HTMLElement>(`[data-node-id="${id}"]`);
+    const labelEl = host.querySelector<HTMLElement>(`[data-label-for="${id}"]`);
+    const mode = editing.kind ?? 'label';
+    nodeEl?.setAttribute('data-edit-mode', mode);
+    labelEl?.setAttribute('data-edit-mode', mode);
+    return () => {
+      nodeEl?.removeAttribute('data-edit-mode');
+      labelEl?.removeAttribute('data-edit-mode');
+    };
+  }, [editing]);
   const {
     updateText: updateAiNodeText,
     updateOutput: updateAiNodeOutput,
     updateRouteMatch,
+    updateRouteText,
     updateFetchUrl,
   } = useAiNodeSettings(sessionRef);
   const [docViewer, dispatchDocViewer] = useReducer(docViewerReducer, undefined, createDocViewerState);
@@ -610,11 +646,23 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           useEditorModeRequestStore.getState().requestMode(targetPath, 'edit');
           return;
         }
-        // 媒体库 PDF/HTML 附件：双击复用只读查看器，不进入文本编辑。
+        // 媒体库 PDF/EPUB 附件：双击打开独立阅读器窗口（与媒体库入口一致）；
+        // HTML 仍复用只读查看器。
         if (node.type === 'media' && node.kind === 'doc' && typeof node.path === 'string') {
+          if (readingFormatForPath(node.path) !== null) {
+            void openMediaReader(node.path, typeof node.label === 'string' && node.label.trim() !== '' ? node.label : fileNameFromPath(node.path)).then((opened) => {
+              if (!opened) pushNotice('找不到该文档的媒体记录，请从媒体库重新导入', 'error');
+            }, (error: unknown) => {
+              pushNotice(`打开阅读器失败：${formatUnknownError(error, '未知画布错误')}`, 'error');
+            });
+            return;
+          }
           const viewer = docViewerFor(node.path);
-          if (viewer === null) pushNotice('此文档格式暂不支持预览', 'warning');
-          else dispatchDocViewer({ type: 'OPEN_DOC', path: node.path, kind: viewer.kind });
+          if (viewer === null) {
+            pushNotice('此文档格式暂不支持预览', 'warning');
+            return;
+          }
+          dispatchDocViewer({ type: 'OPEN_DOC', path: node.path, kind: viewer.kind });
           return;
         }
         // CR-20261121-53：提示词节点 → 多行编辑浮层；AI 节点 → 模型选择浮层。
@@ -629,6 +677,8 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           });
           return;
         }
+        // 路由 / 抓取：规则与链接都在卡片内直接编辑，双击不再进入旧编辑覆盖层。
+        if (node.type === 'route' || node.type === 'fetch') return;
         if (node.type === 'ai' || node.type === 'split' || node.type === 'merge') {
           setModelPicker({ nodeId: node.id, nodeX: node.x, nodeY: node.y });
           return;
@@ -1267,17 +1317,12 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         return;
       }
       const world = engine.screenToWorld(currentMenu.target.screenPoint);
-      const ok = engine.executeCommands([
-        createAddMediaNodeCommand(
-          world.x,
-          world.y,
-          entry.path,
-          entry.kind,
-          fileNameFromPath(entry.path),
-        ),
-      ]);
-      if (!ok) pushNotice('新建媒体节点失败', 'error');
       closeMenu();
+      void addMediaNodeWithDisplayTitle(engine, world.x, world.y, entry.path, entry.kind).then(
+        (ok) => {
+          if (!ok) pushNotice('新建媒体节点失败', 'error');
+        },
+      );
     },
     [menu, closeMenu, mediaEntries, readOnly],
   );
@@ -1496,6 +1541,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         onRunAi: (id) => { void runAiNodeRef.current(id); },
         onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); }, onRunNode: (id, type) => { dispatchNodeRun(type, id, { route: (nodeId) => { void runRouteRef.current(nodeId); }, fetch: (nodeId) => { void runFetchRef.current(nodeId); } }); },
         onUpdateRouteMatch: updateRouteMatch,
+        onUpdateRouteText: updateRouteText,
         onUpdateFetchUrl: updateFetchUrl,
         onCancelRun: (kind) => { if (kind === 'ai') cancelAiRun(); else if (kind === 'route') cancelRouteRun(); else if (kind === 'fetch') cancelFetchRun(); else cancelStepRun(); },
         onRetryBlock: (id) => { void retryStepBlockRef.current(id); },
@@ -1558,9 +1604,11 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       }
       setReadOnly(engine.isReadOnly());
       setCanvasStatus(engine.getCanvasStatus());
+      // 旧画布兼容：把内容哈希占位 label 修成阅读记录标题（只改占位，不动用户命名）。
+      void healMediaNodeLabels(engine).catch(() => undefined);
     },
     [store, registry, handleEngineEvent, onOpenReadMode, setEditing, runAiNodeRef, runStepNodeRef, runRouteRef,
-    runFetchRef, retryStepBlockRef, cancelAiRun, cancelStepRun, cancelRouteRun, cancelFetchRun, updateAiNodeText, updateAiNodeOutput, updateRouteMatch, updateFetchUrl],
+    runFetchRef, retryStepBlockRef, cancelAiRun, cancelStepRun, cancelRouteRun, cancelFetchRun, updateAiNodeText, updateAiNodeOutput, updateRouteMatch, updateRouteText, updateFetchUrl],
   );
 
   useEffect(() => {
@@ -1691,13 +1739,13 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         pushNotice('无法判定媒体类型', 'error');
         return;
       }
-      if (
-        !session.engine.executeCommands([
-          createAddMediaNodeCommand(world.x, world.y, payload.path, kind),
-        ])
-      ) {
-        pushNotice('创建媒体节点失败', 'error');
-      }
+      void addMediaNodeWithDisplayTitle(session.engine, world.x, world.y, payload.path, kind)
+        .then((ok) => {
+          if (!ok) pushNotice('创建媒体节点失败', 'error');
+        })
+        .catch((error: unknown) => {
+          pushNotice(`创建媒体节点失败：${formatUnknownError(error, '未知画布错误')}`, 'error');
+        });
     };
     document.addEventListener(POINTER_DRAG_DROP_EVENT, onPointerDragDrop);
     return () => document.removeEventListener(POINTER_DRAG_DROP_EVENT, onPointerDragDrop);
@@ -1755,13 +1803,14 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           pushNotice('无法判定媒体类型', 'error');
           return;
         }
-        if (
-          !session.engine.executeCommands([
-            createAddMediaNodeCommand(world.x, world.y, payload.path, kind),
-          ])
-        ) {
-          pushNotice('创建媒体节点失败', 'error');
-        }
+        // 与媒体库同源：PDF/EPUB 用阅读记录标题，避免节点显示内容哈希。
+        void addMediaNodeWithDisplayTitle(session.engine, world.x, world.y, payload.path, kind)
+          .then((ok) => {
+            if (!ok) pushNotice('创建媒体节点失败', 'error');
+          })
+          .catch((error: unknown) => {
+            pushNotice(`创建媒体节点失败：${formatUnknownError(error, '未知画布错误')}`, 'error');
+          });
         return;
       }
       // C1-D：编辑器选区（text 载荷）落到画布，一次 addNode 带 label。

@@ -22,6 +22,7 @@ pub const E_TOO_LARGE: &str = "E_TOO_LARGE";
 pub const E_ENCODING: &str = "E_ENCODING";
 pub const E_PERM: &str = "E_PERM";
 pub const E_BACKUP_FAILED: &str = "E_BACKUP_FAILED";
+pub const E_OCR_FAILED: &str = "E_OCR_FAILED";
 
 /// `E_BACKUP_FAILED` 的根因类别（CR-20261116-02 §8.2.1）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

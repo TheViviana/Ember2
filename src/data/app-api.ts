@@ -36,8 +36,13 @@ import type {
   LibraryRemoveRequest,
   MediaEntryDto,
   MediaSaveDto,
+  OcrLineDto,
   ReadCanvasDto,
   ReadDocDto,
+  ReadingReadDto,
+  ReadingRecordV1,
+  ReadingSummaryDto,
+  ReadingWriteDto,
   ReplaceDocDto,
   ScanDocDto,
   StatDto,
@@ -131,6 +136,36 @@ export const mediaApi = Object.freeze({
   },
   remove(path: string): Promise<TrashResultDto> {
     return ipcClient.invoke('media_delete', { path });
+  },
+});
+
+/** 阅读记录：读写删列；协议在 M1 定稳。 */
+export const readingApi = Object.freeze({
+  read(hash: string): Promise<ReadingReadDto> {
+    return ipcClient.invoke('reading_read', { hash });
+  },
+  write(
+    hash: string,
+    record: ReadingRecordV1,
+    expectedSha?: string | null,
+  ): Promise<ReadingWriteDto> {
+    return ipcClient.invoke(
+      'reading_write',
+      expectedSha === undefined ? { hash, record } : { hash, record, expectedSha },
+    );
+  },
+  list(): Promise<ReadingSummaryDto[]> {
+    return ipcClient.invoke('reading_list');
+  },
+  remove(hash: string): Promise<null> {
+    return ipcClient.invoke('reading_delete', { hash });
+  },
+});
+
+/** 图片文字识别（扫描版 PDF 页面）：入参为不含 data URL 前缀的 base64。 */
+export const ocrApi = Object.freeze({
+  recognizeImage(imageBase64: string): Promise<OcrLineDto[]> {
+    return ipcClient.invoke('ocr_image', { imageBase64 });
   },
 });
 

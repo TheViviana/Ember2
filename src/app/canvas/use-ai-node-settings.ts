@@ -8,6 +8,7 @@ import {
   createUpdateAiTextCommand,
   createUpdateFetchUrlCommand,
   createUpdateRouteMatchCommand,
+  createUpdateRouteTextCommand,
 } from './canvas-interactions.ts';
 import { pushNotice } from '../stores/notice-store';
 
@@ -17,6 +18,7 @@ export function useAiNodeSettings(
   readonly updateText: (id: string, text: string) => boolean;
   readonly updateOutput: (id: string, output: CanvasAiOutput) => void;
   readonly updateRouteMatch: (id: string, match: 'keyword' | 'ai') => void;
+  readonly updateRouteText: (id: string, text: string) => boolean;
   readonly updateFetchUrl: (id: string, url: string) => void;
 } {
   const updateText = useCallback(
@@ -61,6 +63,20 @@ export function useAiNodeSettings(
     [sessionRef],
   );
 
+  const updateRouteText = useCallback(
+    (id: string, text: string): boolean => {
+      const session = sessionRef.current;
+      if (session === null || session.engine.isReadOnly()) {
+        pushNotice('画布只读，无法编辑路由规则', 'warning');
+        return false;
+      }
+      const ok = session.engine.executeCommands([createUpdateRouteTextCommand(id, text)]);
+      if (!ok) pushNotice('路由规则保存失败，请查看画布通知', 'error');
+      return ok;
+    },
+    [sessionRef],
+  );
+
   const updateFetchUrl = useCallback(
     (id: string, url: string): void => {
       const session = sessionRef.current;
@@ -75,5 +91,5 @@ export function useAiNodeSettings(
     [sessionRef],
   );
 
-  return { updateText, updateOutput, updateRouteMatch, updateFetchUrl };
+  return { updateText, updateOutput, updateRouteMatch, updateRouteText, updateFetchUrl };
 }

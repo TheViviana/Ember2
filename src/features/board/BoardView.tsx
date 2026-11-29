@@ -584,7 +584,7 @@ export function BoardView({ docs, vaultId, links, readDoc, onRevealDoc }: BoardV
     const scheduleMidnight = (): void => {
       const next = new Date();
       next.setHours(24, 0, 0, 0);
-      timer = globalThis.setTimeout(() => {
+      timer = window.setTimeout(() => {
         setNow(Date.now());
         scheduleMidnight();
       }, Math.max(1000, next.getTime() - Date.now() + 1000));

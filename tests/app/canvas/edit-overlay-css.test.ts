@@ -30,13 +30,22 @@ void test('自由文本编辑区从左上开始并保留多行', () => {
   assert.match(displayRule, /white-space:\s*pre-wrap/, '提交后的文本节点也必须保留换行');
 });
 
-void test('独立标题改名只描出标题行，不再使用整节点的大输入框', () => {
+void test('独立标题改名在原文字位置编辑，不画框也不铺底', () => {
   const css = readFileSync(join(ROOT, 'src/app/canvas/CanvasView.module.css'), 'utf8');
   const rule = css.match(/\.editTitleInput\s*\{[^}]*\}/)?.[0] ?? '';
   assert.match(rule, /min-width:\s*0/);
   assert.match(rule, /padding:\s*0/);
   assert.match(rule, /border:\s*0/);
-  assert.match(rule, /outline:\s*1px solid var\(--ember-primary\)/);
+  assert.match(rule, /background:\s*transparent/);
+  assert.match(rule, /outline:\s*none/);
+  assert.doesNotMatch(rule, /outline:\s*1px solid/, '纯文本标签不得再出现编辑框描边');
+});
+
+void test('原位编辑隐藏底层同一份文本，避免输入层与原文重影', () => {
+  const canvasCss = readFileSync(join(ROOT, 'src/app/canvas/canvas.module.css'), 'utf8');
+  assert.match(canvasCss, /\.nodeLabel\[data-edit-mode\]/);
+  assert.match(canvasCss, /\.node\[data-edit-mode\] \.mediaLabel/);
+  assert.match(canvasCss, /\.node\[data-edit-mode='text'\] \.nodeCardContent/);
 });
 
 void test('未被 TSX 使用的 .editOverlay 包装死类不得回潮', () => {

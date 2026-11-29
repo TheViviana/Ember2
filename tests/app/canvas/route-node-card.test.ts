@@ -6,6 +6,7 @@ import type { RouteOutcomeUpdate } from '../../../src/app/canvas/canvas-transien
 interface FakeElement {
   readonly tag: string;
   className: string;
+  value: string;
   textContent: string;
   title: string;
   readonly dataset: Record<string, string>;
@@ -22,6 +23,7 @@ function fakeElement(tag: string): FakeElement {
   return {
     tag,
     className: '',
+    value: '',
     textContent: '',
     title: '',
     dataset: {},
@@ -76,6 +78,7 @@ const classNames = {
   footer: 'footer',
   status: 'status',
   run: 'run',
+  text: 'route-text',
 } as const;
 
 interface CardFixture {
@@ -84,14 +87,17 @@ interface CardFixture {
   readonly mode: FakeElement;
   readonly model: FakeElement;
   readonly run: FakeElement;
+  readonly text: FakeElement;
   readonly status: FakeElement;
   readonly updates: ('keyword' | 'ai')[];
+  readonly commits: string[];
   readonly opens: string[];
   cancelled: boolean;
 }
 
 function fixture(): CardFixture {
   const updates: ('keyword' | 'ai')[] = [];
+  const commits: string[] = [];
   const opens: string[] = [];
   const fixtureState = { cancelled: false };
   const card = createRouteNodeCard({
@@ -104,18 +110,25 @@ function fixture(): CardFixture {
     onCancel: () => {
       fixtureState.cancelled = true;
     },
+    onCommitText: (_id, text) => {
+      commits.push(text);
+      return true;
+    },
   });
   const root = card.root as unknown as FakeElement;
   const header = root.children[0]!;
+  const body = root.children[1]!;
   const footer = root.children[2]!;
   return {
     card,
     header,
+    text: body.children[0]!,
     mode: header.children[1]!,
     model: header.children[2]!,
     run: header.children[3]!,
     status: footer.children[0]!,
     updates,
+    commits,
     opens,
     get cancelled() {
       return fixtureState.cancelled;
@@ -169,6 +182,26 @@ void test('双击 chip 阻止冒泡，不触发节点编辑', () => {
   f.card.update({ id: 'r1', text: '成本', match: 'keyword' }, false);
   assert.equal(fire(f.mode, 'dblclick').stopped.value, true);
   assert.equal(fire(f.model, 'dblclick').stopped.value, true);
+});
+
+void test('规则文本在原节点内联编辑：失焦提交，Esc 回滚', () => {
+  const f = fixture();
+  f.card.update({ id: 'r1', text: '成本,预算', match: 'keyword' }, false);
+  assert.equal(f.text.value, '成本,预算');
+
+  fire(f.text, 'focus');
+  f.text.value = '成本\n预算|风险';
+  fire(f.text, 'input');
+  fire(f.text, 'blur');
+  assert.deepEqual(f.commits, ['成本\n预算|风险']);
+
+  // Esc 回滚到最近一次提交，不产生新的写回。
+  fire(f.text, 'focus');
+  f.text.value = '临时规则';
+  fire(f.text, 'input');
+  fire(f.text, 'keydown', 'Escape');
+  assert.equal(f.text.value, '成本\n预算|风险');
+  assert.equal(f.commits.length, 1);
 });
 
 void test('状态行：命中显示上游/命中/目标，未命中与失败显示目标未变', () => {

@@ -58,6 +58,7 @@ export function createCanvasNodeClassNames(
       model: classOf('stepModel'), body: classOf('stepBody'), meta: classOf('stepMeta'),
       chip: classOf('stepChip'), preview: classOf('stepPreview'),
       footer: classOf('stepFooter'), status: classOf('stepStatus'), run: classOf('stepRun'),
+      text: classOf('routeText'),
     },
     fetch: {
       root: classOf('stepCard'), header: classOf('stepHeader'), title: classOf('stepTitle'),

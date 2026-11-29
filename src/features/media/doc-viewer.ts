@@ -2,7 +2,7 @@
  * CR-20261120-27：文档附件只读查看器映射（纯函数，零 React / 零 IPC）。
  *
  * PDF → 原生渲染（iframe，PDFKit）；HTML → 沙箱 iframe（配合协议层 nosniff +
- * sandbox CSP 双保险，无脚本）。其它扩展名 / 无扩展名 → null（不预览）。
+ * sandbox CSP 双保险，无脚本）。EPUB 由阅读器窗口承载，不再进入只读查看器。
  */
 
 export type DocViewerKind = 'pdf' | 'html';

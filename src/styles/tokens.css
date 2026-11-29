@@ -172,6 +172,24 @@
   --ember-text-muted: light-dark(var(--ref-l-text-3), var(--ref-d-text-3));
   --ember-text-annotation: light-dark(var(--ref-l-annotation), var(--ref-d-annotation));
   --ember-selection: light-dark(rgba(0, 0, 0, 0.25), rgba(255, 255, 255, 0.25));
+  /* 阅读标注色（M2）：高亮层与侧栏色点共用；纸张底色单独给阅读器。 */
+  --ember-reading-yellow: light-dark(rgba(250, 204, 21, 0.38), rgba(250, 204, 21, 0.3));
+  --ember-reading-green: light-dark(rgba(74, 222, 128, 0.34), rgba(74, 222, 128, 0.28));
+  --ember-reading-blue: light-dark(rgba(96, 165, 250, 0.34), rgba(96, 165, 250, 0.3));
+  --ember-reading-pink: light-dark(rgba(244, 114, 182, 0.32), rgba(244, 114, 182, 0.28));
+  /* 阅读器文本选区：深色主题下 --ember-selection 是 25% 白，落在浅色纸面上几乎不可见；统一用橙色主色。 */
+  --ember-reading-selection: light-dark(rgba(234, 88, 12, 0.28), rgba(251, 146, 60, 0.35));
+  --ember-reading-page: light-dark(#ffffff, #e9e6e0);
+  /* PDF.js 6 文本层的 CSS 变量（默认值与 pdf_viewer.css 一致；.page 会内联覆盖 --total-scale-factor）。 */
+  --total-scale-factor: 1;
+  --scale-round-x: 1px; /* PDF.js 运行时经 getComputedStyle 读取 @keep */
+  --scale-round-y: 1px; /* PDF.js 运行时经 getComputedStyle 读取 @keep */
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
 
   /* ---------- 语义层：强调（橙色主色） ---------- */
   --ember-primary: light-dark(var(--ref-l-accent), var(--ref-d-accent));
@@ -206,6 +224,14 @@
   --ember-danger: light-dark(var(--ref-l-negative), var(--ref-d-negative)); /* 负向红 */
   --ember-danger-tint: light-dark(var(--ref-l-negative-soft), var(--ref-d-negative-soft));
   --ember-danger-border: light-dark(var(--ref-l-negative), var(--ref-d-negative));
+
+  /* ---------- 语义层：节点运行状态行（roadmap §3.7） ----------
+   * 路由 / 分块 / 汇总 / 抓取卡片统一取这组 token，不再各自写颜色。 */
+  --ember-status-idle: var(--ember-text-secondary);
+  --ember-status-running: var(--ember-ai-bright);
+  --ember-status-success: var(--ember-success);
+  --ember-status-warning: var(--ember-warning);
+  --ember-status-error: var(--ember-danger);
 
   /* ---------- 语义层：文章排版（2026-11-24 对齐 cinematic mock 编辑风格） ----------
    * 衬线正文 + 编辑式表格：目录/表头走等宽小号大写标签，正文走衬线暖墨。 */

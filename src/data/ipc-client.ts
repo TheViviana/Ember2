@@ -57,8 +57,14 @@ import type {
   MediaSaveBytesRequest,
   MediaSaveDto,
   MediaSaveRequest,
+  OcrLineDto,
   ReadCanvasDto,
   ReadDocDto,
+  ReadingDeleteRequest,
+  ReadingReadDto,
+  ReadingSummaryDto,
+  ReadingWriteDto,
+  ReadingWriteRequest,
   ReplaceDocDto,
   ScanDocDto,
   StatDto,
@@ -130,6 +136,14 @@ export interface IpcCommandMap {
   media_save_bytes: { args: MediaSaveBytesRequest; result: MediaSaveDto };
   media_list: { args: undefined; result: MediaEntryDto[] };
   media_delete: { args: MediaDeleteRequest; result: TrashResultDto };
+
+  reading_read: { args: { hash: string }; result: ReadingReadDto };
+  reading_write: { args: ReadingWriteRequest; result: ReadingWriteDto };
+  reading_list: { args: undefined; result: ReadingSummaryDto[] };
+  reading_delete: { args: ReadingDeleteRequest; result: null };
+
+  /** 扫描版 PDF 页面 OCR：图片 base64（不含 data URL 前缀）→ 归一化文本行。 */
+  ocr_image: { args: { imageBase64: string }; result: OcrLineDto[] };
 
   vault_remove: { args: VaultRemoveRequest; result: TrashResultDto };
   vault_mkdir: { args: VaultMkdirRequest; result: null };

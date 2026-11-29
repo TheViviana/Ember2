@@ -20,8 +20,8 @@ export type { LibraryMediaKind } from '../../core/media-kind.ts';
 
 const MARKDOWN_EXTENSION = 'md';
 
-/** CR-20261120-26：只读附件严格白名单（PDF/HTML；docx/Office 不做）。 */
-const ATTACHMENT_EXTENSIONS: readonly string[] = ['pdf', 'html', 'htm'];
+/** CR-20261120-26：只读附件严格白名单（PDF/HTML/EPUB；docx/Office 不做）。 */
+const ATTACHMENT_EXTENSIONS: readonly string[] = ['pdf', 'html', 'htm', 'epub'];
 
 /**
  * `.md` → doc；图片扩展名 → image；**严格四容器 mp3/m4a/mp4/mov → audio/video**

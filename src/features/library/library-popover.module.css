@@ -287,6 +287,7 @@
 
 .popconfirm {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
@@ -297,7 +298,15 @@
   color: var(--ember-danger);
 }
 
+/* UI-2：警告文案独占一行，按钮另起一行（取消在左、确定在右），不再被挤成竖排。 */
+.popconfirmMessage {
+  flex: 1 0 100%;
+  line-height: 1.5;
+}
+
 .popconfirm button {
+  flex: 0 0 auto;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 4px;
   border: 1px solid var(--ember-border);
@@ -308,6 +317,7 @@
 }
 
 .popconfirmConfirm {
+  margin-left: auto;
   background-color: var(--ember-danger) !important;
   color: var(--ember-text-on-accent) !important;
   border-color: var(--ember-danger) !important;

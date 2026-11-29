@@ -16,7 +16,11 @@ import type {
   ConflictCopyDto,
   DirEntryDto,
   FileChangedDto,
+  OcrLineDto,
   ReadDocDto,
+  ReadingReadDto,
+  ReadingSummaryDto,
+  ReadingWriteDto,
   ScanDocDto,
   StatDto,
   TrashResultDto,
@@ -117,6 +121,49 @@ const samples = {
     bytes: 20,
     truncated: false,
   } satisfies WebFetchDto,
+  ReadingReadDto: {
+    hash: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    record: {
+      schemaVersion: 1,
+      media: {
+        hash: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+        path: 'media/doc/ab/book.pdf',
+        format: 'pdf',
+        title: '书名',
+        bytes: 24,
+        importedAt: '2026-11-29T00:00:00Z',
+      },
+      annotations: [],
+    },
+    bytes: 128,
+    sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    modifiedMs: 1_763_000_000_000,
+  } satisfies ReadingReadDto,
+  ReadingWriteDto: {
+    hash: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    bytes: 128,
+    sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+  } satisfies ReadingWriteDto,
+  ReadingSummaryDto: {
+    hash: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    mediaPath: 'media/doc/ab/book.epub',
+    format: 'epub',
+    title: '书名',
+    author: null,
+    bytes: 24,
+    annotationCount: 2,
+    progressPercent: null,
+    orphan: false,
+    modifiedMs: 1_763_000_000_000,
+  } satisfies ReadingSummaryDto,
+  OcrLineDto: {
+    text: '扫描文字',
+    confidence: 0.98,
+    x: 0.1,
+    y: 0.2,
+    w: 0.3,
+    h: 0.04,
+  } satisfies OcrLineDto,
 };
 
 void test('Rust 快照与 TS 类型样本逐字段一致', () => {
@@ -128,7 +175,7 @@ void test('Rust 快照与 TS 类型样本逐字段一致', () => {
 
 const COVERED = new Set(Object.keys(samples));
 
-/** 当前未覆盖的 `*Dto` struct 数量（42 个 struct - 已覆盖 11 个 Dto = 31）；只允许下调。 */
+/** 当前未覆盖的 `*Dto` struct 数量（43 个 struct - 已覆盖 12 个 Dto = 31）；只允许下调。 */
 const UNCOVERED_BASELINE = 31;
 
 function rustFiles(dir: string): string[] {

@@ -141,7 +141,7 @@ export function SettingsShellHost({
       case 'translate':
         return <TranslateSettingsBody onSaved={onTranslateSaved} />;
       case 'library':
-        return <LibrarySettingsBody />;
+        return <LibrarySettingsBody onCloseSettings={onClose} />;
       case 'backup':
         return <BackupSettingsBody effects={backupEffects} />;
       case 'shortcuts':

@@ -33,11 +33,14 @@ void test('严格四容器判为 audio / video（大小写不敏感，CR-2026111
   assert.equal(finderPathKind('d.MOV'), 'video');
 });
 
-void test('PDF/HTML/HTM 判为 attachment（大小写不敏感，CR-20261120-26）', () => {
+void test('PDF/HTML/HTM/EPUB 判为 attachment（大小写不敏感，CR-20261120-26 / M1）', () => {
   assert.equal(finderPathKind('a.pdf'), 'attachment');
   assert.equal(finderPathKind('b.HTML'), 'attachment');
   assert.equal(finderPathKind('c.Htm'), 'attachment');
+  assert.equal(finderPathKind('d.epub'), 'attachment');
+  assert.equal(finderPathKind('e.EPUB'), 'attachment');
   assert.equal(mediaKindFromLibraryPath('media/doc/ab/x.pdf'), 'doc');
+  assert.equal(mediaKindFromLibraryPath('media/doc/ab/x.epub'), 'doc');
   assert.equal(mediaKindFromLibraryPath('media/audio/ab/x.mp3'), 'audio');
 });
 
@@ -56,12 +59,12 @@ void test('反斜杠路径与多点文件名取扩展名正确', () => {
 });
 
 void test('groupFinderPaths 按输入顺序分组且保留全部路径（含 audios/videos）', () => {
-  const groups = groupFinderPaths(['a.png', 'b.md', 'c.pdf', 'd.JPG', 'e.mp3', 'f.mov']);
+  const groups = groupFinderPaths(['a.png', 'b.md', 'c.pdf', 'd.JPG', 'e.mp3', 'f.mov', 'g.epub']);
   assert.deepEqual(groups.docs, ['b.md']);
   assert.deepEqual(groups.images, ['a.png', 'd.JPG']);
   assert.deepEqual(groups.audios, ['e.mp3']);
   assert.deepEqual(groups.videos, ['f.mov']);
-  assert.deepEqual(groups.attachments, ['c.pdf'], 'pdf 现为 attachment（CR-20261120-26）');
+  assert.deepEqual(groups.attachments, ['c.pdf', 'g.epub'], 'pdf/epub 均为 attachment');
   assert.deepEqual(groups.others, []);
 });
 

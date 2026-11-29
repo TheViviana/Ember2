@@ -28,6 +28,7 @@ import {
   useWindowManager,
 } from './use-window-manager.ts';
 import type { WindowRecord } from './manager.ts';
+import { getWindowTitle } from './window-titles.ts';
 import { Z_DRAG, Z_MODAL, Z_TOAST, Z_WINDOW } from './layer-z.ts';
 
 export interface WindowLayerProps {
@@ -131,6 +132,8 @@ const FALLBACK_STYLE: CSSProperties = {
 };
 
 function titleFor(record: WindowRecord): string {
+  const registered = getWindowTitle(record.id);
+  if (registered !== null) return registered;
   if (record.contentType === 'editor') {
     return record.id.split('/').pop() ?? record.id;
   }

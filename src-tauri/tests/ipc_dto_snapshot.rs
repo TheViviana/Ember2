@@ -17,6 +17,8 @@ use ember_lib::ipc::conflict::ConflictCopyDto;
 use ember_lib::ipc::doc::{
     DirEntryDto, EntryKindDto, ReadDocDto, ScanDocDto, StatDto, WriteDocDto,
 };
+use ember_lib::ipc::ocr::OcrLineDto;
+use ember_lib::ipc::reading::{ReadingReadDto, ReadingSummaryDto, ReadingWriteDto};
 use ember_lib::ipc::trash::{TrashResultDto, TrashViaDto};
 use ember_lib::ipc::watch::{FileChangeDto, FileChangeKindDto, FileChangedDto};
 use ember_lib::ipc::{ErrorPayload, ReadonlyReason, VaultConstantsDto, VaultIdentityDto};
@@ -225,6 +227,77 @@ fn watch_error_payload() {
         ErrorPayload {
             code: "E_IO",
             message: "I/O 失败：permission denied".to_string(),
+        },
+    );
+}
+
+#[test]
+fn reading_read_dto() {
+    snapshot(
+        "ReadingReadDto",
+        ReadingReadDto {
+            hash: SHA.to_string(),
+            record: serde_json::json!({
+                "schemaVersion": 1,
+                "media": {
+                    "hash": SHA,
+                    "path": "media/doc/ab/book.pdf",
+                    "format": "pdf",
+                    "title": "书名",
+                    "bytes": 24,
+                    "importedAt": "2026-11-29T00:00:00Z"
+                },
+                "annotations": []
+            }),
+            bytes: 128,
+            sha256: SHA.to_string(),
+            modified_ms: MODIFIED_MS,
+        },
+    );
+}
+
+#[test]
+fn reading_write_dto() {
+    snapshot(
+        "ReadingWriteDto",
+        ReadingWriteDto {
+            hash: SHA.to_string(),
+            bytes: 128,
+            sha256: SHA.to_string(),
+        },
+    );
+}
+
+#[test]
+fn ocr_line_dto() {
+    snapshot(
+        "OcrLineDto",
+        OcrLineDto {
+            text: "扫描文字".to_string(),
+            confidence: 0.98,
+            x: 0.1,
+            y: 0.2,
+            w: 0.3,
+            h: 0.04,
+        },
+    );
+}
+
+#[test]
+fn reading_summary_dto() {
+    snapshot(
+        "ReadingSummaryDto",
+        ReadingSummaryDto {
+            hash: SHA.to_string(),
+            media_path: "media/doc/ab/book.epub".to_string(),
+            format: "epub".to_string(),
+            title: "书名".to_string(),
+            author: None,
+            bytes: 24,
+            annotation_count: 2,
+            progress_percent: None,
+            orphan: false,
+            modified_ms: MODIFIED_MS,
         },
     );
 }

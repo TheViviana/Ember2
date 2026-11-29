@@ -16,6 +16,7 @@ pub mod macos;
 pub mod media;
 pub mod paths;
 pub mod protocol;
+pub mod reading;
 pub mod replace;
 pub mod scan;
 pub mod trash;
