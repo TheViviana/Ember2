@@ -1,4 +1,4 @@
-/* P0 骨架占位样式：只引用 token，不引入裸色值/间距/字号（PLAN.md §1.1 / DESIGN.md 约束）。 */
+/* P0 骨架占位样式：只引用 token，不引入裸色值/间距/字号（分层见 contract §0；视觉约束见 ui-spec.md）。 */
 .boot-shell {
   display: flex;
   flex-direction: column;

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { EDITOR_STYLE_NONCE } from '../src/editor/csp-nonce.ts';
 
 /**
- * PLAN.md §8：CSP 与 index.html 内联样式哈希的一致性必须由测试保证，
+ * CSP 与 index.html 内联样式哈希的一致性必须由测试保证，
  * 不允许「声明一个哈希、实际内容是另一个」的静默漂移。
  */
 function inlineStyleSource(): string {
@@ -43,7 +43,7 @@ void test('生产 CSP：script-src 必须恰好是 self（无 unsafe-inline/eval
 void test('生产 CSP：style-src-elem 登记固定 nonce（CodeMirror style-mod，已接线）与哈希', () => {
   const styleElem = cspParts('csp').match(/style-src-elem\s+([^;]+);/)?.[1];
   assert.ok(styleElem, '必须声明 style-src-elem');
-  // 固定 nonce 是 PLAN §8 写死的有意折衷（CodeMirror style-mod 注入 <style> 需要，script-src 'self' 不受影响）；
+  // 固定 nonce 是有意折衷（CodeMirror style-mod 注入 <style> 需要，script-src 'self' 不受影响）；
   // 2026-11-23 起 EditorView 通过 EditorView.cspNonce facet 真正把 nonce 交给 style-mod（下方接线测试钉死）。
   assert.ok(styleElem.includes('nonce-'), '必须含固定 nonce（CodeMirror style-mod 注入 <style> 使用）');
   assert.ok(styleElem.includes("'sha256-"), '必须含内联样式哈希');

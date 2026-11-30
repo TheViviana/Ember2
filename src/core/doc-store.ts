@@ -1,5 +1,5 @@
 /**
- * 文档状态与冲突矩阵（PLAN §6 P2 doc-store，≤400 行）。
+ * 文档状态与冲突矩阵（单写队列配套，≤400 行）。
  *
  * 铁律：
  * - 外部事件路径（handleChanges）只做内存迁移与只读 vault_read，永不发起 vault_write；

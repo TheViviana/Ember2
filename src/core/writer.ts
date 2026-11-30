@@ -1,5 +1,5 @@
 /**
- * 单写队列（PLAN §6 P2）：全局 FIFO、同一时刻只有一个 vault_write 在飞、
+ * 单写队列（contract §0 同步与数据安全）：全局 FIFO、同一时刻只有一个 vault_write 在飞、
  * 同一路径只保留最新待写；另负责自写回声登记（recentSelfWrites）与 E_READONLY 全局锁写。
  *
  * 队列只认 `WriteRequest` 的回调，不认识文档模型；文档状态由 doc-store 在回调里维护。

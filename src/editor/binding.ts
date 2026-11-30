@@ -10,7 +10,7 @@
  *    因此清理必须在等待前同步 `retire`，新挂载的 claim 会拿到新 token，
  *    旧 release 因 token 失配而失效，绝不解除新实例的绑定。
  * 3. 关窗安全顺序：先 saveDoc，成功才 closeDoc；失败/冲突保留 dirty 文档，
- *    由调用方上报 notice（PLAN §9.4 禁止静默吞掉写盘失败）。
+ *    由调用方上报 notice（contract §0 同步与数据安全：禁止静默吞掉写盘失败）。
  * 4. 关窗协调器接管（C4）：`handoff` 后本绑定的卸载清理只注销归属，**不再
  *    save/close**——保存与 closeDoc 已由 app 层协调器完成，避免双重写盘。
  *

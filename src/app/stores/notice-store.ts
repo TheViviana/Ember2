@@ -2,7 +2,7 @@
  * P5-C3（D3 裁决）：轻量提示通道。
  *
  * 关窗保存失败时窗口已消失，无法经组件树向上冒泡，故用独立 store 承接；
- * AppShell 订阅并渲染到 #toast-layer。禁止静默吞掉写盘失败（PLAN §9.4）。
+ * AppShell 订阅并渲染到 #toast-layer。禁止静默吞掉写盘失败（contract §0 同步与数据安全）。
  *
  * C4：error 常驻等用户手动关闭；warning / info 自动过期，避免伪造的“已处理”承诺。
  */

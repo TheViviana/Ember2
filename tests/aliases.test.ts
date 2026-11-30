@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * PLAN 纪律 22 的行为级兑现：# 别名在 package.json imports（唯一权威源）、
+ * # 别名唯一权威源的行为级兑现：# 别名在 package.json imports（唯一权威源）、
  * tsconfig×2、vite.config 三方必须与 imports 同步（含子路径）。
  * 六轮修复：ALIASES 改为从 package.json 现算（不再硬编码两个成员，新增第三个包测试自动覆盖）；
  * Node 子路径映射必须带扩展名（Node 原生解析不像 TS/Vite 会补 .ts）。
