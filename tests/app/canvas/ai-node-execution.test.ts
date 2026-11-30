@@ -7,6 +7,7 @@ import {
   AI_RUN_MAX_CHARS,
   buildAiRunMessages,
   collectAiNeighbors,
+  countAiInputs,
   findPromptAiNode,
 } from '../../../src/app/canvas/ai-node-execution.ts';
 
@@ -51,7 +52,7 @@ void test('findPromptAiNode：自环不算 AI 连接，也不阻断后续有效�
   );
 });
 
-void test('文档按方向区分素材与输出；提示词和文本保持方向无关', () => {
+void test('文档按方向区分素材与出边；提示词保持方向无关', () => {
   const edges: readonly unknown[] = [
     edge('e1', 'doc1', 'ai'),
     edge('e2', 'ai', 'doc2'),
@@ -69,16 +70,10 @@ void test('文档按方向区分素材与输出；提示词和文本保持方向
     ['先比较主题，再深化分析', '检测关联性'],
     'AI 自身提示词优先，其后按原连线顺序追加旧提示词并跳过空文本',
   );
-  assert.equal(collected.outputNodeId, 'out2', '按连线顺序取首个文本节点');
-  assert.deepEqual(
-    collected.outputDoc,
-    { nodeId: 'doc2', docPath: '/docs/b.md', label: '乙文' },
-    '按连线顺序取首个 AI → 文档输出',
-  );
   assert.equal(collected.model, 'qwen3:8b');
 });
 
-void test('重复素材文档去重；同一文档可同时作为素材和输出', () => {
+void test('重复素材文档去重；AI → 文档的出边不参与收集', () => {
   const edges: readonly unknown[] = [
     edge('e1', 'doc1', 'ai'),
     edge('e2', 'ai', 'doc1'),
@@ -86,18 +81,45 @@ void test('重复素材文档去重；同一文档可同时作为素材和输出
   ];
   const collected = collectAiNeighbors(nodes, edges, 'ai');
   assert.equal(collected.docs.length, 1);
-  assert.equal(collected.outputDoc?.nodeId, 'doc1');
   assert.equal(collected.model, 'qwen3:8b');
 
   const bare = collectAiNeighbors([{ id: 'ai2', type: 'ai' }], [], 'ai2');
   assert.deepEqual(bare, {
     docs: [],
     prompts: [],
-    outputNodeId: null,
-    outputDoc: null,
     model: null,
     output: 'text',
   });
+});
+
+void test('countAiInputs：自身提示词、素材文档与提示词邻居分别计入', () => {
+  assert.equal(countAiInputs([{ id: 'ai2', type: 'ai', text: '写一首短诗' }], [], 'ai2'), 1);
+  assert.equal(countAiInputs([{ id: 'ai2', type: 'ai', text: '   ' }], [], 'ai2'), 0);
+  assert.equal(
+    countAiInputs(
+      nodes,
+      [edge('e1', 'doc1', 'ai'), edge('e3', 'prompt1', 'ai'), edge('e4', 'promptEmpty', 'ai')],
+      'ai',
+    ),
+    3,
+    '自身提示词 1 + 文档 1 + 非空提示词邻居 1；空提示词不计',
+  );
+});
+
+void test('countAiInputs：AI 出边不构成输入，空节点为 0', () => {
+  const bare = [{ id: 'ai3', type: 'ai', text: '' }];
+  assert.equal(
+    countAiInputs(
+      bare,
+      [
+        { id: 'e1', from: { nodeId: 'ai3' }, to: { nodeId: 'doc1' } },
+        { id: 'e2', from: { nodeId: 'ai3' }, to: { nodeId: 'out1' } },
+      ],
+      'ai3',
+    ),
+    0,
+  );
+  assert.equal(countAiInputs(bare, [], 'ai3'), 0);
 });
 
 void test('buildAiRunMessages：提示词=system、文章分节=user', () => {
@@ -141,15 +163,20 @@ void test('buildAiRunMessages：无上下文时保持单层旧输出', () => {
   assert.equal(built.system, '节点任务');
 });
 
-void test('buildAiRunMessages：超长拒绝、空素材拒绝', () => {
+void test('buildAiRunMessages：超长拒绝、空输入拒绝、纯提示词可独立生成', () => {
   const tooLong = buildAiRunMessages({
     docs: [{ title: '甲', content: 'x'.repeat(AI_RUN_MAX_CHARS) }],
     prompts: [],
   });
   assert.deepEqual(tooLong, { ok: false, reason: 'too_long' });
-  assert.deepEqual(buildAiRunMessages({ docs: [], prompts: ['p'] }), {
+  assert.deepEqual(buildAiRunMessages({ docs: [], prompts: [] }), {
     ok: false,
-    reason: 'empty_docs',
+    reason: 'empty_input',
+  });
+  assert.deepEqual(buildAiRunMessages({ docs: [], prompts: ['写一首短诗'] }), {
+    ok: true,
+    system: '',
+    user: '写一首短诗',
   });
 });
 

@@ -28,6 +28,8 @@ export interface CanvasMenu {
   readonly nodeType: string | null;
   /** CR-20261121-53：右键命中节点的种类（ai/prompt/split/merge/route/fetch），null=其他。 */
   readonly nodeKind: 'ai' | 'prompt' | 'split' | 'merge' | 'route' | 'fetch' | null;
+  /** AI 节点是否已有可运行输入（素材文档或非空提示词）；缺省按未就绪处理。 */
+  readonly aiReady?: boolean;
   /** 右键命中连线时的原始 label（null=非连线）。 */
   readonly edgeLabel: string | null;
   /** 右键命中连线时的归一后样式（null=非连线）。 */
@@ -154,6 +156,8 @@ export function CanvasContextMenu({
   const { ref: menuRef, onKeyDown } = useMenuKeyboard(onClose);
   // CR-20261121-53：右键命中的 AI 节点是否正在执行（菜单项在「执行/取消执行」间切换）。
   const aiRunningHere = runningAiNodeId !== null && onNode && tgt.target.id === runningAiNodeId;
+  // 与卡片运行钮同口径：无素材且提示词为空的 AI 节点不允许从这里执行。
+  const aiNotReady = menu.nodeKind === 'ai' && !aiRunningHere && menu.aiReady !== true;
 
   return (
     <ul
@@ -412,9 +416,19 @@ export function CanvasContextMenu({
                   type="button"
                   role="menuitem"
                   className={styles.contextMenuItem}
+                  disabled={disabled || aiNotReady}
                   onClick={() => onAction(aiRunningHere ? 'cancelAi' : 'runAi')}
                 >
                   {aiRunningHere ? '取消执行' : '执行'}
+                  <MenuNote
+                    reason={
+                      disabled
+                        ? disabledReason
+                        : aiNotReady
+                          ? '写一句要做的事，或接入文档'
+                          : undefined
+                    }
+                  />
                 </button>
               </li>
             </>

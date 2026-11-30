@@ -76,6 +76,7 @@ import { createCanvasNodeClassNames } from './node-class-names.ts';
 import { createDocPreviewRenderer } from './preview-dom.ts';
 import type { SplitPreview } from './split-preview.ts';
 import { countMergeInputs } from './split-node-execution.ts';
+import { countAiInputs } from './ai-node-execution.ts';
 import {
   createCanvasTransientStore,
   type NodeRunOutcomeUpdate,
@@ -386,6 +387,7 @@ export class CanvasEngine {
       simpleClassNames: classNames.simple, aiClassNames: classNames.ai, stepClassNames: classNames.step,
       onEditBlock: (id) => this.emitEngineEvent({ kind: 'doubleClickNode', nodeId: id }), onRetryBlock: options.onRetryBlock,
       readMergeInputCount: (id) => countMergeInputs(this.getDocument().nodes, this.getDocument().edges, id), readMergeOutputIsDocument: (id) => mergeOutputsToDocument(this.getDocument().nodes, this.getDocument().edges, id),
+      readAiInputCount: (id) => countAiInputs(this.getDocument().nodes, this.getDocument().edges, id),
       // CR-20261120-34：内容模式渲染为只读 Markdown 预览（安全 DOM，无 raw HTML）。
       renderDocPreview: createDocPreviewRenderer(),
       // CR-20261121-45 外标题类名

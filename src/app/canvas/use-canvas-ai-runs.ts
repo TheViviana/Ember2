@@ -12,13 +12,13 @@ import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
 import { pushNotice } from '../stores/notice-store';
 import { useEmberStore } from '../stores/ember-store';
 import {
-  createUpdateLabelCommand,
   makeEdgeId,
   makeNodeId,
   readCanvasAiContext,
 } from './canvas-interactions.ts';
 import { nodeSizeOf } from './node-layout.ts';
 import type { CanvasEngine } from './engine.ts';
+import { applyAiRunOutput } from './ai-result-apply.ts';
 import {
   buildSplitRerunConfirmMessage,
   retryConfirmForBlock,
@@ -137,30 +137,21 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
   const splitFailureCleanupRef = useRef(createSplitFailureCleanup());
   const { getEngine, readOnly, clearAiFlash, flashAiResult } = options;
 
-  /** AI / 汇总共用的结果写回：label 走命令，document 走带 sha 的整篇写入。 */
+  /** AI / 汇总共用的结果落地：AI 追加新节点，label / document 沿用既有路径。 */
   const applyAiOutput = useCallback(
-    async (engine: CanvasEngine, output: AiRunOutput): Promise<AiRunApplyResult> => {
-      if (output.kind === 'label') {
-        return engine.executeCommands([createUpdateLabelCommand(output.nodeId, output.text)])
-          ? { ok: true }
-          : { ok: false, reason: 'command' };
-      }
-      try {
-        const result = await useEmberStore
-          .getState()
-          .writeDocText(output.docPath, output.text, output.expectedSha);
-        if (!result.ok) {
-          return result.reason === 'dirty'
-            ? { ok: false, reason: 'dirty' }
-            : { ok: false, reason: 'failed', error: result.error };
-        }
-        engine.invalidateDocPreview(output.docPath);
-        engine.refreshViews();
-        return { ok: true };
-      } catch (error: unknown) {
-        return { ok: false, reason: 'failed', error };
-      }
-    },
+    (engine: CanvasEngine, output: AiRunOutput): Promise<AiRunApplyResult> =>
+      applyAiRunOutput(
+        {
+          getNodeViews: () => engine.getNodeViews(),
+          isReadOnly: () => engine.isReadOnly(),
+          executeCommands: (commands) => engine.executeCommands(commands),
+          writeDocText: (path, text, expectedSha) =>
+            useEmberStore.getState().writeDocText(path, text, expectedSha),
+          invalidateDocPreview: (path) => engine.invalidateDocPreview(path),
+          refreshViews: () => engine.refreshViews(),
+        },
+        output,
+      ),
     [],
   );
 

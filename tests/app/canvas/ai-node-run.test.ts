@@ -56,27 +56,86 @@ function deps(rec: Recorder, overrides: Partial<AiNodeRunDeps> = {}): AiNodeRunD
   };
 }
 
-void test('失败路径：无输出目标', async () => {
+void test('空输入：提示词与素材都为空 → 提示写一句要做的事', async () => {
   const rec = recorder();
   const runner = createAiNodeRunner(
     deps(rec, {
-      getDocument: () => ({
-        nodes: [AI_NODE, docNode('d1', 'a.md', 'A')],
-        edges: [edge('d1', 'ai1')],
-      }),
+      getDocument: () => ({ nodes: [AI_NODE], edges: [] }),
       readSnapshot: () => Promise.resolve({ text: 'body', sha256: 's1' }),
     }),
   );
   await runner.start('ai1');
   const notice = rec.notices[0];
   assert.ok(notice);
-  assert.match(notice.message, /请连接文本节点/);
+  assert.match(notice.message, /写一句要做的事/);
   assert.equal(notice.tone, 'warning');
   assert.equal(rec.streams, 0);
   assert.equal(rec.flashes.length, 0);
 });
 
-void test('失败路径：输出文档非空', async () => {
+void test('纯提示词：无上游文档也可独立生成并追加新节点', async () => {
+  const rec = recorder();
+  const runner = createAiNodeRunner(
+    deps(rec, {
+      getDocument: () => ({
+        nodes: [{ id: 'ai1', type: 'ai', model: 'test-model', text: '写一首短诗' }],
+        edges: [],
+      }),
+      stream: (_request, handlers) => {
+        rec.streams += 1;
+        handlers.onDelta('春风');
+        handlers.onDone();
+        return Promise.resolve();
+      },
+    }),
+  );
+  await runner.start('ai1');
+  assert.deepEqual(rec.applied, [{ kind: 'append', sourceNodeId: 'ai1', text: '春风' }]);
+  assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'ok' }]);
+  assert.equal(rec.notices[rec.notices.length - 1]?.message, '结果已生成，已追加为新节点');
+});
+
+void test('落地失败：只读/schema 锁与无空位各有准确提示，不再一律报画布已切换', async () => {
+  const readonlyRec = recorder();
+  const readonlyRunner = createAiNodeRunner(
+    deps(readonlyRec, {
+      getDocument: () => ({
+        nodes: [{ id: 'ai1', type: 'ai', model: 'test-model', text: '写一首短诗' }],
+        edges: [],
+      }),
+      execute: () => Promise.resolve({ ok: false, reason: 'readonly' }),
+      stream: (_request, handlers) => {
+        handlers.onDelta('结果');
+        handlers.onDone();
+        return Promise.resolve();
+      },
+    }),
+  );
+  await readonlyRunner.start('ai1');
+  assert.match(readonlyRec.notices[readonlyRec.notices.length - 1]?.message ?? '', /只读/);
+  assert.deepEqual(readonlyRec.flashes, [{ nodeId: 'ai1', kind: 'error' }]);
+
+  const spaceRec = recorder();
+  const spaceRunner = createAiNodeRunner(
+    deps(spaceRec, {
+      getDocument: () => ({
+        nodes: [{ id: 'ai1', type: 'ai', model: 'test-model', text: '写一首短诗' }],
+        edges: [],
+      }),
+      execute: () => Promise.resolve({ ok: false, reason: 'space' }),
+      stream: (_request, handlers) => {
+        handlers.onDelta('结果');
+        handlers.onDone();
+        return Promise.resolve();
+      },
+    }),
+  );
+  await spaceRunner.start('ai1');
+  assert.match(spaceRec.notices[spaceRec.notices.length - 1]?.message ?? '', /没有可用空位/);
+  assert.deepEqual(spaceRec.flashes, [{ nodeId: 'ai1', kind: 'error' }]);
+});
+
+void test('AI → 文档连线不再写入文档，结果仍追加为新节点', async () => {
   const rec = recorder();
   const runner = createAiNodeRunner(
     deps(rec, {
@@ -88,14 +147,16 @@ void test('失败路径：输出文档非空', async () => {
         Promise.resolve(
           path === 'out.md' ? { text: '已有内容', sha256: 's2' } : { text: 'body', sha256: 's1' },
         ),
+      stream: (_request, handlers) => {
+        handlers.onDelta('结果');
+        handlers.onDone();
+        return Promise.resolve();
+      },
     }),
   );
   await runner.start('ai1');
-  const notice = rec.notices[0];
-  assert.ok(notice);
-  assert.match(notice.message, /输出文档已有内容，仅允许写入空文件/);
-  assert.equal(rec.streams, 0);
-  assert.equal(rec.applied.length, 0);
+  assert.deepEqual(rec.applied, [{ kind: 'append', sourceNodeId: 'ai1', text: '结果' }]);
+  assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'ok' }]);
 });
 
 void test('失败路径：素材过长', async () => {
@@ -149,7 +210,7 @@ void test('失败路径：流式中失败 → flash error + 映射文案', async
   assert.equal(rec.cancels.length, 0);
 });
 
-void test('成功路径：写入文本节点', async () => {
+void test('成功路径：结果追加为新节点', async () => {
   const rec = recorder();
   const runner = createAiNodeRunner(
     deps(rec, {
@@ -169,11 +230,11 @@ void test('成功路径：写入文本节点', async () => {
     }),
   );
   await runner.start('ai1');
-  assert.deepEqual(rec.applied, [{ kind: 'label', nodeId: 't1', text: '结果' }]);
+  assert.deepEqual(rec.applied, [{ kind: 'append', sourceNodeId: 'ai1', text: '结果' }]);
   assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'ok' }]);
   const last = rec.notices[rec.notices.length - 1];
   assert.ok(last);
-  assert.equal(last.message, 'AI 结果已写入文本节点');
+  assert.equal(last.message, '结果已生成，已追加为新节点');
   assert.equal(last.tone, 'info');
 });
 
@@ -230,44 +291,44 @@ async function runAi(
   await runner.start('ai1');
 }
 
-void test('output=json：剥离围栏并规范化后写入文本节点', async () => {
+void test('output=json：剥离围栏并规范化后追加为新节点', async () => {
   const rec = recorder();
   await runAi(rec, { output: 'json' }, ['```json\n', '{"a":1}', '\n```']);
-  assert.deepEqual(rec.applied, [{ kind: 'label', nodeId: 't1', text: '{\n  "a": 1\n}' }]);
+  assert.deepEqual(rec.applied, [{ kind: 'append', sourceNodeId: 'ai1', text: '{\n  "a": 1\n}' }]);
   assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'ok' }]);
-  assert.equal(rec.notices[rec.notices.length - 1]?.message, 'AI 结果已写入文本节点');
+  assert.equal(rec.notices[rec.notices.length - 1]?.message, '结果已生成，已追加为新节点');
 });
 
-void test('output=json：格式不符 → 写入原文 + malformed 警告 + 红色闪态', async () => {
+void test('output=json：格式不符 → 原样追加 + malformed 警告 + 红色闪态', async () => {
   const rec = recorder();
   await runAi(rec, { output: 'json' }, ['抱歉，我无法完成。']);
-  assert.deepEqual(rec.applied, [{ kind: 'label', nodeId: 't1', text: '抱歉，我无法完成。' }]);
+  assert.deepEqual(rec.applied, [{ kind: 'append', sourceNodeId: 'ai1', text: '抱歉，我无法完成。' }]);
   assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'error' }]);
   const last = rec.notices[rec.notices.length - 1];
   assert.equal(last?.message, AI_OUTPUT_MALFORMED_NOTICE);
   assert.equal(last?.tone, 'warning');
 });
 
-void test('output=json：结构未闭合 → 写入原文 + truncated 警告', async () => {
+void test('output=json：结构未闭合 → 原样追加 + truncated 警告', async () => {
   const rec = recorder();
   await runAi(rec, { output: 'json' }, ['{"a": [1']);
-  assert.deepEqual(rec.applied, [{ kind: 'label', nodeId: 't1', text: '{"a": [1' }]);
+  assert.deepEqual(rec.applied, [{ kind: 'append', sourceNodeId: 'ai1', text: '{"a": [1' }]);
   assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'error' }]);
   const last = rec.notices[rec.notices.length - 1];
   assert.equal(last?.message, AI_OUTPUT_TRUNCATED_NOTICE);
   assert.equal(last?.tone, 'warning');
 });
 
-void test('output=table：JSON 数组转 Markdown 表格写入', async () => {
+void test('output=table：JSON 数组转 Markdown 表格后追加', async () => {
   const rec = recorder();
   await runAi(rec, { output: 'table' }, ['[{"a":1,"b":"x"}]']);
   assert.deepEqual(rec.applied, [
-    { kind: 'label', nodeId: 't1', text: '| a | b |\n| --- | --- |\n| 1 | x |' },
+    { kind: 'append', sourceNodeId: 'ai1', text: '| a | b |\n| --- | --- |\n| 1 | x |' },
   ]);
   assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'ok' }]);
 });
 
-void test('output=json + 文档输出：写入的是后处理结果', async () => {
+void test('output=json + 文档连线：写入的是后处理结果，但目标恒为新节点', async () => {
   const rec = recorder();
   const runner = createAiNodeRunner(
     deps(rec, {
@@ -279,10 +340,7 @@ void test('output=json + 文档输出：写入的是后处理结果', async () =
         ],
         edges: [edge('d1', 'ai1'), edge('ai1', 'out')],
       }),
-      readSnapshot: (path) =>
-        Promise.resolve(
-          path === 'out.md' ? { text: '', sha256: 'sha-empty' } : { text: 'body', sha256: 's1' },
-        ),
+      readSnapshot: () => Promise.resolve({ text: 'body', sha256: 's1' }),
       stream: (_request, handlers) => {
         handlers.onDelta('{"ok":true}');
         handlers.onDone();
@@ -292,13 +350,7 @@ void test('output=json + 文档输出：写入的是后处理结果', async () =
   );
   await runner.start('ai1');
   assert.deepEqual(rec.applied, [
-    {
-      kind: 'document',
-      docPath: 'out.md',
-      label: '输出',
-      text: '{\n  "ok": true\n}',
-      expectedSha: 'sha-empty',
-    },
+    { kind: 'append', sourceNodeId: 'ai1', text: '{\n  "ok": true\n}' },
   ]);
   assert.deepEqual(rec.flashes, [{ nodeId: 'ai1', kind: 'ok' }]);
 });

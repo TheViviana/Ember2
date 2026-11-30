@@ -175,6 +175,8 @@ export interface NodeLayerOptions {
   readonly onEditBlock?: (id: string) => void;
   /** merge 节点：读取上游输入数量（按入边顺序）。 */
   readonly readMergeInputCount?: (id: string) => number;
+  /** AI 节点：读取可运行输入数（素材文档 + 非空指令）；0 且无本地输入时运行钮禁用。 */
+  readonly readAiInputCount?: (id: string) => number;
   /** merge 节点：输出目标是否为 document。 */
   readonly readMergeOutputIsDocument?: (id: string) => boolean;
   /** split 节点：运行前块数预览（瞬态）；缺省 null → 隐藏预览行。 */
@@ -1137,6 +1139,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         text: node.promptText ?? '',
         model: node.aiModel,
         output: node.aiOutput ?? 'text',
+        hasInput: (options.readAiInputCount?.(node.id) ?? 0) > 0,
         classNames: aiClassNames,
         createElement: createChild,
         onCommit: (id, text) => options.onUpdateAiText?.(id, text) ?? false,
@@ -1150,6 +1153,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     card.setText(node.promptText ?? '');
     card.setModel(node.aiModel);
     card.setOutput(node.aiOutput ?? 'text');
+    card.setInputAvailable((options.readAiInputCount?.(node.id) ?? 0) > 0);
     card.setRunning(aiRunning === node.id);
   };
 

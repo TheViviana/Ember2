@@ -104,7 +104,7 @@ import {
 import { useCanvasAiRuns } from './use-canvas-ai-runs.ts';
 import { dispatchNodeRun } from './node-run-dispatch.ts';
 import { startSplitPreviewProjection } from './split-preview-projection.ts';
-import { findPromptAiNode } from './ai-node-execution.ts';
+import { countAiInputs, findPromptAiNode } from './ai-node-execution.ts';
 import type { MediaEntryDto } from '../../types/ipc.ts';
 import { docViewerFor } from '../../features/media/doc-viewer.ts';
 import { readingFormatForPath } from '../../features/media/reading-record.ts';
@@ -567,6 +567,10 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           nodeLabel: hitNode?.label ?? null,
           nodeType: typeof rawNode?.type === 'string' ? rawNode.type : null,
           nodeKind: hitNode?.kind ?? null,
+          aiReady:
+            hitNode?.kind === 'ai'
+              ? countAiInputs(engine.getDocument().nodes, engine.getDocument().edges, hitNode.id) > 0
+              : false,
           edgeLabel:
             hit.kind === 'edge'
               ? (typeof rawEdge?.label === 'string' ? rawEdge.label : '')

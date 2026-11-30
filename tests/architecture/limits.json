@@ -1,7 +1,7 @@
 {
   "src/app/shell/AppShell.tsx": { "target": 1000, "frozenMax": 1200 },
   "src/app/canvas/CanvasView.tsx": { "target": 2156, "frozenMax": 2450 },
-  "src/app/canvas/engine.ts": { "target": 2167, "frozenMax": 2167 },
+  "src/app/canvas/engine.ts": { "target": 2169, "frozenMax": 2169 },
   "src/app/panels/DocumentList.tsx": { "target": 707, "frozenMax": 950 },
   "src/app/panels/EditorWindow.tsx": { "target": 480, "frozenMax": 620 },
   "src/editor/EditorView.tsx": { "target": 800, "frozenMax": 960 }

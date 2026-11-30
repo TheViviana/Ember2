@@ -848,14 +848,14 @@
 }
 
 /* CR-20261122-62：AI 卡片实时运行/结果反馈；outline 不改变端点盒尺寸。
-   Cinematic Ember §2.4：AI 运行态一律火花青，橙色只留给选中与主操作。 */
+   棋盘语言：完成后用中性描边，火焰只留给运行中的主操作。 */
 .node[data-node-type='ai'][data-ai-flash] {
-  outline: 2px solid var(--ember-ai);
+  outline: 2px solid var(--ember-border-focus);
   outline-offset: 2px;
 }
 
 .node[data-node-type='ai'][data-ai-flash='ok'] {
-  outline-color: var(--ember-ai);
+  outline-color: var(--ember-border-focus);
 }
 
 .node[data-node-type='ai'][data-ai-flash='error'] {
@@ -1096,13 +1096,13 @@
   text-transform: uppercase;
 }
 
-/* 火花青圆点：AI 节点的产品标识，与运行流光同色系。 */
+/* 中性圆点：AI 节点的产品标识；强调色只给可运行/运行中的主操作。 */
 .aiTitle::before {
   content: '';
   width: 5px;
   height: 5px;
   border-radius: var(--radius-full);
-  background: var(--ember-ai);
+  background: var(--ember-text-muted);
 }
 
 .aiModel {
@@ -1173,8 +1173,8 @@
 
 .aiOutput[data-output='json'],
 .aiOutput[data-output='table'] {
-  border-color: var(--ember-ai);
-  color: var(--ember-ai-bright);
+  border-color: var(--ember-border-strong);
+  color: var(--ember-text-primary);
 }
 
 .aiOutput[aria-disabled='true'] {
@@ -1210,9 +1210,9 @@
 }
 
 .aiPrompt:focus {
-  border-color: var(--ember-ai-border);
+  border-color: var(--ember-border-focus);
   background: var(--ember-field-bg-hover);
-  box-shadow: 0 0 0 3px var(--ember-ai-tint);
+  box-shadow: 0 0 0 3px var(--ember-field-bg-hover);
 }
 
 .aiFooter {
@@ -1239,13 +1239,13 @@
 }
 
 .aiRunnerGlow {
-  stroke: var(--ember-ai);
+  stroke: var(--ember-flame);
   stroke-width: 8;
   opacity: 0.35;
 }
 
 .aiRunnerCore {
-  stroke: var(--ember-ai-bright);
+  stroke: var(--ember-flame-bright);
   stroke-width: 2;
 }
 
@@ -1702,6 +1702,19 @@
 .stepRun:hover {
   background: var(--ember-primary-hover);
   border-color: var(--ember-primary-hover);
+}
+
+/* 空输入：主操作回到中性，火焰只在真正可运行时出现。 */
+.aiRun:disabled {
+  border-color: var(--ember-border-strong);
+  background: transparent;
+  color: var(--ember-text-muted);
+  cursor: default;
+}
+
+.aiRun:disabled:hover {
+  border-color: var(--ember-border-strong);
+  background: transparent;
 }
 
 .node[data-node-type='prompt'] {

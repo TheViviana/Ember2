@@ -1,9 +1,9 @@
 /**
  * CR-R4-2：AI 节点执行编排（依赖注入，零 React / 零 IPC）。
  *
- * 编排链：收集有向素材/输出 → 校验输出目标 → 读文档素材 → 构造消息 → chatStream
- * → 写回文本节点或空文档。所有外部能力经 deps 注入，失败路径可在 node 下用
- * fake deps 覆盖。
+ * 编排链：收集有向素材 → 读文档素材 → 构造消息 → chatStream → 结果追加为新节点。
+ * 提示词单独存在时作为独立生成器运行；结果绝不写回既有文档或文本节点。
+ * 所有外部能力经 deps 注入，失败路径可在 node 下用 fake deps 覆盖。
  */
 import { formatUnknownError } from '../../core/errors.ts';
 import type { AiChatConfig } from '../../features/ai/ai-chat-store.ts';
@@ -32,6 +32,7 @@ export interface AiStreamHandlers {
 }
 
 export type AiRunOutput =
+  | { readonly kind: 'append'; readonly sourceNodeId: string; readonly text: string }
   | { readonly kind: 'label'; readonly nodeId: string; readonly text: string }
   | {
       readonly kind: 'document';
@@ -41,13 +42,22 @@ export type AiRunOutput =
       readonly expectedSha: string;
     };
 
+/** 结果落地失败原因：只读/schema 锁、无空位、命令失败与文档条件写各有独立提示。 */
+export type AiRunApplyFailureReason = 'readonly' | 'space' | 'command' | 'dirty' | 'failed';
+
 export type AiRunApplyResult =
   | { readonly ok: true }
   | {
       readonly ok: false;
-      readonly reason: 'command' | 'dirty' | 'failed';
+      readonly reason: AiRunApplyFailureReason;
       readonly error?: unknown;
     };
+
+export function aiResultFailureNotice(reason: AiRunApplyFailureReason): string {
+  if (reason === 'readonly') return '画布只读或存在格式问题，结果未生成';
+  if (reason === 'space') return 'AI 节点右侧没有可用空位，结果未生成；请先腾出空间';
+  return '画布已切换，结果未生成';
+}
 
 export interface AiNodeRunDeps {
   readonly getDocument: () => {
@@ -83,35 +93,6 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
     }
     const raw = deps.getDocument();
     const collected = collectAiNeighbors(raw.nodes, raw.edges, aiNodeId);
-    const outputNodeId = collected.outputNodeId;
-    const outputDoc = collected.outputDoc;
-    if (outputNodeId !== null && outputDoc !== null) {
-      deps.notice('输出目标不唯一：请只保留文本节点或 AI → 文档输出之一', 'warning');
-      return;
-    }
-    if (outputNodeId === null && outputDoc === null) {
-      deps.notice('请连接文本节点，或从 AI 节点拉线到空文章作为输出', 'warning');
-      return;
-    }
-    if (outputDoc !== null) {
-      try {
-        const existing = await deps.readSnapshot(outputDoc.docPath);
-        if (existing.text.trim() !== '') {
-          deps.notice('输出文档已有内容，仅允许写入空文件', 'warning');
-          return;
-        }
-      } catch (error: unknown) {
-        deps.notice(
-          `读取输出文档失败：${outputDoc.label}：${formatUnknownError(error, '未知画布错误')}`,
-          'error',
-        );
-        return;
-      }
-    }
-    if (collected.docs.length === 0) {
-      deps.notice('请先把文章（文档节点）连到 AI 节点', 'warning');
-      return;
-    }
     const sections: { readonly title: string; readonly content: string }[] = [];
     for (const doc of collected.docs) {
       try {
@@ -134,8 +115,8 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
     });
     if (!messages.ok) {
       deps.notice(
-        messages.reason === 'empty_docs'
-          ? '没有可分析的文章内容'
+        messages.reason === 'empty_input'
+          ? '写一句要做的事，或把文章连到 AI 节点'
           : `素材过长（上限 ${AI_RUN_MAX_CHARS} 字符），请减少文章`,
         'warning',
       );
@@ -171,63 +152,26 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
           : finalized.reason === 'truncated'
             ? AI_OUTPUT_TRUNCATED_NOTICE
             : AI_OUTPUT_MALFORMED_NOTICE;
-        if (outputNodeId !== null) {
-          const result = await deps.execute({
-            kind: 'label',
-            nodeId: outputNodeId,
-            text: finalized.text,
-          });
-          if (!isActive()) return;
-          finishWithFlash(result.ok && finalized.ok ? 'ok' : 'error');
-          if (!result.ok) {
-            deps.notice('画布已切换，结果未写入', 'error');
-          } else if (finalizeWarning !== null) {
-            deps.notice(finalizeWarning, 'warning');
-          } else {
-            deps.notice('AI 结果已写入文本节点', 'info');
-          }
-          return;
-        }
-        if (outputDoc === null) {
-          finishWithFlash('error');
-          deps.notice('输出目标已失效，结果未写入', 'error');
-          return;
-        }
-        const current = await deps.readSnapshot(outputDoc.docPath);
-        if (!isActive()) return;
-        if (current.text.trim() !== '') {
-          finishWithFlash('error');
-          deps.notice('输出文档已有内容，结果未写入', 'error');
-          return;
-        }
+        // 结果只以新节点落地，绝不写回任何既有文档或文本节点。
         const result = await deps.execute({
-          kind: 'document',
-          docPath: outputDoc.docPath,
-          label: outputDoc.label,
+          kind: 'append',
+          sourceNodeId: aiNodeId,
           text: finalized.text,
-          expectedSha: current.sha256,
         });
         if (!isActive()) return;
+        finishWithFlash(result.ok && finalized.ok ? 'ok' : 'error');
         if (!result.ok) {
-          if (result.reason === 'dirty') {
-            finishWithFlash('error');
-            deps.notice('输出文档已被编辑，结果未写入', 'error');
-            return;
-          }
-          throw result.error;
+          deps.notice(aiResultFailureNotice(result.reason), 'error');
+        } else if (finalizeWarning !== null) {
+          deps.notice(finalizeWarning, 'warning');
+        } else {
+          deps.notice('结果已生成，已追加为新节点', 'info');
         }
-        finishWithFlash(finalized.ok ? 'ok' : 'error');
-        deps.notice(
-          finalizeWarning ?? 'AI 结果已写入文档节点',
-          finalized.ok ? 'info' : 'warning',
-        );
       } catch (error: unknown) {
         if (!isActive()) return;
         finishWithFlash('error');
         deps.notice(
-          outputDoc === null
-            ? `写入 AI 结果失败：${formatUnknownError(error, '未知画布错误')}`
-            : `写入输出文档失败：${outputDoc.label}：${formatUnknownError(error, '未知画布错误')}`,
+          `生成 AI 结果失败：${formatUnknownError(error, '未知画布错误')}`,
           'error',
         );
       }
@@ -248,7 +192,7 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
       {
         config: { ...aiConfig, model: collected.model ?? aiConfig.model },
         messages: [{ id: 'ai-node-input', role: 'user', content: messages.user, completed: true }],
-        system: messages.system,
+        system: messages.system === '' ? undefined : messages.system,
       },
       {
         onDelta: (text) => {
@@ -266,7 +210,7 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
               failure.reason === 'invalid_base_url'
                 ? '请先在设置中配置 AI 端点'
                 : failure.reason === 'missing_model'
-                  ? '请先双击 AI 节点选择模型'
+                  ? '请先点击节点上的模型标签选择模型'
                   : 'AI 请求构造失败',
               'warning',
             );

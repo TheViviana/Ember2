@@ -78,6 +78,7 @@ const classNames = {
 
 function fixture(overrides: {
   readonly text?: string;
+  readonly hasInput?: boolean;
   readonly output?: 'text' | 'json' | 'table';
   readonly onCommit?: (id: string, text: string) => boolean;
   readonly onRun?: (id: string) => void;
@@ -91,6 +92,7 @@ function fixture(overrides: {
     text: overrides.text ?? '已保存',
     model: 'qwen3:8b',
     output: overrides.output,
+    hasInput: overrides.hasInput,
     classNames,
     createElement: (tag) => {
       const element = fakeElement(tag);
@@ -150,6 +152,23 @@ void test('input 只改草稿，blur 规范化换行并提交一次；外部更�
   assert.deepEqual(commits, [['ai1', '第一行\n第二行']]);
   card.setText('外部撤销值');
   assert.equal(textarea.value, '外部撤销值');
+});
+
+void test('空输入：无提示词且无上游时运行钮禁用，输入后恢复', () => {
+  const { textarea, run } = fixture({ text: '', hasInput: false });
+  assert.equal(textarea.placeholder, '写一句要做的事，或接入文档');
+  assert.equal(run.disabled, true);
+  assert.equal(run.dataset.ready, 'false');
+  textarea.value = '写一句要做的事';
+  fire(textarea, 'input');
+  assert.equal(run.disabled, false);
+  assert.equal(run.dataset.ready, 'true');
+});
+
+void test('上游已有素材时，即使本地提示词为空也可运行', () => {
+  const { run } = fixture({ text: '', hasInput: true });
+  assert.equal(run.disabled, false);
+  assert.equal(run.title, '运行');
 });
 
 void test('运行钮：空闲提交并执行，运行中再次点击取消', () => {

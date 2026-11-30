@@ -22,6 +22,8 @@ export interface AiNodeCard {
   setModel(model: string | undefined): void;
   setOutput(output: CanvasAiOutput): void;
   setRunning(running: boolean): void;
+  /** 上游是否已有素材文档或提示词；与本地输入共同决定运行钮可用性。 */
+  setInputAvailable(hasInput: boolean): void;
 }
 
 interface AiNodeCardOptions {
@@ -29,6 +31,8 @@ interface AiNodeCardOptions {
   readonly text: string;
   readonly model?: string;
   readonly output?: CanvasAiOutput;
+  /** 节点当前是否已有上游素材/提示词（决定运行钮初值）。 */
+  readonly hasInput?: boolean;
   readonly classNames: AiNodeCardClassNames;
   readonly createElement: (tag: 'div' | 'span' | 'textarea' | 'button') => HTMLElement;
   readonly createSvgElement?: (tag: 'svg' | 'path') => SVGElement;
@@ -93,7 +97,7 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
   const textarea = createElement('textarea') as HTMLTextAreaElement;
   textarea.className = classes.prompt;
   textarea.value = options.text;
-  textarea.placeholder = '节点指令（可选，优先级最高）';
+  textarea.placeholder = '写一句要做的事，或接入文档';
   textarea.setAttribute('aria-label', 'AI 节点指令');
   textarea.setAttribute('data-node-control', 'true');
   textarea.setAttribute('data-node-scroll', 'true');
@@ -126,7 +130,14 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
   let dirty = false;
   let focused = false;
   let running = false;
+  let inputAvailable = options.hasInput ?? false;
   let outputMode: CanvasAiOutput = options.output ?? 'text';
+  const updateRunState = (): void => {
+    const ready = inputAvailable || textarea.value.trim() !== '';
+    run.disabled = !ready && !running;
+    run.dataset.ready = ready ? 'true' : 'false';
+    if (!running) run.title = ready ? '运行' : '写一句要做的事，或接入文档';
+  };
   const commit = (): boolean => {
     if (!dirty) return true;
     const next = textarea.value.replace(/\r\n?/g, '\n');
@@ -145,7 +156,10 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
       focused = false;
       commit();
     });
-    textarea.addEventListener('input', () => { dirty = true; });
+    textarea.addEventListener('input', () => {
+      dirty = true;
+      updateRunState();
+    });
     textarea.addEventListener('keydown', (event) => {
       if (event.isComposing) return;
       if (event.key === 'Escape') {
@@ -199,6 +213,11 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
       committed = text;
       dirty = false;
       if (textarea.value !== text) textarea.value = text;
+      updateRunState();
+    },
+    setInputAvailable(hasInput): void {
+      inputAvailable = hasInput;
+      updateRunState();
     },
     setModel(value): void {
       const display = value ?? '未选择模型';
@@ -223,9 +242,11 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
       output.title = value
         ? '运行中不可切换输出格式'
         : `输出格式：${OUTPUT_LABELS[outputMode]}（单击切换）`;
+      updateRunState();
     },
   };
   card.setModel(options.model);
   card.setOutput(outputMode);
+  updateRunState();
   return card;
 }
