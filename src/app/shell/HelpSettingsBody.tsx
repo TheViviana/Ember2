@@ -12,7 +12,7 @@ import {
 } from '../canvas/sample-canvas.ts';
 import { useEmberStore } from '../stores/ember-store';
 import { useCanvasSessionStore } from '../stores/canvas-session-store';
-import { vaultApi } from '../../data/app-api.ts';
+import { onboardingApi, vaultApi } from '../../data/app-api.ts';
 import { pushNotice } from '../stores/notice-store';
 import { formatUnknownError } from '../../core/errors.ts';
 import shared from '../../features/settings/settings-shared.module.css';
@@ -34,6 +34,12 @@ export function HelpSettingsBody({ onClose }: HelpSettingsBodyProps) {
       if (result === 'failed') {
         pushNotice('示例画布生成失败，请稍后再试', 'error');
         return;
+      }
+      try {
+        // 只有用户主动点击本按钮才写「已引导」标记；软件启动期从不写盘。
+        await onboardingApi.mark();
+      } catch {
+        // 标记失败不阻断示例画布打开；下次点击会再次尝试。
       }
       window.dispatchEvent(new CustomEvent(CANVASES_CHANGED_EVENT));
       const session = useCanvasSessionStore.getState();
@@ -85,8 +91,8 @@ export function HelpSettingsBody({ onClose }: HelpSettingsBodyProps) {
         <h3 className={shared.groupLabel}>新手示例</h3>
         <p className={styles.text}>
           示例画布「{SAMPLE_CANVAS_ID}」完全活在画布里：素材是普通文本节点，
-          不会在知识库中新建任何文件。首次启动这台机器且当前库还是空白时，只会自动生成一次；
-          之后新建或切换的知识库保持完全空白，也可以随时点面板顶部的「重新生成/打开示例画布」主动唤出。
+          不会在知识库中新建任何文件。新建的库默认完全空白，不会自动生成示例；
+          只有点面板顶部的「重新生成/打开示例画布」才会在当前库创建或打开它。
         </p>
         <div className={styles.actions}>
           <button type="button" className={styles.ghost} onClick={() => void deleteSample()} disabled={busy}>
