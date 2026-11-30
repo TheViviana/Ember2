@@ -229,9 +229,23 @@ fn is_media_asset_path(rel: &str) -> bool {
             .map(|value| value.to_ascii_lowercase())
             .as_deref(),
         Some(
-            "png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "heic" | "heif"
-                | "mp3" | "wav" | "flac" | "m4a" | "ogg"
-                | "mp4" | "mov" | "m4v" | "webm"
+            "png"
+                | "jpg"
+                | "jpeg"
+                | "gif"
+                | "webp"
+                | "avif"
+                | "heic"
+                | "heif"
+                | "mp3"
+                | "wav"
+                | "flac"
+                | "m4a"
+                | "ogg"
+                | "mp4"
+                | "mov"
+                | "m4v"
+                | "webm"
         )
     )
 }
