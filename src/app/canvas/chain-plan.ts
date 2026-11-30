@@ -56,6 +56,11 @@ export interface ChainPlanOk {
   readonly inputTitles: readonly string[];
   /** 无外部素材、仅靠头节点自身指令启动。 */
   readonly promptOnly: boolean;
+  /**
+   * 看似在长链里、实际只跑当前一步：上游隔着普通文本/文档，或结果来源标记不匹配。
+   * 预检卡据此显示中性提示，避免用户误以为整链在跑。
+   */
+  readonly singleStepHint: boolean;
 }
 
 export interface ChainPlanReject {
@@ -226,6 +231,30 @@ function collectLinks(
 }
 
 /**
+ * 单步预检的中性提示判定：锚点 AI 的上游如果是被上游 AI 喂过的文本/文档，
+ * 或带 generatedBy 的结果文本（标记不匹配/非单入），说明它看起来在长链里但链已断。
+ * 单纯接一份素材文档（库里的文档、无 AI 上游）不算"看似长链"。
+ */
+function looksLikeBrokenChain(
+  byId: ReadonlyMap<string, RawNode>,
+  edges: readonly RawEdge[],
+  anchorId: string,
+): boolean {
+  const inbound = edges.filter((edge) => edge.to === anchorId);
+  for (const edge of inbound) {
+    const other = byId.get(edge.from);
+    if (other === undefined) continue;
+    if (other.type !== 'text' && other.type !== 'document') continue;
+    if (other.type === 'text' && other.generatedBy !== '') return true;
+    const fedByAi = edges.some(
+      (entry) => entry.to === other.id && byId.get(entry.from)?.type === 'ai',
+    );
+    if (fedByAi) return true;
+  }
+  return false;
+}
+
+/**
  * 以锚点 AI 为起点向左右补齐整条链。
  * 多个 AI 入边/出边、或任一 AI 有多条入边（含素材）都判定不满足首版单输入口径。
  */
@@ -344,6 +373,7 @@ export function planChain(
     inputCount: materials.count,
     inputTitles: materials.titles,
     promptOnly,
+    singleStepHint: aiIds.length === 1 && looksLikeBrokenChain(byId, edgeList, aiNodeId),
   };
 }
 

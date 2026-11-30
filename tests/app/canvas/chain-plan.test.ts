@@ -130,11 +130,13 @@ void test('手工文本（无 generatedBy）不穿透：链在文本处断开', 
   assert.equal(fromB.ok, true);
   if (!fromB.ok) return;
   assert.deepEqual(fromB.aiSteps.map((step) => step.id), ['b']);
+  assert.equal(fromB.singleStepHint, true, '手工文本阻隔时给出单步中性提示');
 
   const fromA = planChain(nodes, edges, 'a', OPTIONS);
   assert.equal(fromA.ok, true);
   if (!fromA.ok) return;
   assert.deepEqual(fromA.aiSteps.map((step) => step.id), ['a']);
+  assert.equal(fromA.singleStepHint, false, '锚点自身没有上游，不提示');
 });
 
 void test('generatedBy 不匹配上游 AI 时不穿透', () => {
@@ -147,6 +149,51 @@ void test('generatedBy 不匹配上游 AI 时不穿透', () => {
   assert.equal(plan.ok, true);
   if (!plan.ok) return;
   assert.deepEqual(plan.aiSteps.map((step) => step.id), ['b']);
+  assert.equal(plan.singleStepHint, true, '标记不匹配同样提示链已断');
+});
+
+void test('A→文档→B：文档阻隔时单步预检给出中性提示', () => {
+  const nodes: NodeLike[] = [
+    { id: 'a', type: 'ai', label: 'AI-A', text: '写', model: 'm1' },
+    { id: 'd', type: 'document', label: '中间文档', docPath: 'b.md' },
+    { id: 'b', type: 'ai', label: 'AI-B', model: 'm2' },
+  ];
+  const plan = planChain(nodes, rawEdges([edge('e1', 'a', 'd'), edge('e2', 'd', 'b')]), 'b', OPTIONS);
+  assert.equal(plan.ok, true);
+  if (!plan.ok) return;
+  assert.deepEqual(plan.aiSteps.map((step) => step.id), ['b']);
+  assert.equal(plan.singleStepHint, true);
+});
+
+void test('生成结果非单入：不穿透，但单步预检提示链已断', () => {
+  const nodes: NodeLike[] = [
+    { id: 'a', type: 'ai', label: 'AI-A', text: '写', model: 'm1' },
+    { id: 'r', type: 'text', label: '结果', meta: { generatedBy: 'a' } },
+    { id: 'b', type: 'ai', label: 'AI-B', model: 'm2' },
+    { id: 'd', type: 'document', label: '另一份', docPath: 'c.md' },
+  ];
+  const plan = planChain(
+    nodes,
+    rawEdges([edge('e1', 'a', 'r'), edge('e2', 'r', 'b'), edge('e3', 'd', 'r')]),
+    'b',
+    OPTIONS,
+  );
+  assert.equal(plan.ok, true);
+  if (!plan.ok) return;
+  assert.deepEqual(plan.aiSteps.map((step) => step.id), ['b']);
+  assert.equal(plan.singleStepHint, true);
+});
+
+void test('单 AI + 1 份素材文档：普通单步，不提示"看似长链"', () => {
+  const nodes: NodeLike[] = [
+    { id: 'a', type: 'ai', label: 'AI-A', model: 'm1' },
+    { id: 'd', type: 'document', label: '文档', docPath: 'a.md' },
+  ];
+  const plan = planChain(nodes, rawEdges([edge('e1', 'd', 'a')]), 'a', OPTIONS);
+  assert.equal(plan.ok, true);
+  if (!plan.ok) return;
+  assert.equal(plan.aiSteps.length, 1);
+  assert.equal(plan.singleStepHint, false);
 });
 
 void test('多输入：任一 AI 有两条入边即阻断并写明数量与节点名', () => {

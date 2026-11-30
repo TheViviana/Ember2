@@ -67,6 +67,12 @@ export function ChainPreflightDialog({
                 </li>
               ))}
             </ol>
+            {plan.aiSteps.length === 1 && plan.singleStepHint ? (
+              <p className={styles.chainPreflightNotice} role="note">
+                提示：本次仅运行当前 AI 节点。未检测到有效的上游 AI
+                链路（可能因为中间有普通文本、文档阻隔，或来源标记不匹配）。
+              </p>
+            ) : null}
             <dl className={styles.chainPreflightMeta}>
               <div>
                 <dt>调用</dt>

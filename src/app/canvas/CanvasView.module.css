@@ -665,6 +665,19 @@
   color: var(--ember-text-muted);
 }
 
+/* 单步预检的中性提示：不是错误，只解释链为什么在这里收束。 */
+.chainPreflightNotice {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--ember-border-input);
+  border-radius: 2px;
+  background: var(--ember-bg-input);
+  color: var(--ember-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
 /* 预检不通过：整块降调 + 警示框写明原因，按钮置灰但不隐藏。 */
 .chainPreflightPanel[data-blocked='true'] {
   border-color: var(--ember-warning-border);
