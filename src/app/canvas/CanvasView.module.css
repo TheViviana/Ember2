@@ -560,3 +560,101 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* 手动走子：整链预检卡（复用弹窗骨架，只补路径与信息项）。 */
+.chainPreflightPanel {
+  width: min(420px, 100%);
+  gap: var(--space-lg);
+}
+
+.chainPreflightPath {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chainPreflightStep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--ember-border-input);
+  border-radius: var(--radius-sm);
+  background: var(--ember-bg-input);
+  color: var(--ember-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+.chainPreflightStep + .chainPreflightStep::before {
+  content: '→';
+  margin-right: 2px;
+  color: var(--ember-text-muted);
+}
+
+.chainPreflightStep[data-ai='true'] {
+  border-color: var(--ember-border-strong);
+  color: var(--ember-text-primary);
+}
+
+.chainPreflightStepIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ember-bg-elevated);
+  color: var(--ember-text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chainPreflightStep[data-ai='true'] .chainPreflightStepIndex {
+  background: var(--ember-flame);
+  color: var(--ember-text-on-accent);
+}
+
+.chainPreflightStepTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chainPreflightMeta {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-md) 0 0;
+  border-top: 1px solid var(--ember-border-subtle);
+}
+
+.chainPreflightMeta > div {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: var(--space-sm);
+}
+
+.chainPreflightMeta dt {
+  color: var(--ember-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+.chainPreflightMeta dd {
+  margin: 0;
+  color: var(--ember-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.chainPreflightUnknown {
+  color: var(--ember-text-muted);
+}

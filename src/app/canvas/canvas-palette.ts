@@ -20,6 +20,9 @@ export interface ThemeColors {
   readonly edgeGlow: string;
   readonly edgePulse: string;
   readonly edgePulseGlow: string;
+  /** 手动走子：沿链路推进的火焰段（唯一强调色）与柔光。 */
+  readonly flame: string;
+  readonly flameGlow: string;
   /** 连线标签文字与底色。 */
   readonly labelText: string;
   readonly labelBg: string;
@@ -39,6 +42,8 @@ const FALLBACK: ThemeColors = Object.freeze({
   edgeGlow: 'rgba(255, 255, 255, 0.05)',
   edgePulse: 'rgba(255, 211, 164, 0.96)',
   edgePulseGlow: 'rgba(251, 146, 60, 0.28)',
+  flame: '#fb923c',
+  flameGlow: 'rgba(251, 146, 60, 0.28)',
   labelText: '#e0e0e2',
   labelBg: '#26262a',
 });
@@ -109,6 +114,8 @@ export function themeColors(): ThemeColors {
       edgeGlow: probe('--ember-edge-glow'),
       edgePulse: probe('--ember-edge-pulse'),
       edgePulseGlow: probe('--ember-edge-pulse-glow'),
+      flame: probe('--ember-flame'),
+      flameGlow: probe('--ember-flame-glow'),
       labelText: probe('--ember-text-primary'),
       labelBg: probe('--ember-bg-elevated'),
     });

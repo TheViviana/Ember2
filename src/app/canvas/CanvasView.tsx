@@ -87,6 +87,9 @@ import { useTranslateStore } from '../translate/translate-store.ts';
 import { buildTree } from '../tree/build-tree.ts';
 import { buildMediaMenuTree } from './media-menu-tree.ts';
 import { CanvasAiContextDialog } from './CanvasAiContextDialog.tsx';
+import { ChainPreflightDialog } from './ChainPreflightDialog.tsx';
+import { planChain } from './chain-plan.ts';
+import { useCanvasChainRun } from './use-canvas-chain-run.ts';
 import { CanvasPromptPreviewDialog } from './CanvasPromptPreviewDialog.tsx';
 import { buildAiNodePromptPreview, type AiPromptPreview } from './prompt-preview.ts';
 import {
@@ -559,6 +562,13 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           host?.clientWidth ?? event.screenPoint.x + 240,
           host?.clientHeight ?? event.screenPoint.y + 360,
         );
+        const menuChainPlan =
+          hitNode?.kind === 'ai'
+            ? planChain(engine.getDocument().nodes, engine.getDocument().edges, hitNode.id, {
+                readOnly,
+                defaultModel: useAiChatStore.getState().config.model ?? '',
+              })
+            : null;
         setMenu({
           x: point.x,
           y: point.y,
@@ -571,6 +581,9 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
             hitNode?.kind === 'ai'
               ? countAiInputs(engine.getDocument().nodes, engine.getDocument().edges, hitNode.id) > 0
               : false,
+          chainEnabled: menuChainPlan?.ok === true,
+          chainReason:
+            menuChainPlan !== null && !menuChainPlan.ok ? menuChainPlan.message : undefined,
           edgeLabel:
             hit.kind === 'edge'
               ? (typeof rawEdge?.label === 'string' ? rawEdge.label : '')
@@ -696,7 +709,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         });
       }
     },
-    [setEditing, closeEdgeStyleMenu],
+    [setEditing, closeEdgeStyleMenu, readOnly],
   );
 
   // CR-20261121-53：AI 节点模型选择浮层；打开时按当前 AI 设置拉取模型列表。
@@ -772,6 +785,16 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
     clearAiFlash,
     flashAiResult,
   });
+  const chainRun = useCanvasChainRun({
+    getEngine: () => sessionRef.current?.engine ?? null,
+    readOnly,
+    runAiNode,
+    flashFailure: (aiNodeId) => {
+      const engine = sessionRef.current?.engine;
+      if (engine !== null && engine !== undefined) flashAiResult(engine, aiNodeId, 'error');
+    },
+  });
+  const chainPlan = chainRun.preflight !== null && chainRun.preflight.ok ? chainRun.preflight : null;
   useEffect(() => {
     const engine = sessionRef.current?.engine;
     engine?.setAiRunning(runningAi?.nodeId ?? null);
@@ -1024,6 +1047,16 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           else void runAiNode(aiNodeId);
           return;
         }
+        case 'runChain': {
+          if (tgt.kind !== 'contextMenu' || tgt.target.kind !== 'node') {
+            closeMenu();
+            return;
+          }
+          const chainNodeId = tgt.target.id;
+          closeMenu();
+          chainRun.openChain(chainNodeId);
+          return;
+        }
         case 'cancelAi': {
           cancelAiRun();
           cancelStepRun();
@@ -1246,6 +1279,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       createEmptyArticleAt,
       setEditing,
       openEdgeStyleMenu,
+      chainRun,
     ],
   );
 
@@ -2057,6 +2091,14 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           readOnly={readOnly}
           onSave={saveCanvasContext}
           onCancel={() => setCanvasContextEdit(null)}
+        />
+      ) : null}
+      {chainPlan !== null ? (
+        <ChainPreflightDialog
+          plan={chainPlan}
+          busy={chainRun.busy}
+          onCancel={chainRun.closePreflight}
+          onConfirm={() => void chainRun.confirmPreflight()}
         />
       ) : null}
       {/* AI 节点 System Prompt 预览 */}

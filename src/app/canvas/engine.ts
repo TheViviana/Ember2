@@ -29,6 +29,7 @@ import {
 } from './edge-layout.ts';
 import { createEdgeLayer, type EdgeLayer } from './edge-layer.ts';
 import { createEdgePulseLayer, type EdgePulseLayer } from './edge-pulse.ts';
+import { createChainFlameLayer, type ChainFlameLayer } from './chain-flame.ts';
 import { shouldSyncNodeLayer } from './node-sync.ts';
 import {
   createFrameState,
@@ -264,6 +265,11 @@ export class CanvasEngine {
   private readonly nodes: NodeLayer;
   private readonly edges: EdgeLayer;
   private readonly pulse: EdgePulseLayer = createEdgePulseLayer(classOf('edgePulse'));
+  /** 手动走子：单段火焰推进层，仅在整链执行期间活动。 */
+  private readonly chainFlame: ChainFlameLayer = createChainFlameLayer(
+    classOf('chainFlame'),
+    (edgeId) => this.screenEdges.find((edge) => edge.id === edgeId) ?? null,
+  );
   private readonly highlight: EdgeLayer;
   private readonly listeners = new AbortController();
   private readonly mountGuard = createCanvasMountGuard();
@@ -422,7 +428,7 @@ export class CanvasEngine {
     this.host.setAttribute('aria-label', '画布视图');
     if (this.host.tabIndex < 0) this.host.tabIndex = 0;
 
-    this.host.append(this.canvas, this.edges.element, this.pulse.element, this.world.element, this.highlight.element);
+    this.host.append(this.canvas, this.edges.element, this.pulse.element, this.chainFlame.element, this.world.element, this.highlight.element);
     this.attachEvents();
     this.resize();
 
@@ -869,6 +875,7 @@ export class CanvasEngine {
     this.clearDraftLine();
     this.host.style.cursor = '';
     this.edges.dispose(); this.pulse.dispose();
+    this.chainFlame.dispose();
     this.highlight.dispose();
     this.nodes.dispose();
     this.world.dispose();
@@ -1752,6 +1759,20 @@ export class CanvasEngine {
     this.nodes.setAiFlash(flash);
   }
 
+  /** 手动走子：火焰沿指定连线推进；resolve(true) 表示已抵达终点。 */
+  playChainFlame(edgeId: string, durationMs?: number): Promise<boolean> {
+    return this.chainFlame.start(edgeId, durationMs);
+  }
+
+  /** 失败断点：让火焰停在当前端点，保留微弱余烬。 */
+  holdChainFlame(): void {
+    this.chainFlame.hold();
+  }
+
+  stopChainFlame(): void {
+    this.chainFlame.stop();
+  }
+
   /** M4：split 块数预览的瞬态结果；只触发对应节点重绘，不写文档。 */
   setSplitPreviews(previews: ReadonlyMap<string, SplitPreview>): void {
     const changed = this.transient.setSplitPreviews(previews);
@@ -2181,6 +2202,7 @@ export class CanvasEngine {
     if (this.canvas.width !== deviceWidth) this.canvas.width = deviceWidth;
     if (this.canvas.height !== deviceHeight) this.canvas.height = deviceHeight;
     this.edges.resize(this.size, dpr); this.pulse.resize(this.size, dpr);
+    this.chainFlame.resize(this.size, dpr);
     this.highlight.resize(this.size, dpr);
   }
 }

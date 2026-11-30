@@ -74,6 +74,8 @@ export interface AiNodeRunDeps {
   readonly notice: (message: string, tone: 'info' | 'warning' | 'error') => void;
   readonly execute: (output: AiRunOutput) => Promise<AiRunApplyResult>;
   readonly flash: (nodeId: string, kind: 'ok' | 'error') => void;
+  /** 手动走子：把本次执行结果回传给调用方（未进入生成即不回调）。 */
+  readonly outcome?: (kind: 'ok' | 'error') => void;
 }
 
 export interface AiNodeRunner {
@@ -104,6 +106,7 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
           `读取文章失败：${doc.label}：${formatUnknownError(error, '未知画布错误')}`,
           'error',
         );
+        deps.outcome?.('error');
         return;
       }
     }
@@ -120,6 +123,7 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
           : `素材过长（上限 ${AI_RUN_MAX_CHARS} 字符），请减少文章`,
         'warning',
       );
+      deps.outcome?.('error');
       return;
     }
     const aiConfig = deps.aiConfig;
@@ -136,6 +140,7 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
     const finishWithFlash = (kind: 'ok' | 'error'): void => {
       finishRun();
       deps.flash(aiNodeId, kind);
+      deps.outcome?.(kind);
     };
     const completeOutput = async (): Promise<void> => {
       if (!isActive()) return;

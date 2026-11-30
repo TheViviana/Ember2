@@ -56,6 +56,9 @@ export interface RunningAiState {
   readonly requestId: string;
 }
 
+/** 手动走子：单节点执行结果（'skipped' = 未进入生成，如只读/空输入/已有执行）。 */
+export type AiRunOutcome = 'ok' | 'error' | 'skipped';
+
 /** 运行期读取三层来源中的全局与画布层；节点层由各 runner 自行收集。 */
 function readSystemContext(engine: CanvasEngine): { readonly global: string; readonly canvas: string } {
   return {
@@ -89,7 +92,7 @@ export interface CanvasAiRuns {
   readonly splitConfirm: SplitConfirmState | null;
   /** B2：命中下游边时的单块重试确认。 */
   readonly retryConfirm: RetryBlockConfirm | null;
-  readonly runAiNode: (aiNodeId: string) => Promise<void>;
+  readonly runAiNode: (aiNodeId: string) => Promise<AiRunOutcome>;
   readonly cancelAiRun: () => void;
   readonly runStepNode: (
     kind: 'split' | 'merge',
@@ -111,7 +114,7 @@ export interface CanvasAiRuns {
   readonly confirmRetryBlock: () => Promise<void>;
   readonly cancelRetryBlock: () => void;
   /** engine 创建早于回调引用时，经 ref 调用避免 TDZ。 */
-  readonly runAiNodeRef: RefObject<(aiNodeId: string) => Promise<void> | void>;
+  readonly runAiNodeRef: RefObject<(aiNodeId: string) => Promise<AiRunOutcome> | void>;
   readonly runStepNodeRef: RefObject<
     (kind: 'split' | 'merge', nodeId: string, options?: { readonly replace?: boolean }) => Promise<void> | void
   >;
@@ -155,14 +158,14 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
     [],
   );
 
-  const runAiNodeRef = useRef<(aiNodeId: string) => Promise<void> | void>(() => undefined);
+  const runAiNodeRef = useRef<(aiNodeId: string) => Promise<AiRunOutcome> | void>(() => undefined);
   const runAiNode = useCallback(
-    async (aiNodeId: string): Promise<void> => {
+    async (aiNodeId: string): Promise<AiRunOutcome> => {
       const engine = getEngine();
-      if (engine === null) return;
+      if (engine === null) return 'skipped';
       if (readOnly) {
         pushNotice('画布只读，无法执行 AI 节点', 'warning');
-        return;
+        return 'skipped';
       }
       if (
         aiRunnerRef.current !== null ||
@@ -171,9 +174,10 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
         fetchRunnerRef.current !== null
       ) {
         pushNotice('已有 AI 节点在执行，请先取消', 'warning');
-        return;
+        return 'skipped';
       }
       clearAiFlash();
+      let outcome: AiRunOutcome = 'skipped';
       const runner = createAiNodeRunner({
         getDocument: () => engine.getDocument(),
         liveText: (path) => useEmberStore.getState().docs.get(path)?.text ?? null,
@@ -194,6 +198,9 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
         notice: (message, tone) => pushNotice(message, tone),
         execute: (output) => applyAiOutput(engine, output),
         flash: (nodeId, kind) => flashAiResult(engine, nodeId, kind),
+        outcome: (kind) => {
+          outcome = kind;
+        },
       });
       aiRunnerRef.current = runner;
       try {
@@ -204,6 +211,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
           setRunningAi(null);
         }
       }
+      return outcome;
     },
     [applyAiOutput, clearAiFlash, flashAiResult, getEngine, readOnly],
   );
