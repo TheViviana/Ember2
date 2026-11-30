@@ -447,12 +447,12 @@
   /* 端口圆点直径（对齐修复：CSS 的 width/height 与 left/right 都用它，
      中心落在节点 border-box 外边缘，与 edge-layout 锚点重合）。 */
   --ember-port-size: 10px;
-  /* 2026-11-25：端口改为「实色核心 + 隔离缝 + 半透明材质外环」三层。
-     深色核心取浅桃橙（对齐参考稿），浅色取深橙保证暖纸底可读。 */
-  --ember-port-core: light-dark(#c2410c, #f6c9a4);
+  /* 2026-11-30：端口默认中性（不参与火焰语义）；仅已连接且就绪/运行中的 AI 节点
+     在 canvas.module.css 里覆盖为火焰色。中性核心对节点底 ≥3:1，保证小圆点可辨。 */
+  --ember-port-core: light-dark(#78736c, #b3ada5);
   --ember-port-gap: light-dark(rgba(255, 253, 249, 0.95), rgba(22, 17, 14, 0.95));
-  --ember-port-halo: light-dark(rgba(194, 65, 12, 0.16), rgba(251, 146, 60, 0.22));
-  --ember-port-halo-active: light-dark(rgba(194, 65, 12, 0.26), rgba(251, 146, 60, 0.34));
+  --ember-port-halo: light-dark(rgba(120, 115, 108, 0.18), rgba(179, 173, 165, 0.22));
+  --ember-port-halo-active: light-dark(rgba(120, 115, 108, 0.3), rgba(179, 173, 165, 0.34));
   --ember-marquee-fill: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.06));
   --ember-marquee-border: light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.28));
   --node-fade-height: 25%; /* 底部渐隐高度（交互项 B1 落地时启用） */

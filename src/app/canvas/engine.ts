@@ -391,6 +391,7 @@ export class CanvasEngine {
       onEditBlock: (id) => this.emitEngineEvent({ kind: 'doubleClickNode', nodeId: id }), onRetryBlock: options.onRetryBlock,
       readMergeInputCount: (id) => countMergeInputs(this.getDocument().nodes, this.getDocument().edges, id), readMergeOutputIsDocument: (id) => mergeOutputsToDocument(this.getDocument().nodes, this.getDocument().edges, id),
       readAiInputCount: (id) => countAiInputs(this.getDocument().nodes, this.getDocument().edges, id),
+      readAiConnected: (id) => this.edgeViews.some((edge) => edge.from === id || edge.to === id),
       onExpandAi: (id) => this.expandAiNode(id),
       // CR-20261120-34：内容模式渲染为只读 Markdown 预览（安全 DOM，无 raw HTML）。
       renderDocPreview: createDocPreviewRenderer(),

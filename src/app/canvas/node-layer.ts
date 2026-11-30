@@ -34,6 +34,7 @@ import {
 } from './doc-preview.ts';
 import type { ViewportSize, ViewportTransform } from './viewport.ts';
 import { tagLeaf } from '../../core/tag-path.ts';
+import { AI_KNIGHT_SVG } from './ai-knight-glyph.ts';
 import { createAiNodeCard, type AiNodeCard, type AiNodeCardClassNames } from './ai-node-card.ts';
 import { nextChunkChars } from './split-node-execution.ts';
 import {
@@ -177,6 +178,8 @@ export interface NodeLayerOptions {
   readonly readMergeInputCount?: (id: string) => number;
   /** AI 节点：读取可运行输入数（素材文档 + 非空指令）；0 且无本地输入时运行钮禁用。 */
   readonly readAiInputCount?: (id: string) => number;
+  /** 该 AI 节点是否有任意入/出边（端口染火焰的前置条件之一）。 */
+  readonly readAiConnected?: (id: string) => boolean;
   /** 紧凑 AI 方块点击展开为完整卡片（不写文档）。 */
   readonly onExpandAi?: (id: string) => void;
   /** merge 节点：输出目标是否为 document。 */
@@ -379,6 +382,8 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     }
   >();
   const aiParts = new Map<string, AiNodeCard>();
+  /** 紧凑态骑士线稿（内联 SVG，不能用伪元素——与端口抢 ::before/::after）。 */
+  const aiGlyphs = new Map<string, Element>();
   const stepParts = new Map<string, StepNodeCard>();
   const routeParts = new Map<string, RouteNodeCard>();
   const fetchParts = new Map<string, FetchNodeCard>();
@@ -441,6 +446,8 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   const clearAi = (id: string): void => {
     aiParts.get(id)?.root.remove();
     aiParts.delete(id);
+    aiGlyphs.get(id)?.remove();
+    aiGlyphs.delete(id);
   };
   const clearStep = (id: string): void => {
     stepParts.get(id)?.root.remove();
@@ -1139,6 +1146,25 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     if (compact) item.dataset.aiCompact = 'true';
     else if (item.dataset.aiCompact !== undefined) delete item.dataset.aiCompact;
     item.onclick = compact ? () => options.onExpandAi?.(node.id) : null;
+    if (compact && !aiGlyphs.has(node.id)) {
+      try {
+        item.insertAdjacentHTML('beforeend', AI_KNIGHT_SVG);
+        const glyph = item.lastElementChild;
+        if (glyph !== null) aiGlyphs.set(node.id, glyph);
+      } catch {
+        // 测试假元素不支持 insertAdjacentHTML：跳过线稿，结构测试不受影响。
+      }
+    } else if (!compact && aiGlyphs.has(node.id)) {
+      aiGlyphs.get(node.id)?.remove();
+      aiGlyphs.delete(node.id);
+    }
+    // 端口染火焰的唯一条件：已连接 + （就绪：输入/提示词 > 0，或运行中）。
+    const portActive =
+      node.kind === 'ai' &&
+      (options.readAiConnected?.(node.id) ?? false) &&
+      ((options.readAiInputCount?.(node.id) ?? 0) > 0 || aiRunning === node.id);
+    if (portActive) item.dataset.aiPort = 'active';
+    else if (item.dataset.aiPort !== undefined) delete item.dataset.aiPort;
     let card = aiParts.get(node.id);
     if (card === undefined) {
       card = createAiNodeCard({
