@@ -36,6 +36,8 @@ export const NODE_HEIGHT = 96;
 export const AI_NODE_WIDTH = 360;
 /** 提示词编辑区 + 底部操作行的固定宽扁卡片。 */
 export const AI_NODE_HEIGHT = 140;
+/** 未配置 AI 节点的紧凑落位方块（无提示词、无连线且本会话未展开时）。 */
+export const AI_COMPACT_SIZE = 64;
 export const PROMPT_NODE_WIDTH = 280;
 export const PROMPT_NODE_HEIGHT = 116;
 /** 分块 / 汇总节点：模式与运行入口 + 说明的固定卡片。 */
@@ -93,8 +95,13 @@ export function nodeSizeOf(node: {
   readonly h?: number;
   readonly autoH?: number;
   readonly kind?: FixedSizeNodeKind;
+  readonly aiCompact?: boolean;
 }): NodeSize {
-  if (node.kind === 'ai') return { w: AI_NODE_WIDTH, h: AI_NODE_HEIGHT };
+  if (node.kind === 'ai') {
+    return node.aiCompact === true
+      ? { w: AI_COMPACT_SIZE, h: AI_COMPACT_SIZE }
+      : { w: AI_NODE_WIDTH, h: AI_NODE_HEIGHT };
+  }
   if (node.kind === 'prompt') return { w: PROMPT_NODE_WIDTH, h: PROMPT_NODE_HEIGHT };
   if (node.kind === 'split') return { w: SPLIT_NODE_WIDTH, h: SPLIT_NODE_HEIGHT };
   if (node.kind === 'merge') return { w: MERGE_NODE_WIDTH, h: MERGE_NODE_HEIGHT };
@@ -135,6 +142,8 @@ export interface CanvasNodeView {
   readonly docPath?: string;
   /** CR-20261121-53：节点种类判别（ai/prompt/split/merge 自 raw.type 提取；其余类型缺省）。 */
   readonly kind?: FixedSizeNodeKind;
+  /** 未配置 AI 节点渲染为紧凑方块（无提示词、无连线、本会话未点击展开）。 */
+  readonly aiCompact?: boolean;
   /** CR-20261121-59：组节点标记（视图层与自由文本同形，卡片渲染需区分）。 */
   readonly group?: boolean;
   /** ai/split/merge 节点已选模型；未选择时缺省字段。 */
@@ -255,7 +264,10 @@ function readMediaView(
  * 从任意节点数组取可渲染视图：`id` 为非空字符串且 `x/y` 为有限数才参与渲染。
  * 坏节点跳过，不炸整张画布、不回写磁盘。
  */
-export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasNodeView[] {
+export function extractNodeViews(
+  rawNodes: readonly unknown[],
+  compactAiIds?: ReadonlySet<string>,
+): readonly CanvasNodeView[] {
   const nodes: CanvasNodeView[] = [];
   for (const raw of rawNodes) {
     if (!isRecord(raw)) continue;
@@ -327,6 +339,7 @@ export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasN
       ...(media === undefined ? {} : { media }),
       ...(docPath === null ? {} : { docPath }),
       ...(kind === null ? {} : { kind }),
+      ...(kind === 'ai' && compactAiIds?.has(id) === true ? { aiCompact: true } : {}),
       ...(group === null ? {} : { group }),
       ...(aiModel === null ? {} : { aiModel }),
       ...(aiOutput === null ? {} : { aiOutput }),
@@ -346,8 +359,38 @@ export function extractNodeViews(rawNodes: readonly unknown[]): readonly CanvasN
 }
 
 /** 从原始文档取渲染视图（兼容入口；投影节点走 `extractNodeViews`）。 */
-export function extractNodes(document: CanvasDocument): readonly CanvasNodeView[] {
-  return extractNodeViews(document.nodes);
+export function extractNodes(
+  document: CanvasDocument,
+  compactAiIds?: ReadonlySet<string>,
+): readonly CanvasNodeView[] {
+  return extractNodeViews(document.nodes, compactAiIds);
+}
+
+/**
+ * 紧凑 AI 节点判定（马落格）：提示词为空、没有任何入/出边，且本会话未点击展开。
+ * 纯投影、不写盘；已有提示词或已有连线的历史节点保持完整卡片。
+ */
+export function compactAiNodeIds(
+  document: CanvasDocument,
+  expandedIds: ReadonlySet<string> = new Set(),
+): ReadonlySet<string> {
+  const touched = new Set<string>();
+  for (const edge of document.edges) {
+    if (!isRecord(edge)) continue;
+    const from = isRecord(edge.from) ? edge.from.nodeId : undefined;
+    const to = isRecord(edge.to) ? edge.to.nodeId : undefined;
+    if (typeof from === 'string') touched.add(from);
+    if (typeof to === 'string') touched.add(to);
+  }
+  const compact = new Set<string>();
+  for (const raw of document.nodes) {
+    if (!isRecord(raw) || raw.type !== 'ai') continue;
+    const id = raw.id;
+    if (typeof id !== 'string' || id === '') continue;
+    const text = typeof raw.text === 'string' ? raw.text.trim() : '';
+    if (text === '' && !touched.has(id) && !expandedIds.has(id)) compact.add(id);
+  }
+  return compact;
 }
 
 /** DOM 坐标：left/top = absolute - origin。 */

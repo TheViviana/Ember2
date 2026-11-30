@@ -177,6 +177,8 @@ export interface NodeLayerOptions {
   readonly readMergeInputCount?: (id: string) => number;
   /** AI 节点：读取可运行输入数（素材文档 + 非空指令）；0 且无本地输入时运行钮禁用。 */
   readonly readAiInputCount?: (id: string) => number;
+  /** 紧凑 AI 方块点击展开为完整卡片（不写文档）。 */
+  readonly onExpandAi?: (id: string) => void;
   /** merge 节点：输出目标是否为 document。 */
   readonly readMergeOutputIsDocument?: (id: string) => boolean;
   /** split 节点：运行前块数预览（瞬态）；缺省 null → 隐藏预览行。 */
@@ -1132,6 +1134,11 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   };
 
   const renderAiCard = (item: HTMLElement, node: CanvasNodeView): void => {
+    // 未配置的 AI 节点收成紧凑方块：点击展开，卡片内容由 CSS 隐去。
+    const compact = node.aiCompact === true;
+    if (compact) item.dataset.aiCompact = 'true';
+    else if (item.dataset.aiCompact !== undefined) delete item.dataset.aiCompact;
+    item.onclick = compact ? () => options.onExpandAi?.(node.id) : null;
     let card = aiParts.get(node.id);
     if (card === undefined) {
       card = createAiNodeCard({

@@ -49,6 +49,7 @@ import {
 } from './interaction.ts';
 import { resolveWorldElement } from './engine-mount.ts';
 import {
+  compactAiNodeIds,
   extractNodes,
   extractNodeViews,
   hitTestNodes,
@@ -281,6 +282,8 @@ export class CanvasEngine {
   private issues: readonly CanvasSchemaIssue[] = [];
   private nodeViews: readonly CanvasNodeView[] = [];
   private edgeViews: readonly CanvasEdgeView[] = [];
+  /** 紧凑 AI 方块本次会话被点击展开的 id；不写盘，历史节点靠提示词/连线判定。 */
+  private readonly expandedAi = new Set<string>();
   private screenEdges: readonly ScreenEdge[] = [];
   private readonly screenEdgeCache = createScreenEdgeCache();
   private readonly dirtyNodeIds = new Set<string>();
@@ -388,6 +391,7 @@ export class CanvasEngine {
       onEditBlock: (id) => this.emitEngineEvent({ kind: 'doubleClickNode', nodeId: id }), onRetryBlock: options.onRetryBlock,
       readMergeInputCount: (id) => countMergeInputs(this.getDocument().nodes, this.getDocument().edges, id), readMergeOutputIsDocument: (id) => mergeOutputsToDocument(this.getDocument().nodes, this.getDocument().edges, id),
       readAiInputCount: (id) => countAiInputs(this.getDocument().nodes, this.getDocument().edges, id),
+      onExpandAi: (id) => this.expandAiNode(id),
       // CR-20261120-34：内容模式渲染为只读 Markdown 预览（安全 DOM，无 raw HTML）。
       renderDocPreview: createDocPreviewRenderer(),
       // CR-20261121-45 外标题类名
@@ -1648,6 +1652,15 @@ export class CanvasEngine {
     return ok;
   }
 
+  /** 点击紧凑 AI 方块：展开为完整卡片；不写文档、不入历史。连上首根线由投影自动展开。 */
+  expandAiNode(id: string): void {
+    if (this.expandedAi.has(id)) return;
+    const view = this.nodeViews.find((node) => node.id === id);
+    if (view?.kind !== 'ai' || view.aiCompact !== true) return;
+    this.expandedAi.add(id);
+    this.syncViewsFromDocument();
+  }
+
   /** S3：⌘/Ctrl+A 统一入口（host 键盘与 document 级兜底共用）；只改选中集，不写文档。 */
   selectAll(): void {
     if (!this.mounted || this.interactionLocked) return;
@@ -1950,7 +1963,10 @@ export class CanvasEngine {
     const document = controller.getDocument();
     const schema = inspectCanvasDocument(document);
     this.issues = schema.issues;
-    this.nodeViews = extractNodeViews(schema.projection.nodes);
+    this.nodeViews = extractNodeViews(
+      schema.projection.nodes,
+      compactAiNodeIds(document, this.expandedAi),
+    );
     this.edgeViews = extractEdgeViews(schema.projection.edges, this.nodeViews);
     // 瞬态失败标记只保留仍存在的节点，手动删除块后不残留 stale id。
     this.transient.pruneFailedBlocks(new Set(this.nodeViews.map((view) => view.id)));

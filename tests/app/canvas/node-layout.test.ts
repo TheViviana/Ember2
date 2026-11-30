@@ -12,7 +12,11 @@ import {
   serializeCanvasDocument,
 } from '../../../src/app/canvas/format.ts';
 import {
+  AI_COMPACT_SIZE,
+  AI_NODE_HEIGHT,
+  AI_NODE_WIDTH,
   applyOrigin,
+  compactAiNodeIds,
   composeScreenPosition,
   extractNodeViews,
   extractNodes,
@@ -367,4 +371,44 @@ void test('A4：merge 投影仅“唯一 document 输出”才显示撤销例外
   );
   assert.equal(mergeOutputsToDocument(nodes, [textEdge], 'm1'), false, '唯一文本输出');
   assert.equal(mergeOutputsToDocument(nodes, [], 'm1'), false, '无输出');
+});
+
+void test('马落格：无提示词且无连线的 AI 节点收为 64×64，其余保持完整卡片', () => {
+  const doc = parseCanvasDocument(JSON.stringify({
+    schemaVersion: 4,
+    nodes: [
+      { id: 'bare', type: 'ai', x: 0, y: 0 },
+      { id: 'blank', type: 'ai', x: 0, y: 100, text: '   ' },
+      { id: 'worded', type: 'ai', x: 0, y: 200, text: '写一首短诗' },
+      { id: 'linked', type: 'ai', x: 0, y: 300 },
+      { id: 'doc', type: 'document', docPath: 'a.md', x: 400, y: 300 },
+      { id: 'out', type: 'text', x: 600, y: 0 },
+    ],
+    edges: [
+      { id: 'e1', from: { nodeId: 'linked', portId: 'out' }, to: { nodeId: 'out', portId: 'in' } },
+      { id: 'e2', from: { nodeId: 'doc', portId: 'out' }, to: { nodeId: 'bare', portId: 'in' } },
+    ],
+  }));
+  const compact = compactAiNodeIds(doc);
+  assert.deepEqual([...compact].sort(), ['blank'], '空白提示词视为未配置；有入边的 bare 已配置');
+
+  const views = extractNodeViews(doc.nodes, compact);
+  const byId = new Map(views.map((view) => [view.id, view]));
+  const blank = byId.get('blank');
+  const worded = byId.get('worded');
+  assert.ok(blank !== undefined && worded !== undefined);
+  assert.equal(blank.aiCompact, true);
+  assert.deepEqual(nodeSizeOf(blank), { w: AI_COMPACT_SIZE, h: AI_COMPACT_SIZE });
+  assert.equal(worded.aiCompact, undefined);
+  assert.deepEqual(nodeSizeOf(worded), { w: AI_NODE_WIDTH, h: AI_NODE_HEIGHT });
+});
+
+void test('马落格：本会话点击展开后恢复完整卡片尺寸', () => {
+  const doc = parseCanvasDocument(JSON.stringify({
+    schemaVersion: 4,
+    nodes: [{ id: 'bare', type: 'ai', x: 0, y: 0 }],
+    edges: [],
+  }));
+  assert.equal(compactAiNodeIds(doc).has('bare'), true);
+  assert.equal(compactAiNodeIds(doc, new Set(['bare'])).has('bare'), false);
 });
