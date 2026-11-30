@@ -1,16 +1,16 @@
 /**
  * 手动走子：整链预检卡（极简）。
  *
- * 只展示"将要发生什么"：按 1..N 排列的 AI 执行顺序与各自模型、调用次数、
- * 链路头输入、结果落位与估算能力。仓库未接入分词器，Token / 费用一律显式
- * 标注无法估算，不编数字。
+ * 通过时展示 1..N 的 AI 执行顺序与各自模型、调用次数、链路头输入、结果落位；
+ * 不通过时（如多输入、分支、空输入）置灰并写明原因，不从菜单静默禁用。
+ * 仓库未接入分词器，Token / 费用一律显式标注无法估算，不编数字。
  */
 import { useEffect } from 'react';
-import type { ChainPlanOk } from './chain-plan.ts';
+import type { ChainPlan, ChainPlanOk } from './chain-plan.ts';
 import styles from './CanvasView.module.css';
 
 export interface ChainPreflightDialogProps {
-  readonly plan: ChainPlanOk;
+  readonly plan: ChainPlan;
   readonly busy: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
@@ -42,7 +42,8 @@ export function ChainPreflightDialog({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onCancel]);
 
-  const multi = plan.aiSteps.length > 1;
+  const blocked = !plan.ok;
+  const multi = plan.ok && plan.aiSteps.length > 1;
 
   return (
     <div className={styles.aiContextOverlay} role="presentation" onPointerDown={onCancel}>
@@ -51,40 +52,53 @@ export function ChainPreflightDialog({
         role="dialog"
         aria-modal="true"
         aria-label="运行整链"
+        data-blocked={blocked ? 'true' : undefined}
         onPointerDown={(event) => event.stopPropagation()}
       >
         <h3 className={styles.aiContextTitle}>运行整链</h3>
-        <ol className={styles.chainPreflightPath} aria-label="执行顺序">
-          {plan.aiSteps.map((step, index) => (
-            <li key={step.id} className={styles.chainPreflightStep} data-ai="true">
-              <span className={styles.chainPreflightStepIndex}>{index + 1}</span>
-              <span className={styles.chainPreflightStepTitle}>{step.title}</span>
-              <span className={styles.chainPreflightStepModel}>{step.model}</span>
-            </li>
-          ))}
-        </ol>
-        <dl className={styles.chainPreflightMeta}>
-          <div>
-            <dt>调用</dt>
-            <dd>{plan.aiSteps.length} 次</dd>
+        {plan.ok ? (
+          <>
+            <ol className={styles.chainPreflightPath} aria-label="执行顺序">
+              {plan.aiSteps.map((step, index) => (
+                <li key={step.id} className={styles.chainPreflightStep} data-ai="true">
+                  <span className={styles.chainPreflightStepIndex}>{index + 1}</span>
+                  <span className={styles.chainPreflightStepTitle}>{step.title}</span>
+                  <span className={styles.chainPreflightStepModel}>{step.model}</span>
+                </li>
+              ))}
+            </ol>
+            <dl className={styles.chainPreflightMeta}>
+              <div>
+                <dt>调用</dt>
+                <dd>{plan.aiSteps.length} 次</dd>
+              </div>
+              <div>
+                <dt>输入</dt>
+                <dd>{inputSummary(plan)}</dd>
+              </div>
+              <div>
+                <dt>结果</dt>
+                <dd>
+                  {multi
+                    ? '每步新建为右侧文本节点并接到下一个 AI；旧结果保留为历史版本，既有内容不改动'
+                    : '新建为 AI 右侧的文本节点，既有内容不改动'}
+                </dd>
+              </div>
+              <div>
+                <dt>Token / 费用</dt>
+                <dd className={styles.chainPreflightUnknown}>无法估算（未接入分词器）</dd>
+              </div>
+            </dl>
+          </>
+        ) : (
+          <div className={styles.chainPreflightBlocked} role="alert">
+            <strong className={styles.chainPreflightBlockedTitle}>预检未通过</strong>
+            <p className={styles.chainPreflightBlockedText}>{plan.message}</p>
+            <p className={styles.chainPreflightBlockedHint}>
+              首版仅支持单入单出的线性链；调整连线后可再次运行。
+            </p>
           </div>
-          <div>
-            <dt>输入</dt>
-            <dd>{inputSummary(plan)}</dd>
-          </div>
-          <div>
-            <dt>结果</dt>
-            <dd>
-              {multi
-                ? '每步新建为右侧文本节点并接到下一个 AI，既有内容不改动'
-                : '新建为 AI 右侧的文本节点，既有内容不改动'}
-            </dd>
-          </div>
-          <div>
-            <dt>Token / 费用</dt>
-            <dd className={styles.chainPreflightUnknown}>无法估算（未接入分词器）</dd>
-          </div>
-        </dl>
+        )}
         <div className={styles.aiContextActions}>
           <span className={styles.aiContextSpacer} />
           <button type="button" className={styles.aiContextGhost} onClick={onCancel} autoFocus>
@@ -94,7 +108,7 @@ export function ChainPreflightDialog({
             type="button"
             className={styles.aiContextPrimary}
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || blocked}
           >
             开始运行
           </button>

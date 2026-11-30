@@ -45,7 +45,15 @@ export async function applyAiRunOutput(
     const commands: CanvasCommand[] = [
       {
         kind: 'addNode',
-        node: { id: nodeId, x: placement.x, y: placement.y, type: 'text', label: output.text },
+        node: {
+          id: nodeId,
+          x: placement.x,
+          y: placement.y,
+          type: 'text',
+          label: output.text,
+          // 来源标记：链识别据此穿透「A → 结果文本 → B」，人可改正文但来源不变。
+          meta: { generatedBy: output.sourceNodeId, generatedAt: new Date().toISOString() },
+        },
       },
       {
         kind: 'addEdge',

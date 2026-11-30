@@ -88,7 +88,6 @@ import { buildTree } from '../tree/build-tree.ts';
 import { buildMediaMenuTree } from './media-menu-tree.ts';
 import { CanvasAiContextDialog } from './CanvasAiContextDialog.tsx';
 import { ChainPreflightDialog } from './ChainPreflightDialog.tsx';
-import { planChain } from './chain-plan.ts';
 import { useCanvasChainRun } from './use-canvas-chain-run.ts';
 import { CanvasPromptPreviewDialog } from './CanvasPromptPreviewDialog.tsx';
 import { buildAiNodePromptPreview, type AiPromptPreview } from './prompt-preview.ts';
@@ -562,13 +561,6 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           host?.clientWidth ?? event.screenPoint.x + 240,
           host?.clientHeight ?? event.screenPoint.y + 360,
         );
-        const menuChainPlan =
-          hitNode?.kind === 'ai'
-            ? planChain(engine.getDocument().nodes, engine.getDocument().edges, hitNode.id, {
-                readOnly,
-                defaultModel: useAiChatStore.getState().config.model ?? '',
-              })
-            : null;
         setMenu({
           x: point.x,
           y: point.y,
@@ -581,9 +573,6 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
             hitNode?.kind === 'ai'
               ? countAiInputs(engine.getDocument().nodes, engine.getDocument().edges, hitNode.id) > 0
               : false,
-          chainEnabled: menuChainPlan?.ok === true,
-          chainReason:
-            menuChainPlan !== null && !menuChainPlan.ok ? menuChainPlan.message : undefined,
           edgeLabel:
             hit.kind === 'edge'
               ? (typeof rawEdge?.label === 'string' ? rawEdge.label : '')
@@ -709,7 +698,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         });
       }
     },
-    [setEditing, closeEdgeStyleMenu, readOnly],
+    [setEditing, closeEdgeStyleMenu],
   );
 
   // CR-20261121-53：AI 节点模型选择浮层；打开时按当前 AI 设置拉取模型列表。
@@ -794,7 +783,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       if (engine !== null && engine !== undefined) flashAiResult(engine, aiNodeId, 'error');
     },
   });
-  const chainPlan = chainRun.preflight !== null && chainRun.preflight.ok ? chainRun.preflight : null;
+  const chainPlan = chainRun.preflight;
   useEffect(() => {
     const engine = sessionRef.current?.engine;
     engine?.setAiRunning(runningAi?.nodeId ?? null);

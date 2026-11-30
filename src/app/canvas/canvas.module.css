@@ -137,6 +137,18 @@
   border-color: var(--ember-border-focus);
 }
 
+/* 历史版本结果：被重跑取代后保留在画布上，降调但仍可读、可选、可编辑。 */
+.node[data-historical='true'] {
+  opacity: 0.55;
+  filter: grayscale(0.7);
+  transition: opacity 160ms var(--ease-out);
+}
+
+.node[data-historical='true']:hover,
+.node[data-historical='true'].selected {
+  opacity: 0.82;
+}
+
 /* 棋盘语言：拖拽落格后的 180ms 微回弹（先轻抬，再坐实）。只改 transform，不碰 left/top。 */
 .node[data-settle='true'] {
   animation: node-settle 180ms var(--ease-out);

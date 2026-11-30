@@ -40,6 +40,17 @@ export interface CanvasEndpoint {
   readonly [key: string]: unknown;
 }
 
+/** 节点级元信息（无损扩展）：系统产出的结果来源、生成时间与历史版本标记。 */
+export interface CanvasNodeMeta {
+  /** 生成该结果节点的 AI 节点 id；链识别据此穿透「A → 结果文本 → B」。 */
+  readonly generatedBy?: string;
+  /** ISO 8601 时间戳，记录结果首次落地时间。 */
+  readonly generatedAt?: string;
+  /** true=已被重跑后的新结果取代；节点保留并灰化展示。 */
+  readonly historical?: boolean;
+  readonly [key: string]: unknown;
+}
+
 interface CanvasNodeBase {
   readonly id: string;
   readonly x: number;
@@ -50,6 +61,7 @@ interface CanvasNodeBase {
   readonly ports: readonly CanvasPort[];
   readonly label?: string;
   readonly parentId?: string;
+  readonly meta?: CanvasNodeMeta;
   readonly [key: string]: unknown;
 }
 
@@ -232,6 +244,7 @@ export interface CanvasNodeInput {
   readonly dedupe?: boolean;
   /** fetch 节点目标 URL；null 删除字段。 */
   readonly url?: string;
+  readonly meta?: CanvasNodeMeta;
   readonly [key: string]: unknown;
 }
 
@@ -288,6 +301,8 @@ export type CanvasCommand =
         readonly dedupe?: boolean | null;
         /** fetch 节点目标 URL；null 删除字段。 */
         readonly url?: string | null;
+        /** 节点级 meta 整体替换；null 删除字段。用于结果来源与历史版本标记。 */
+        readonly meta?: CanvasNodeMeta | null;
       };
     };
 

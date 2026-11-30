@@ -97,6 +97,9 @@ void test('追加成功：只在 AI 右侧新建文本节点并以 out → in �
   assert.equal(result.nodeId, added.id);
   assert.equal(added.type, 'text');
   assert.equal(added.label, '结果');
+  const meta = (added as unknown as { readonly meta?: Record<string, unknown> }).meta;
+  assert.equal(meta?.generatedBy, 'ai1', '结果节点必须带来源标记');
+  assert.equal(typeof meta?.generatedAt, 'string', '结果节点必须带生成时间戳');
   assert.equal(added.x, AI_X + AI_W + AI_RESULT_GAP);
   assert.equal(added.y, AI_Y);
 

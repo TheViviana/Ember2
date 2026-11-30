@@ -664,3 +664,41 @@
 .chainPreflightUnknown {
   color: var(--ember-text-muted);
 }
+
+/* 预检不通过：整块降调 + 警示框写明原因，按钮置灰但不隐藏。 */
+.chainPreflightPanel[data-blocked='true'] {
+  border-color: var(--ember-warning-border);
+}
+
+.chainPreflightPanel[data-blocked='true'] .aiContextTitle {
+  color: var(--ember-text-muted);
+}
+
+.chainPreflightBlocked {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--ember-warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--ember-warning-tint);
+  color: var(--ember-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.chainPreflightBlockedTitle {
+  color: var(--ember-warning);
+  font-weight: 600;
+}
+
+.chainPreflightBlockedText {
+  margin: 0;
+  color: var(--ember-text-primary);
+}
+
+.chainPreflightBlockedHint {
+  margin: 0;
+  color: var(--ember-text-muted);
+  font-size: var(--text-xs);
+}

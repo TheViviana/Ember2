@@ -13,10 +13,13 @@ import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
 import { pushNotice } from '../stores/notice-store';
 import { makeEdgeId } from './canvas-interactions.ts';
 import {
+  CHAIN_HISTORY_NUDGE,
   chainRelinkCommands,
   planChain,
   type ChainAiStep,
+  type ChainLink,
   type ChainPlan,
+  type ChainRelinkArchive,
 } from './chain-plan.ts';
 import type { AiRunOptions, AiRunOutcome } from './use-canvas-ai-runs.ts';
 import type { CanvasEngine } from './engine.ts';
@@ -65,16 +68,45 @@ function waitForPaint(): Promise<void> {
   });
 }
 
-/** 原子改写单段连线；失败时控制器整批回滚，旧边保持原样。 */
-function relink(
-  engine: CanvasEngine,
-  oldEdgeId: string,
-  resultNodeId: string,
-  nextAiNodeId: string,
-): string | null {
+/** 读取旧结果节点的 meta 快照；穿透链路升级历史版本时保留 generatedBy/generatedAt。 */
+function readArchivedMeta(engine: CanvasEngine, link: ChainLink): Readonly<Record<string, unknown>> {
+  if (link.viaNodeId === null) return {};
+  const document = engine.getDocument();
+  for (const value of document.nodes) {
+    if (typeof value !== 'object' || value === null) continue;
+    const node = value as Record<string, unknown>;
+    if (node.id !== link.viaNodeId) continue;
+    const meta = node.meta;
+    if (typeof meta === 'object' && meta !== null && !Array.isArray(meta)) {
+      return { ...(meta as Record<string, unknown>) };
+    }
+    break;
+  }
+  return link.viaGeneratedAt === null
+    ? { generatedBy: link.fromAiId }
+    : { generatedBy: link.fromAiId, generatedAt: link.viaGeneratedAt };
+}
+
+/** 原子改写单段链路；穿透旧结果时同批完成推移与历史版本标记。失败整批回滚。 */
+function relink(engine: CanvasEngine, link: ChainLink, resultNodeId: string): string | null {
   const newEdgeId = makeEdgeId();
+  let archive: ChainRelinkArchive | undefined;
+  if (link.viaNodeId !== null) {
+    archive = {
+      nodeId: link.viaNodeId,
+      meta: readArchivedMeta(engine, link),
+      dx: CHAIN_HISTORY_NUDGE.dx,
+      dy: CHAIN_HISTORY_NUDGE.dy,
+    };
+  }
   const ok = engine.executeCommands(
-    chainRelinkCommands({ oldEdgeId, newEdgeId, resultNodeId, nextAiNodeId }),
+    chainRelinkCommands({
+      oldEdgeId: link.edgeId,
+      newEdgeId,
+      resultNodeId,
+      nextAiNodeId: link.toAiId,
+      ...(archive === undefined ? {} : { archive }),
+    }),
   );
   return ok ? newEdgeId : null;
 }
@@ -132,10 +164,7 @@ export function useCanvasChainRun(options: UseCanvasChainRunOptions): CanvasChai
         readOnly,
         defaultModel: useAiChatStore.getState().config.model ?? '',
       });
-      if (!plan.ok) {
-        pushNotice(plan.message, 'warning');
-        return;
-      }
+      // 口径不满足也要开卡：预检卡置灰并写明原因，而不是只在菜单里禁用按钮。
       setPreflight(plan);
     },
     [getEngine, readOnly],
@@ -180,16 +209,16 @@ export function useCanvasChainRun(options: UseCanvasChainRunOptions): CanvasChai
           produced += 1;
           engine.stopChainFlame();
           if (index === total - 1) break;
-          const linkEdgeId = plan.aiEdges[index];
+          const link = plan.aiLinks[index];
           const next = plan.aiSteps[index + 1];
-          if (linkEdgeId === undefined || next === undefined || resultNodeId === null) {
+          if (link === undefined || next === undefined || resultNodeId === null) {
             pushNotice(
               `第 ${index + 1} 步「${step.title}」已产出结果，但缺少可接的下一段连线，整链停在这里`,
               'warning',
             );
             return;
           }
-          const nextEdgeId = relink(engine, linkEdgeId, resultNodeId, next.id);
+          const nextEdgeId = relink(engine, link, resultNodeId);
           if (nextEdgeId === null) {
             pushNotice(
               `第 ${index + 1} 步「${step.title}」的结果已生成，但连线改写失败，整链停在这里`,

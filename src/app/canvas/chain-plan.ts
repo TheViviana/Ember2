@@ -1,13 +1,13 @@
 /**
  * 画布数据流 v2（手动走子）：多 AI 线性链的静态预检与连线改写。
  *
- * 零 React、零 IPC：只读 document 原始节点/连线，沿「AI → AI」直连边向两侧
- * 补齐整条链，判断是否满足单入单出的串行口径，并给出预检卡所需步骤与阻断原因。
+ * 零 React、零 IPC：只读 document 原始节点/连线，沿「AI → AI」直连边或
+ * 「AI → 系统结果文本 → AI」穿透边补齐整条链，判断是否满足单入单出的串行口径。
  * 连线本身不触发任何计算，只有用户确认后才进入执行。
  *
- * 链的定义：连续若干个由 AI→AI 边直连的 AI 节点。上游素材（文档/提示词/文本）
- * 不是链的步骤，只作为链路头 AI 的输入。结果文本节点在运行时才产生，因此
- * 预检阶段不出现；执行时上游 AI → 结果文本 → 下游 AI 的改写见 chainRelinkCommands。
+ * 穿透只认系统产物：结果文本节点的 meta.generatedBy 必须等于上游 AI 的 id；
+ * 用户手工放入的普通文本节点（无标记/标记不匹配）会让链在此断开。
+ * 每次执行的旧结果不覆盖：改接新结果并把旧节点灰化为历史版本，见 chainRelinkCommands。
  */
 import type { CanvasCommand } from '#canvas-format';
 
@@ -17,6 +17,7 @@ export type ChainBlockReason =
   | 'not_found'
   | 'branch'
   | 'cycle'
+  | 'multi_input'
   | 'no_model'
   | 'empty_input';
 
@@ -27,14 +28,26 @@ export interface ChainAiStep {
   readonly model: string;
 }
 
+/** 相邻两个 AI 之间的链路段。 */
+export interface ChainLink {
+  readonly fromAiId: string;
+  readonly toAiId: string;
+  /** 需要替换的旧边：直连时是 A→B；穿透时是 结果文本→B。 */
+  readonly edgeId: string;
+  /** 穿透经过的系统结果节点 id；直连为 null。 */
+  readonly viaNodeId: string | null;
+  /** 穿透节点的 generatedAt（升级历史版本时保留原时间）。 */
+  readonly viaGeneratedAt: string | null;
+}
+
 export interface ChainPlanOk {
   readonly ok: true;
   /** 右键触发整链的锚点 AI（可以是链中任一 AI）。 */
   readonly aiNodeId: string;
-  /** 从左到右的执行顺序（最多 8 步按预检卡排版，超出仍可运行）。 */
+  /** 从左到右的执行顺序。 */
   readonly aiSteps: readonly ChainAiStep[];
-  /** aiEdges[i] 连接 aiSteps[i] → aiSteps[i+1]；长度 = aiSteps.length - 1。 */
-  readonly aiEdges: readonly string[];
+  /** aiLinks[i] 连接 aiSteps[i] → aiSteps[i+1]；长度 = aiSteps.length - 1。 */
+  readonly aiLinks: readonly ChainLink[];
   /** 链路头 AI 唯一的输入边（供首段火焰）；零条或多条素材时为 null。 */
   readonly headInputEdgeId: string | null;
   /** 链路头 AI 的直连素材数（文档/非空提示词/文本）。 */
@@ -59,6 +72,9 @@ export interface ChainPlanOptions {
   readonly defaultModel: string;
 }
 
+/** 历史版本结果相对原位的推移量（像素）：向左上微移，避开当前结果链路。 */
+export const CHAIN_HISTORY_NUDGE = { dx: -16, dy: -16 } as const;
+
 interface RawNode {
   readonly id: string;
   readonly type: string;
@@ -69,6 +85,11 @@ interface RawNode {
   readonly text: string;
   readonly docPath: string;
   readonly model: string;
+  /** 系统产出的结果节点：生成它的 AI 节点 id。 */
+  readonly generatedBy: string;
+  readonly generatedAt: string;
+  /** 已被重跑取代的历史版本。 */
+  readonly historical: boolean;
 }
 
 interface RawEdge {
@@ -84,6 +105,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 function readNode(value: unknown): RawNode | null {
   const raw = asRecord(value);
   if (raw === null || typeof raw.id !== 'string') return null;
+  const meta = asRecord(raw.meta);
   return {
     id: raw.id,
     type: typeof raw.type === 'string' ? raw.type : 'unknown',
@@ -92,6 +114,11 @@ function readNode(value: unknown): RawNode | null {
     text: typeof raw.label === 'string' ? raw.label : '',
     docPath: typeof raw.docPath === 'string' ? raw.docPath : '',
     model: typeof raw.model === 'string' ? raw.model : '',
+    generatedBy:
+      meta !== null && typeof meta.generatedBy === 'string' ? meta.generatedBy : '',
+    generatedAt:
+      meta !== null && typeof meta.generatedAt === 'string' ? meta.generatedAt : '',
+    historical: meta !== null && meta.historical === true,
   };
 }
 
@@ -156,8 +183,51 @@ function collectMaterials(
 }
 
 /**
- * 以锚点 AI 为起点向左右补齐整条 AI→AI 链。
- * 每个 AI 至多一条 AI 入边/出边；出现汇合、分支或环即阻断。
+ * 枚举所有可走的链路段：
+ * - 直连：A→B 的 AI 边；
+ * - 穿透：A→R→B，且 R 是 text、meta.generatedBy === A、R 恰好单入（来自 A）单出（到 B）。
+ * 手工文本/标记不匹配/多入多出的结果节点都不会成为链路段，链在这里断开。
+ */
+function collectLinks(
+  byId: ReadonlyMap<string, RawNode>,
+  edges: readonly RawEdge[],
+): readonly ChainLink[] {
+  const isAi = (id: string): boolean => byId.get(id)?.type === 'ai';
+  const links: ChainLink[] = [];
+  for (const edge of edges) {
+    if (!isAi(edge.from) || !isAi(edge.to)) continue;
+    links.push({
+      fromAiId: edge.from,
+      toAiId: edge.to,
+      edgeId: edge.id,
+      viaNodeId: null,
+      viaGeneratedAt: null,
+    });
+  }
+  for (const node of byId.values()) {
+    if (node.type !== 'text' || node.generatedBy === '' || node.historical) continue;
+    const source = byId.get(node.generatedBy);
+    if (source === undefined || source.type !== 'ai') continue;
+    const inbound = edges.filter((edge) => edge.to === node.id);
+    const outbound = edges.filter((edge) => edge.from === node.id);
+    if (inbound.length !== 1 || outbound.length !== 1) continue;
+    if (inbound[0]?.from !== source.id) continue;
+    const target = outbound[0]?.to ?? '';
+    if (!isAi(target)) continue;
+    links.push({
+      fromAiId: source.id,
+      toAiId: target,
+      edgeId: outbound[0]?.id ?? '',
+      viaNodeId: node.id,
+      viaGeneratedAt: node.generatedAt === '' ? null : node.generatedAt,
+    });
+  }
+  return links;
+}
+
+/**
+ * 以锚点 AI 为起点向左右补齐整条链。
+ * 多个 AI 入边/出边、或任一 AI 有多条入边（含素材）都判定不满足首版单输入口径。
  */
 export function planChain(
   nodes: readonly unknown[],
@@ -181,15 +251,14 @@ export function planChain(
   if (anchor === undefined) return reject('not_found', '找不到这个节点');
   if (anchor.type !== 'ai') return reject('not_ai', '只有 AI 节点可以作为整链起点');
 
-  const isAi = (id: string): boolean => byId.get(id)?.type === 'ai';
-  const aiEdges = edgeList.filter((edge) => isAi(edge.from) && isAi(edge.to));
+  const links = collectLinks(byId, edgeList);
 
   const upstreamIds: string[] = [];
-  const upstreamEdgeIds: string[] = [];
+  const upstreamLinks: ChainLink[] = [];
   const seen = new Set<string>([aiNodeId]);
   let cursor = aiNodeId;
   for (;;) {
-    const incoming = aiEdges.filter((edge) => edge.to === cursor);
+    const incoming = links.filter((link) => link.toAiId === cursor);
     if (incoming.length === 0) break;
     if (incoming.length > 1) {
       return reject(
@@ -197,25 +266,25 @@ export function planChain(
         `「${titleOf(byId.get(cursor) ?? anchor)}」有多条 AI 输入，首版仅支持单链路`,
       );
     }
-    const edge = incoming[0];
-    if (edge === undefined) break;
-    if (seen.has(edge.from)) return reject('cycle', '链路存在环，无法运行');
-    const source = byId.get(edge.from);
+    const link = incoming[0];
+    if (link === undefined) break;
+    if (seen.has(link.fromAiId)) return reject('cycle', '链路存在环，无法运行');
+    const source = byId.get(link.fromAiId);
     if (source === undefined) return reject('not_found', '链路引用了不存在的节点');
-    if (aiEdges.filter((entry) => entry.from === source.id).length > 1) {
+    if (links.filter((entry) => entry.fromAiId === source.id).length > 1) {
       return reject('branch', `「${titleOf(source)}」有多条 AI 输出，首版仅支持单链路`);
     }
     seen.add(source.id);
     upstreamIds.unshift(source.id);
-    upstreamEdgeIds.unshift(edge.id);
+    upstreamLinks.unshift(link);
     cursor = source.id;
   }
 
   const downstreamIds: string[] = [];
-  const downstreamEdgeIds: string[] = [];
+  const downstreamLinks: ChainLink[] = [];
   cursor = aiNodeId;
   for (;;) {
-    const outgoing = aiEdges.filter((edge) => edge.from === cursor);
+    const outgoing = links.filter((link) => link.fromAiId === cursor);
     if (outgoing.length === 0) break;
     if (outgoing.length > 1) {
       return reject(
@@ -223,17 +292,17 @@ export function planChain(
         `「${titleOf(byId.get(cursor) ?? anchor)}」有多条 AI 输出，首版仅支持单链路`,
       );
     }
-    const edge = outgoing[0];
-    if (edge === undefined) break;
-    if (seen.has(edge.to)) return reject('cycle', '链路存在环，无法运行');
-    const target = byId.get(edge.to);
+    const link = outgoing[0];
+    if (link === undefined) break;
+    if (seen.has(link.toAiId)) return reject('cycle', '链路存在环，无法运行');
+    const target = byId.get(link.toAiId);
     if (target === undefined) return reject('not_found', '链路引用了不存在的节点');
-    if (aiEdges.filter((entry) => entry.to === target.id).length > 1) {
+    if (links.filter((entry) => entry.toAiId === target.id).length > 1) {
       return reject('branch', `「${titleOf(target)}」有多条 AI 输入，首版仅支持单链路`);
     }
     seen.add(target.id);
     downstreamIds.push(target.id);
-    downstreamEdgeIds.push(edge.id);
+    downstreamLinks.push(link);
     cursor = target.id;
   }
 
@@ -242,6 +311,14 @@ export function planChain(
   for (const id of aiIds) {
     const node = byId.get(id);
     if (node === undefined) return reject('not_found', '链路引用了不存在的节点');
+    // 首版口径：每个 AI 只允许一条入边，多输入必须显式阻断并在预检卡说明。
+    const inboundCount = edgeList.filter((edge) => edge.to === id).length;
+    if (inboundCount > 1) {
+      return reject(
+        'multi_input',
+        `「${titleOf(node)}」有 ${inboundCount} 条入边；首版仅支持单输入，请只保留一条连线`,
+      );
+    }
     const model = node.model.trim() !== '' ? node.model.trim() : options.defaultModel.trim();
     if (model === '') {
       return reject('no_model', `「${titleOf(node)}」未选择模型，请先在 AI 节点里选一个模型`);
@@ -262,7 +339,7 @@ export function planChain(
     ok: true,
     aiNodeId,
     aiSteps,
-    aiEdges: [...upstreamEdgeIds, ...downstreamEdgeIds],
+    aiLinks: [...upstreamLinks, ...downstreamLinks],
     headInputEdgeId: materials.inboundEdges.length === 1 ? materials.inboundEdges[0]?.id ?? null : null,
     inputCount: materials.count,
     inputTitles: materials.titles,
@@ -270,28 +347,50 @@ export function planChain(
   };
 }
 
+export interface ChainRelinkArchive {
+  readonly nodeId: string;
+  /** 旧 meta 快照；追加 historical:true 后整体写回。 */
+  readonly meta: Readonly<Record<string, unknown>>;
+  readonly dx: number;
+  readonly dy: number;
+}
+
 export interface ChainRelinkInput {
   readonly oldEdgeId: string;
   readonly newEdgeId: string;
   readonly resultNodeId: string;
   readonly nextAiNodeId: string;
+  /** 穿透旧结果时：推离原位 + 持久化历史版本标记（与改线同批原子提交）。 */
+  readonly archive?: ChainRelinkArchive;
 }
 
 /**
- * 原子改写：删除上游 AI → 下游 AI 的原始连线，改为「结果文本 → 下游 AI」。
- * 上游 AI → 结果文本的连线已由结果落地一并产生；两段合起来仍是 A → 结果 → B。
- * 单批命令提交，撤销一次即可整体还原。
+ * 原子改写单段链路：
+ * - 直连：删除 A→B，新增 新结果→B；
+ * - 穿透：删除 旧结果→B，新增 新结果→B，并把旧结果微移 + meta.historical=true。
+ * 全部命令一批提交，撤销一次整体还原（含位置与 meta）。
  */
 export function chainRelinkCommands(input: ChainRelinkInput): readonly CanvasCommand[] {
-  return [
-    { kind: 'removeEdge', id: input.oldEdgeId },
-    {
-      kind: 'addEdge',
-      edge: {
-        id: input.newEdgeId,
-        from: { nodeId: input.resultNodeId, portId: 'out' },
-        to: { nodeId: input.nextAiNodeId, portId: 'in' },
-      },
+  const commands: CanvasCommand[] = [];
+  if (input.archive !== undefined) {
+    commands.push({
+      kind: 'move',
+      entries: [{ id: input.archive.nodeId, dx: input.archive.dx, dy: input.archive.dy }],
+    });
+    commands.push({
+      kind: 'updateNode',
+      id: input.archive.nodeId,
+      changes: { meta: { ...input.archive.meta, historical: true } },
+    });
+  }
+  commands.push({ kind: 'removeEdge', id: input.oldEdgeId });
+  commands.push({
+    kind: 'addEdge',
+    edge: {
+      id: input.newEdgeId,
+      from: { nodeId: input.resultNodeId, portId: 'out' },
+      to: { nodeId: input.nextAiNodeId, portId: 'in' },
     },
-  ];
+  });
+  return commands;
 }

@@ -1522,6 +1522,9 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
           labelEl.style.fontSize = label.fontSize === null ? '' : `${label.fontSize}px`;
         }
         applyFlags(item, node.id);
+        // 历史版本结果：保留可读，仅降调；状态来自持久化 meta.historical。
+        if (node.historical === true) item.dataset.historical = 'true';
+        else delete item.dataset.historical;
         const local = nodeLocalPosition(node, transform);
         item.style.left = `${local.x}px`;
         item.style.top = `${local.y}px`;

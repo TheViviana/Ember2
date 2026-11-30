@@ -17,7 +17,8 @@
 - 端口：`Port { id, dir: 'in'|'out', name? }`（`name` 为扩展点 X3 预留）；缺 `ports` 时投影为 `in/out` 各 1。显式端口 id 在节点内唯一，可跨节点重复；`name` 若存在须为 string。
 - 连线：`{ id, from: {nodeId, portId}, to: {nodeId, portId}, label?, flow? }`；`flow` 为扩展点 X1 预留，`label/flow` 若存在须为 string。缺 `from.portId` 投影为 `out`，缺 `to.portId` 投影为 `in`；方向必须 out→in。
 - **路径保留字段**：文本节点正文沿用 `label`；document 节点必须含非空 string `docPath`。任何节点出现 `docId`、非 document 节点携带 `docPath` 均为 `E_SCHEMA_PATH_REF`；判断使用 own-property 存在性。缺 `type` 时先按 text 投影，再执行该约束。package 只保存路径字符串，外部改名别名解析归 app/Core。
-- **AI 执行链节点（CR-20261121-53）**：`ai` 节点可选 `model?: string`（选用模型 id，未选择缺省）；`prompt` 节点可选 `text?: string`（多行提示词正文，缺省视为空提示词）。两者若存在必须是 string（否则 `E_SCHEMA_FIELD`），且禁止跨类型携带——非 `ai` 节点携带 `model`、非 `prompt` 节点携带 `text` 均为 `E_SCHEMA_FIELD`。两者缺省端口投影为 in/out 各 1（与文本节点同口径），可参与端口连线。执行语义（追加模式）：仅 `document → ai` 收为素材（一篇/多篇，按连线顺序按节点去重）；`prompt` 邻居方向无关，作为节点指令（多条按连线顺序拼接，空提示词跳过）。AI 出边不写入任何既有文档或文本节点——`ai → document`、`ai → text` 都不是输出目标，执行时一律忽略。无上游文档且节点指令非空时，节点指令直接作为独立生成器的输入；只有节点指令为空且无素材文档时才判定空输入并拒绝执行。有素材但无提示词时用内置默认指令。运行结果始终写成一个**新** `text` 节点：落在 AI 节点右侧一个间距处（右侧被占用时按其阻塞节点的实际高度向下让位），并以 `ai.out → 新节点.in` 连线接上；`addNode + addEdge` 作为同一批命令原子提交，任一失败整批不应用，既有文档与既有文本节点一律不改动。`updateNode.changes` 白名单扩至 `label/docPath/w/h/text/model`（string 或 null，null 为删除）。
+- **AI 执行链节点（CR-20261121-53）**：`ai` 节点可选 `model?: string`（选用模型 id，未选择缺省）；`prompt` 节点可选 `text?: string`（多行提示词正文，缺省视为空提示词）。两者若存在必须是 string（否则 `E_SCHEMA_FIELD`），且禁止跨类型携带——非 `ai` 节点携带 `model`、非 `prompt` 节点携带 `text` 均为 `E_SCHEMA_FIELD`。两者缺省端口投影为 in/out 各 1（与文本节点同口径），可参与端口连线。执行语义（追加模式）：仅 `document → ai` 收为素材（一篇/多篇，按连线顺序按节点去重）；`prompt` 邻居方向无关，作为节点指令（多条按连线顺序拼接，空提示词跳过）。AI 出边不写入任何既有文档或文本节点——`ai → document`、`ai → text` 都不是输出目标，执行时一律忽略。无上游文档且节点指令非空时，节点指令直接作为独立生成器的输入；只有节点指令为空且无素材文档时才判定空输入并拒绝执行。有素材但无提示词时用内置默认指令。运行结果始终写成一个**新** `text` 节点：落在 AI 节点右侧一个间距处（右侧被占用时按其阻塞节点的实际高度向下让位），并以 `ai.out → 新节点.in` 连线接上；`addNode + addEdge` 作为同一批命令原子提交，任一失败整批不应用，既有文档与既有文本节点一律不改动。`updateNode.changes` 白名单扩至 `label/docPath/w/h/text/model`（string 或 null，null 为删除；后随结果来源补丁扩至 `meta`，对象整体替换、null 删除）。
+- **结果来源与整链穿透（2026-12-01，不升 schema 版本）**：系统生成的 `text` 结果节点写入 `meta.generatedBy = <上游 AI 节点 id>` 与 `meta.generatedAt`（ISO 8601）。整链识别遇到 `A → R → B` 时，仅当 R 为 `text`、`meta.generatedBy === A.id`、且 R 恰好单入（来自 A）单出（到 B）才把该段视作 A→B 的链路段；手工文本（无标记或标记不匹配）在此断开。首版每个 AI 至多一条入边，多输入时预检卡置灰并写明原因。重跑绝不覆盖旧结果：在旧 R 旁新建新结果，将 `旧R → B` 原子改接为 `新R → B`，同时把旧 R 向左上微移 16px 并写入 `meta.historical: true`（保留 `generatedBy/generatedAt`）。推移、来源标记与历史标记都是持久化画布数据，与改线同批命令提交、一次撤销整体还原；灰化只是渲染层对 `meta.historical` 的表达。
 - **长文本处理节点（2026-11-28）**：`split` 节点可选 `mode?: 'split' | 'refine'`（缺省 `split`）、`chunkChars?: number`（目标块大小；缺省按 provider 预算，运行时夹在 `[500, 100000]`）、`text?: string`（refine 模式的提炼提示词）、`model?: string`（提炼模型）；`merge` 节点可选 `text?: string`（汇总提示词）与 `model?: string`。`mode/chunkChars` 仅允许出现在 `split`，跨类型携带为 `E_SCHEMA_FIELD`；`chunkChars` 须为有限正数。两者缺省端口投影为 in/out 各 1。执行语义：`document → split` 收集素材，`split` 执行后向右侧生成 N 个 `text` 子块（并连 `split → text`），子块只带 `chunkIndex/sourceNodeId`，默认是可编辑 text；refine 模式先在内存逐块流式提炼，全部结束后一次性提交「删旧块 + 建新块 + 连线」的单条历史，中途取消不写任何块、不新增历史；单块提炼失败保留原始文本并允许卡片上单块重试（重试成功只记一条 `updateNode` 历史）。重跑 split 以当前上游原文重新切分；检测到块被编辑或块有下游连线时需二次确认，确认后整批覆盖。`text → merge` 按连线顺序收集输入当前内容，`merge → text` 或 `merge → 空 document` 为输出，输入总字符超过 provider 预算时拒绝执行且不产生输出。
 - `side` 不是 v3 端口模型；若作为未知扩展出现，只被保留，不参与校验、方向或投影。
 - zoom 是 viewport-only，不属于 v3 落盘字段；实现缩放范围为 **0.05–8**，不参与文件校验。
@@ -112,7 +113,16 @@
         "model": { "type": "string" },
         "text": { "type": "string" },
         "mode": { "enum": ["split", "refine"] },
-        "chunkChars": { "type": "number", "exclusiveMinimum": 0 }
+        "chunkChars": { "type": "number", "exclusiveMinimum": 0 },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "generatedBy": { "type": "string", "minLength": 1 },
+            "generatedAt": { "type": "string" },
+            "historical": { "type": "boolean" }
+          },
+          "additionalProperties": true
+        }
       },
       "allOf": [
         { "not": { "required": ["docId"] } },
@@ -190,6 +200,7 @@
 | ai/prompt/split/merge | `text` | 否 | string；仅这四类允许携带（其余为 `E_SCHEMA_FIELD`） |
 | text | `chunkIndex` | 否 | 非负整数；仅 split 生成的块携带，与 `sourceNodeId` 成对 |
 | text | `sourceNodeId` | 否 | 非空字符串（来源 split 节点 id）；与 `chunkIndex` 成对 |
+| 节点 | `meta` | 否 | 对象（无损扩展）；`generatedBy` 非空 string=生成该结果节点的 AI id，`generatedAt`=ISO 8601 首次落地时间，`historical: true`=已被重跑取代的历史版本。非法形状按缺省忽略；本字段不构成升版理由 |
 | 任意节点 | `docId` | 禁止 | own-property 出现即 `E_SCHEMA_PATH_REF` |
 | 非 document | `docPath` | 禁止 | own-property 出现即 `E_SCHEMA_PATH_REF` |
 | 端口 | `id/dir` | 是 | id 节点内唯一；dir 为 `in/out` |
@@ -306,13 +317,14 @@ type CanvasCommand =
       changes: { label?: string | null; docPath?: string | null;
                  w?: number | null; h?: number | null;
                  text?: string | null; model?: string | null;
-                 mode?: 'split' | 'refine' | null; chunkChars?: number | null } };
+                 mode?: 'split' | 'refine' | null; chunkChars?: number | null;
+                 meta?: Record<string, unknown> | null } };
 ```
 
 - `move.entries` 与既有 `CanvasMoveCommand` 同形，保存相对 delta；C0-B 才接统一 controller/history。
 - `addNode` 要求 id/x/y，`addEdge` 要求 id/from/to；端点可缺 portId。`index` 只是数组位置元数据，不写入条目。
 - 新建只持久化显式输入和必要字段：不自动落 `type/ports/portId`，也不补 `w/h`，不删除显式未知字段。未触碰条目保持严格对象引用与字段集，顶层未知字段保持不变。
-- `updateNode` 仅允许 own-property `label/docPath/w/h/text/model/mode/chunkChars`，至少一项且不得夹带其他键；string 为设置、null 为删除（`w/h` 为 number 设置、null 删除；`mode` 为枚举或 null；`chunkChars` 为 number 或 null）。`w/h` 只接受有限数且 `(0, 10000]`，非数字、`NaN`、`Infinity`、`<= 0` 或 `> 10000` 报 `E_MUTATE_COMMAND` 且不改文档。document 删除 docPath、text 新增 docPath、document 写入空 docPath 均由同一 inspection 拒绝。`text`/`model`/`mode`/`chunkChars` 的跨类型约束由 inspection 执行（CR-20261121-53、v3）。
+- `updateNode` 仅允许 own-property `label/docPath/w/h/text/model/mode/chunkChars/meta`，至少一项且不得夹带其他键；string 为设置、null 为删除（`w/h` 为 number 设置、null 删除；`mode` 为枚举或 null；`chunkChars` 为 number 或 null；`meta` 为对象整体替换、null 删除）。`w/h` 只接受有限数且 `(0, 10000]`，非数字、`NaN`、`Infinity`、`<= 0` 或 `> 10000` 报 `E_MUTATE_COMMAND` 且不改文档。document 删除 docPath、text 新增 docPath、document 写入空 docPath 均由同一 inspection 拒绝。`text`/`model`/`mode`/`chunkChars` 的跨类型约束由 inspection 执行（CR-20261121-53、v3）。
 - 命令在结构共享草稿上依序应用，每条之后重新 inspect。任一失败整批不应用，原始 document、条目对象及字节表示不被触碰。
 
 失败形态：

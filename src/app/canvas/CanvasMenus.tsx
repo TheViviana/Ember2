@@ -30,10 +30,6 @@ export interface CanvasMenu {
   readonly nodeKind: 'ai' | 'prompt' | 'split' | 'merge' | 'route' | 'fetch' | null;
   /** AI 节点是否已有可运行输入（素材文档或非空提示词）；缺省按未就绪处理。 */
   readonly aiReady?: boolean;
-  /** 手动走子：右键 AI 节点时整链口径是否成立（单入单出、仅一个 AI）。 */
-  readonly chainEnabled?: boolean;
-  /** 整链不可用的一行原因（口径不满足 / 已有整链在跑）。 */
-  readonly chainReason?: string;
   /** 右键命中连线时的原始 label（null=非连线）。 */
   readonly edgeLabel: string | null;
   /** 右键命中连线时的归一后样式（null=非连线）。 */
@@ -421,19 +417,11 @@ export function CanvasContextMenu({
                     type="button"
                     role="menuitem"
                     className={styles.contextMenuItem}
-                    disabled={disabled || menu.chainEnabled !== true}
+                    disabled={disabled}
                     onClick={() => onAction('runChain')}
                   >
                     运行整链
-                    <MenuNote
-                      reason={
-                        disabled
-                          ? disabledReason
-                          : menu.chainEnabled === true
-                            ? undefined
-                            : (menu.chainReason ?? '当前链路不支持整链运行')
-                      }
-                    />
+                    {disabled ? <MenuNote reason={disabledReason} /> : null}
                   </button>
                 </li>
               ) : null}
