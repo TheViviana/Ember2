@@ -20,10 +20,10 @@ void test('分组标签统一为短竖线 + 弱化色，首页与详情页共用
   const shellLabel = shellCss.match(/\.groupLabel\s*\{[^}]*\}/)?.[0] ?? '';
   assert.match(shellLabel, /color:\s*var\(--settings-text-muted\)/);
   assert.match(shellLabel, /font-size:\s*var\(--text-2xs\)/);
-  assert.match(shellCss, /\.groupLabel::before\s*\{[^}]*background:\s*var\(--settings-active-text\)/);
+  assert.match(shellCss, /\.groupLabel::before\s*\{[^}]*background:\s*var\(--settings-text-muted\)/);
   const sharedLabel = sharedCss.match(/\.groupLabel\s*\{[^}]*\}/)?.[0] ?? '';
   assert.match(sharedLabel, /font-size:\s*var\(--text-2xs\)/);
-  assert.match(sharedCss, /\.groupLabel::before\s*\{[^}]*background:\s*var\(--settings-active-text\)/);
+  assert.match(sharedCss, /\.groupLabel::before\s*\{[^}]*background:\s*var\(--settings-text-muted\)/);
 });
 
 void test('外观与编辑器详情页使用统一的设置项卡片', () => {

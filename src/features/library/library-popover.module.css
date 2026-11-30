@@ -38,7 +38,7 @@
 .headerError {
   color: var(--ember-danger);
   font-weight: 400;
-  font-size: 12px;
+  font-size: var(--text-sm);
   margin-top: 2px;
 }
 
@@ -105,7 +105,7 @@
 .listItemPath {
   grid-column: 1 / -1;
   padding: 0 14px 6px 34px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--ember-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -118,8 +118,8 @@
   background: none;
   border: none;
   padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 11px;
+  border-radius: var(--radius-xs);
+  font-size: var(--text-xs);
   color: var(--ember-text-secondary);
   cursor: pointer;
 }
@@ -147,7 +147,7 @@
 
 .listMessage {
   padding: 20px 14px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--ember-text-secondary);
   text-align: center;
 }
@@ -156,9 +156,9 @@
   margin-top: 8px;
   background: none;
   border: 1px solid var(--ember-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--ember-text-primary);
   cursor: pointer;
 }
@@ -249,7 +249,7 @@
 }
 
 .addFormError {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--ember-danger);
   padding: 2px 2px 4px 2px;
 }
@@ -293,8 +293,8 @@
   padding: 4px 10px;
   background-color: var(--ember-danger-tint);
   border: 1px solid var(--ember-danger-border);
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
   color: var(--ember-danger);
 }
 
@@ -308,12 +308,12 @@
   flex: 0 0 auto;
   white-space: nowrap;
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--ember-border);
   background: none;
   color: var(--ember-text-primary);
   cursor: pointer;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .popconfirmConfirm {

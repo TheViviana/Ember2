@@ -193,7 +193,9 @@ export function SettingsShell({
                     </span>
                     <span className={styles.rowMeta}>
                       {badges?.[entry.id] === undefined ? null : (
-                        <span className={styles.rowBadge}>{badges[entry.id]}</span>
+                        <span className={styles.rowBadge} title={badges[entry.id]}>
+                          {badges[entry.id]}
+                        </span>
                       )}
                       <span className={styles.rowChevron} aria-hidden="true">
                         ›

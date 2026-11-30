@@ -112,7 +112,7 @@
   background: var(--ember-bg-hover);
   color: var(--ember-text-secondary);
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 
 .badge[data-source='global'] {
@@ -137,7 +137,7 @@
   margin-left: auto;
   color: var(--ember-text-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 
 .sectionBody,

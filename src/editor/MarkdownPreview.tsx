@@ -6,7 +6,7 @@
  * - 库内媒体走 `media://` 只读协议；
  * - 内链按当前文档目录解析后交给 `onOpenInternalLink`，外链只显示文本。
  */
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
@@ -59,6 +59,58 @@ export interface InternalLinkOpener {
 
 const OpenerContext = createContext<InternalLinkOpener | null>(null);
 
+/**
+ * 媒体元素：先加载文档相对路径；裸文件名 404 时回退到同级 `images/` 附件夹。
+ * 回退只尝试一次，失败后保留浏览器默认错误表现。
+ */
+function MediaElement({ node }: { readonly node: Extract<PreviewInline, { kind: 'media' }> }) {
+  const [activePath, setActivePath] = useState(node.path);
+
+  useEffect(() => {
+    setActivePath(node.path);
+  }, [node.path, node.fallbackPath]);
+
+  const src = mediaUrlForPath(activePath);
+  const handleError = (): void => {
+    if (node.fallbackPath !== null && activePath !== node.fallbackPath) {
+      setActivePath(node.fallbackPath);
+    }
+  };
+
+  if (node.media === 'image') {
+    return (
+      <img
+        className={styles.mediaElement}
+        src={src}
+        alt={node.label}
+        loading="lazy"
+        onError={handleError}
+      />
+    );
+  }
+  if (node.media === 'audio') {
+    return (
+      <audio
+        className={styles.audioElement}
+        src={src}
+        controls
+        preload="metadata"
+        onError={handleError}
+      />
+    );
+  }
+  return (
+    <video
+      className={styles.mediaElement}
+      src={src}
+      controls
+      preload="metadata"
+      playsInline
+      onError={handleError}
+    />
+  );
+}
+
 function renderInline(nodes: readonly PreviewInline[], keyPrefix: string): ReactNode[] {
   return nodes.map((node, index) => {
     const key = `${keyPrefix}-${index}`;
@@ -98,24 +150,7 @@ function renderInline(nodes: readonly PreviewInline[], keyPrefix: string): React
       case 'media':
         return (
           <span key={key} className={styles.media}>
-            {node.media === 'image' ? (
-              <img
-                className={styles.mediaElement}
-                src={mediaUrlForPath(node.path)}
-                alt={node.label}
-                loading="lazy"
-              />
-            ) : node.media === 'audio' ? (
-              <audio className={styles.audioElement} src={mediaUrlForPath(node.path)} controls preload="metadata" />
-            ) : (
-              <video
-                className={styles.mediaElement}
-                src={mediaUrlForPath(node.path)}
-                controls
-                preload="metadata"
-                playsInline
-              />
-            )}
+            <MediaElement node={node} />
             <span className={styles.mediaLabel}>{node.label}</span>
           </span>
         );
@@ -378,7 +413,7 @@ export function MarkdownPreview({
         ) : (
           paragraphs.map((paragraphText, index) => (
             <div key={index}>
-              {toPreviewBlocks(parseDocument(paragraphText).tree).map((block, blockIndex) =>
+              {toPreviewBlocks(parseDocument(paragraphText).tree, docPath).map((block, blockIndex) =>
                 renderBlock(block, blockIndex),
               )}
               {(pairsByIndex.get(index) ?? []).map((pair, pairIndex) => (

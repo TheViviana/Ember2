@@ -1,0 +1,81 @@
+/* 底部知识库抽屉：纯热区触发、从下方滑出、顶部边缘可拖拽调高。 */
+
+.hotzone {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: calc(var(--layer-sidebar-overlay) - 1);
+  height: 18px;
+}
+
+.hotzone:focus-visible {
+  outline: var(--focus-ring-width) solid var(--ember-border-focus);
+  outline-offset: -2px;
+}
+
+.drawer {
+  position: fixed;
+  left: var(--space-md);
+  right: var(--space-md);
+  bottom: 0;
+  z-index: var(--layer-sidebar-overlay);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--ember-menu-border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--ember-bg-void);
+  box-shadow: var(--ember-menu-shadow);
+  transform: translateY(100%);
+  visibility: hidden;
+  transition:
+    transform var(--duration-base) var(--ease-out),
+    visibility var(--duration-base);
+}
+
+.drawer[data-open='true'] {
+  transform: translateY(0);
+  visibility: visible;
+}
+
+.drawer[data-resizing='true'] {
+  transition: none;
+}
+
+.resizeBar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 12px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.resizeBar:focus-visible {
+  outline: var(--focus-ring-width) solid var(--ember-border-focus);
+  outline-offset: -3px;
+}
+
+.grip {
+  width: 42px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--ember-border-strong);
+  opacity: 0.55;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.resizeBar:hover .grip,
+.resizeBar:focus-visible .grip {
+  opacity: 1;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}

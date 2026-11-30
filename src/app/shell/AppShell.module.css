@@ -67,7 +67,7 @@
   border: 1px solid var(--ember-menu-border);
   border-radius: var(--radius-menu);
   box-shadow: var(--ember-menu-shadow);
-  transition: transform 160ms ease, opacity 160ms ease, visibility 160ms;
+  transition: transform var(--duration-fast) ease, opacity var(--duration-fast) ease, visibility var(--duration-fast);
 }
 
 .edgeClosed .edgePanel {

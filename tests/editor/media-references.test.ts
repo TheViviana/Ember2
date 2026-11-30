@@ -48,7 +48,21 @@ void test('拒绝外部、绝对、逃逸与非媒体路径', () => {
   assert.deepEqual(mediaTargetForUrl('media/video/a b.mp4'), {
     kind: 'video',
     path: 'media/video/a b.mp4',
+    fallbackPath: null,
   });
+});
+
+void test('裸文件名在给文档路径时解析，并给出 images/ 回退候选', () => {
+  const text = '![](59b0d132.jpg)';
+  assert.deepEqual(readMediaReferences(text), []);
+  const refs = readMediaReferences(text, '论文/物理/doc.md');
+  assert.equal(refs.length, 1);
+  const [ref] = refs;
+  assert.ok(ref);
+  assert.equal(ref.path, '论文/物理/59b0d132.jpg');
+  assert.equal(ref.fallbackPath, '论文/物理/images/59b0d132.jpg');
+  assert.equal(ref.label, '59b0d132.jpg');
+  assert.equal(text.slice(ref.from, ref.to), text);
 });
 
 void test('代码块与行内代码中的引用不被渲染', () => {

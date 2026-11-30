@@ -57,6 +57,8 @@ export const DEFAULT_CASCADE_STEP = 28;
 /** 内容类型 → 默认尺寸。仅编辑器在 P5 落地；其余类型回退到 editor 尺寸。 */
 export const DEFAULT_WINDOW_SIZES = Object.freeze({
   editor: Object.freeze({ width: 720, height: 480 }),
+  /** 知识库是宽幅双栏（分类 + 内容），默认给更大的画布。 */
+  knowledge: Object.freeze({ width: 1040, height: 680 }),
 });
 
 type Listener = () => void;
@@ -66,6 +68,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function defaultSizeFor(contentType: string): { readonly width: number; readonly height: number } {
+  if (contentType === 'knowledge') return DEFAULT_WINDOW_SIZES.knowledge;
   if (contentType === 'editor') return DEFAULT_WINDOW_SIZES.editor;
   return DEFAULT_WINDOW_SIZES.editor;
 }

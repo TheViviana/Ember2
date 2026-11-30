@@ -1,10 +1,38 @@
 /*
  * EPUB 正文样式（浅色）。经 Vite `?no-inline` 注入 iframe，必须是同源静态资产。
  *
- * 颜色来源：与 docs 设计 token 的浅色档对齐（正文 #1f1f1f / 背景 #ffffff /
- * 描边 #e2e2e2 / 次要文字 #555），iframe 跨 browsing context 读不到宿主 CSS 变量，
- * 故在此显式列出；P3/P4 审查时需与 tokens.css 同步。禁止 url()/@import/@font-face。
+ * 颜色来源：与 tokens.css 浅色档对齐（暖纸底 #f6f3ee / 正文 #34302b /
+ * 次要文字 #67635d / 描边 rgba(0,0,0,.1) / 链接深橙 #b33b0a）。
+ * iframe 跨 browsing context 读不到宿主 CSS 变量，故在此显式列出；
+ * tokens.css 调整时需同步本文件。
+ * 只允许 url('/fonts/...') 本地同源字体（CSP font-src 'self'）；禁止外域 url()/@import。
  */
+
+/* 2026-11-30：正文改用与主界面一致的衬线阅读字体（Source Serif 4 + Noto Serif SC）。
+   字体随包分发，同源加载；失败时回落到系统衬线，不出现不可见文字。 */
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('/fonts/source-serif-4-vf.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Serif SC';
+  src: url('/fonts/noto-serif-sc-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Serif SC';
+  src: url('/fonts/noto-serif-sc-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   color-scheme: light;
@@ -20,11 +48,9 @@ body {
   max-width: 40em;
   margin: 0 auto;
   padding: 40px 32px 64px;
-  background: #ffffff;
-  color: #1f1f1f;
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
-    sans-serif;
+  background: #f6f3ee;
+  color: #34302b;
+  font-family: 'Source Serif 4', 'Noto Serif SC', 'Songti SC', 'STSong', ui-serif, Georgia, serif;
   font-size: 17px;
   line-height: 1.75;
   overflow-wrap: break-word;
@@ -65,7 +91,7 @@ h3 {
 }
 
 a {
-  color: #0b5fff;
+  color: #b33b0a;
   text-decoration: none;
 }
 
@@ -83,8 +109,8 @@ video {
 blockquote {
   margin-left: 0;
   padding-left: 1em;
-  border-left: 3px solid #d8d8d8;
-  color: #555555;
+  border-left: 3px solid rgba(0, 0, 0, 0.1);
+  color: #67635d;
 }
 
 code,
@@ -96,13 +122,13 @@ pre {
 pre {
   padding: 0.8em 1em;
   border-radius: 8px;
-  background: #f4f4f5;
+  background: rgba(0, 0, 0, 0.04);
   overflow-x: auto;
 }
 
 hr {
   border: none;
-  border-top: 1px solid #e2e2e2;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
   margin: 2em 0;
 }
 
@@ -114,9 +140,9 @@ table {
 td,
 th {
   padding: 0.35em 0.6em;
-  border: 1px solid #e2e2e2;
+  border: 1px solid rgba(0, 0, 0, 0.1);
 }
 
 ::selection {
-  background: #cfe3ff;
+  background: rgba(234, 88, 12, 0.28);
 }

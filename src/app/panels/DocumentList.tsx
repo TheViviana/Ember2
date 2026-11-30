@@ -32,10 +32,12 @@ import { DocListEmpty } from './DocListEmpty.tsx';
 import { pushNotice } from '../stores/notice-store';
 import { getViewport, openWindow } from '../../windows/use-window-manager.ts';
 import { EDITOR_WINDOW_CONTENT } from '../../windows/content-types.ts';
+import { DocLibraryHeader } from './DocLibraryHeader.tsx';
 import { canvasApi, vaultApi } from '../../data/app-api.ts';
 import styles from './DocumentList.module.css';
 import { formatUnknownError } from '../../core/errors.ts';
 import { isWindowsPlatform } from '../../core/platform.ts';
+import { PawnIcon } from '../../ui/piece-icons.tsx';
 import { MenuShell } from './MenuShell.tsx';
 
 type TreeMenuTarget =
@@ -516,7 +518,7 @@ export function DocumentList({ onOpenImport }: DocumentListProps) {
               className={styles.canvasAddRow}
               onClick={createUntitledCanvas}
             >
-              <span className={styles.canvasAddPlus} aria-hidden="true">＋</span>
+              <PawnIcon size={12} />
               新建画布
             </button>
           </div>
@@ -524,21 +526,11 @@ export function DocumentList({ onOpenImport }: DocumentListProps) {
 
         <section className={styles.section} aria-label="文档">
           {/* CR-20261121-58：「＋」按钮移除——右键树行/空白即新建，避免与右键功能重复 */}
-          <div className={styles.header}>
-            <span className={styles.title}>文档库</span>
-            <div className={styles.headerActions}>
-              <button
-                type="button"
-                className={styles.headerAction}
-                onClick={openActiveDocWindow}
-                disabled={activePath === null}
-                title={activePath === null ? '先在文档树中选择文档' : `在浮窗中打开 ${activePath}`}
-              >
-                浮窗
-              </button>
-              <span className={`${styles.count} tabular-nums`}>{docs.size}</span>
-            </div>
-          </div>
+          <DocLibraryHeader
+            docCount={docs.size}
+            activePath={activePath}
+            onOpenActiveDoc={openActiveDocWindow}
+          />
           {openError === null ? null : (
             <p className={styles.error} role="alert">打开失败：{openError}</p>
           )}

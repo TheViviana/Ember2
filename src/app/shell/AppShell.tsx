@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { Topbar } from '../chrome/Topbar';
 import { DocumentList } from '../panels/DocumentList';
+import { KnowledgeDrawer } from '../panels/KnowledgeDrawer';
 import { StatusBar } from '../panels/StatusBar';
 import { WindowLayer } from '../../windows/WindowLayer';
 import {
@@ -37,6 +38,7 @@ import {
   type WorkspaceMode,
 } from '../stores/canvas-session-store';
 import { useEmberStore } from '../stores/ember-store';
+import { useSurfacesStore } from '../stores/surfaces-store';
 import { useEditorModeRequestStore } from '../stores/editor-mode-requests.ts';
 import { CanvasView, type CanvasViewController } from '../canvas/CanvasView';
 import { BoardView } from '../../features/board/BoardView';
@@ -247,7 +249,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
   // ─── Command 系统（CR-20261119-13）──────────────────────────
   const activePath = useTreeStore((state) => state.activePath);
   const vaultIdentity = useEmberStore((state) => state.identity);
-
+  const vaultName = vaultIdentity?.root.split('/').filter((segment) => segment !== '').at(-1) ?? null;
   // 看板首屏只消费 T0 索引；docs 每次变更生成新数组供 BoardView 重算 KPI。
   const vaultDocs = useEmberStore((state) => state.index.docs);
   const linkIndex = useEmberStore((state) => state.linkIndex);
@@ -838,6 +840,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
     getEdgePanelsState,
     getEdgePanelsState,
   );
+  const surfaces = useSurfacesStore();
   useEffect(
     () => () => {
       edgePanels.dispose();
@@ -866,7 +869,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
         settingsButtonRef={settingsButtonRef}
       />
       <div className={styles.body}>
-        <EdgePanel
+        {surfaces.leftPanel ? <EdgePanel
           side="left"
           label="文档与画布"
           open={edgeState.open.left}
@@ -876,7 +879,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
           onPin={(pinned) => edgePanels.setPinned('left', pinned)}
         >
           <DocumentList onOpenImport={() => openImportDialog()} />
-        </EdgePanel>
+        </EdgePanel> : null}
         <main className={`${styles.main} ${immersive ? styles.mainImmersive : ''}`}>
           {mode === 'docs' ? (
             <BoardView
@@ -905,6 +908,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
         onResetZoom={() => canvasRef.current?.resetZoom()}
         onFitAll={() => canvasRef.current?.getEngine()?.fitAllNodes()}
       />
+      {surfaces.bottomDrawer ? <KnowledgeDrawer /> : null}
       <WindowLayer
         notices={notices}
         closingIds={closingIds}
@@ -946,7 +950,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
         entry={settingsEntry}
         onEntryChange={setSettingsEntry}
         onClose={() => dispatchPanels({ type: 'close', panel: 'settings' })}
-        vaultId={vaultId}
+        vaultId={vaultId} vaultName={vaultName}
         readonly={readonly}
         activePath={activePath}
         activeDocId={activeDocId}

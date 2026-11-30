@@ -21,7 +21,11 @@ void test('设置壳贴右全高，左圆角 + 左边框，不再居中', () => 
   const windowRule = css.match(/\.window\s*\{[^}]*\}/)?.[0] ?? '';
   assert.match(windowRule, /height:\s*100%/, '侧栏占满窗口高度');
   assert.match(windowRule, /width:\s*min\(440px,\s*calc\(100% - 24px\)\)/, '侧栏极窄窗时让出画布');
-  assert.match(windowRule, /border-radius:\s*18px 0 0 18px/, '只保留左侧圆角');
+  assert.match(
+    windowRule,
+    /border-radius:\s*(?:18px|var\(--ember-window-radius\)) 0 0 (?:18px|var\(--ember-window-radius\))/,
+    '只保留左侧圆角',
+  );
   assert.doesNotMatch(windowRule, /margin:\s*auto/, '不得再居中');
 });
 

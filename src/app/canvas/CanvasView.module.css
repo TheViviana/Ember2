@@ -5,118 +5,9 @@
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  /* Cinematic Ember §2.3：L0 纯色兜底；氛围、暗角、颗粒作为独立底层叠在上面，
-     网格、连线、节点始终位于其上方。 */
+  /* 棋盘语言：画布是纯色桌面 + 功能点阵，不铺棋盘格、不加氛围层。 */
   background-color: var(--ember-canvas-base);
   isolation: isolate;
-}
-
-/* 动态背景栈（L1 / L5 / L6）：位于画布根容器内、网格与连线之下，不拦截指针。 */
-.ambient {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-/* L1 默认氛围：预模糊暖色静帧的 CSS 等价物；90s 缓慢推近，只动 transform。 */
-.ambientWash {
-  position: absolute;
-  inset: -6%;
-  background-image: var(--ember-canvas-wash);
-  background-size: cover;
-  transform: scale(1.06);
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .ambient[data-mode='dynamic'] .ambientWash {
-    animation: ambient-drift 90s ease-in-out infinite alternate;
-  }
-}
-
-/* 关掉动态背景后不再展示 L1 静帧，但 L0 底色、点阵、暗角与颗粒仍在。 */
-.ambient[data-mode='off'] .ambientWash {
-  display: none;
-}
-
-/* 窗口失焦或标签页隐藏时暂停，避免后台空转。 */
-.ambient[data-paused='true'] .ambientWash {
-  animation-play-state: paused;
-}
-
-@keyframes ambient-drift {
-  from {
-    transform: scale(1.06) translate3d(0, 0, 0);
-  }
-  to {
-    transform: scale(1.1) translate3d(1.2%, -0.8%, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ambientWash {
-    animation: none;
-  }
-}
-
-/* L2 内容驱动层：两层交叉淡入；整栈失选后 1.2s 淡出。 */
-.ambientPhotos {
-  position: absolute;
-  inset: 0;
-  opacity: 1;
-  transition: opacity 1200ms var(--ease-out);
-}
-
-.ambientPhotos[data-active='false'] {
-  opacity: 0;
-}
-
-.ambientPhoto {
-  position: absolute;
-  inset: -4%;
-  background-position: center;
-  background-size: cover;
-  opacity: 0;
-  animation: ambient-photo-in 600ms var(--ease-out) forwards;
-}
-
-@keyframes ambient-photo-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: var(--ember-canvas-photo-opacity);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ambientPhoto {
-    animation-duration: 1ms;
-  }
-
-  .ambientPhotos {
-    transition-duration: 1ms;
-  }
-}
-
-/* L5 暗角：四边与底部压暗，保证中央节点对比度。 */
-.ambientVignette {
-  position: absolute;
-  inset: 0;
-  background-image: var(--ember-canvas-vignette);
-}
-
-/* L6 颗粒：128px 噪点平铺，3% 柔光；只在最底层，不覆盖节点与文字。 */
-.ambientGrain {
-  position: absolute;
-  inset: 0;
-  background-image: var(--ember-canvas-grain);
-  background-size: 128px 128px;
-  opacity: 0.03;
-  mix-blend-mode: soft-light;
 }
 
 .inactive {
@@ -150,10 +41,14 @@
   pointer-events: none;
 }
 
+/* 空状态：与侧栏空态同一枚 2×2 棋盘格标记；画布底仍是纯色。 */
 .emptyMark {
-  width: var(--space-2xl);
-  height: 1px;
-  background: var(--ember-border-strong);
+  width: calc(var(--board-square) * 3);
+  height: calc(var(--board-square) * 3);
+  border: 1px solid var(--ember-border);
+  border-radius: var(--radius-xs);
+  background-image: var(--board-texture-strong);
+  background-size: calc(var(--board-square) * 2) calc(var(--board-square) * 2);
 }
 
 .emptyTitle {
@@ -496,7 +391,7 @@
   padding: 6px;
   overflow-y: auto;
   border: 1px solid var(--ember-menu-border);
-  border-radius: 14px;
+  border-radius: var(--radius-menu);
   background: var(--ember-menu-bg);
   box-shadow: var(--ember-menu-shadow);
   outline: none;
@@ -513,7 +408,7 @@
   min-height: 34px;
   padding: 0 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ember-text-secondary);
   font-family: var(--font-body);

@@ -3,7 +3,7 @@
  *
  * 一个页面两个标签页：
  * - 知识库：列表 / 切换 / 添加 / 移除（逻辑自 StatusBar popover 迁入）；
- * - 媒体库：复用 MediaLibraryBody。
+ * - 媒体库：已并入统一知识库，此处只保留入口。
  *
  * 外框、标题与关闭由 SettingsShell 提供。
  */
@@ -33,7 +33,8 @@ import { useEmberStore } from '../stores/ember-store.ts';
 import { pushNotice } from '../stores/notice-store.ts';
 import { validateLibraryPath } from '../../features/library/library-validate.ts';
 import { mapLibraryIpcError } from '../../features/library/library-errors.ts';
-import { MediaLibraryBody } from './MediaLibraryWindow.tsx';
+import { useKnowledgeDrawerStore } from '../stores/knowledge-drawer-store.ts';
+import { useSurfacesStore } from '../stores/surfaces-store.ts';
 import styles from './library-settings-panel.module.css';
 
 type LibraryTab = 'vaults' | 'media';
@@ -68,6 +69,10 @@ export function LibrarySettingsBody({ onCloseSettings }: LibrarySettingsBodyProp
   const [addError, setAddError] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
+  const leftPanel = useSurfacesStore((state) => state.leftPanel);
+  const bottomDrawer = useSurfacesStore((state) => state.bottomDrawer);
+  const setLeftPanel = useSurfacesStore((state) => state.setLeftPanel);
+  const setBottomDrawer = useSurfacesStore((state) => state.setBottomDrawer);
 
   const refreshList = useCallback(async (): Promise<void> => {
     try {
@@ -219,6 +224,29 @@ export function LibrarySettingsBody({ onCloseSettings }: LibrarySettingsBodyProp
 
   return (
     <div className={styles.body}>
+          <div className={styles.surfaces} aria-label="浏览入口">
+            <span className={styles.surfacesTitle}>浏览入口</span>
+            <label className={styles.surfaceOption}>
+              <input
+                type="checkbox"
+                checked={leftPanel}
+                disabled={leftPanel && !bottomDrawer}
+                onChange={(event) => setLeftPanel(event.target.checked)}
+              />
+              左侧浮窗
+            </label>
+            <label className={styles.surfaceOption}>
+              <input
+                type="checkbox"
+                checked={bottomDrawer}
+                disabled={bottomDrawer && !leftPanel}
+                onChange={(event) => setBottomDrawer(event.target.checked)}
+              />
+              底部知识库
+            </label>
+            <span className={styles.surfacesHint}>至少保留一个入口</span>
+          </div>
+
           <div className={styles.tabs} role="tablist" aria-label="库管理分类">
             <button
               type="button"
@@ -308,7 +336,21 @@ export function LibrarySettingsBody({ onCloseSettings }: LibrarySettingsBodyProp
             </div>
           ) : (
             <div className={styles.media}>
-              <MediaLibraryBody onCloseSettings={onCloseSettings} />
+              <p className={styles.mediaHint}>
+                媒体文件已并入统一知识库，可在同一处浏览、导入与删除。
+              </p>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                disabled={!bottomDrawer}
+                title={bottomDrawer ? undefined : '请先在「浏览入口」中开启底部知识库'}
+                onClick={() => {
+                  onCloseSettings?.();
+                  useKnowledgeDrawerStore.getState().requestOpen('media');
+                }}
+              >
+                打开知识库
+              </button>
             </div>
           )}
     </div>

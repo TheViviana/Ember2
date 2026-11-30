@@ -90,29 +90,62 @@
 }
 
 .themePreview {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-height: 44px;
+  overflow: hidden;
   padding: 6px;
   border: 1px solid var(--ember-border-subtle);
   border-radius: var(--radius-sm);
 }
 
+.themePreview > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 模式即格色：缩略卡直接展示白格 / 黑格。 */
 .themePreview[data-theme-preview='light'] {
-  background: var(--ref-l-card);
+  background-color: var(--ref-l-square-light);
+  background-image: repeating-conic-gradient(
+    var(--ref-l-square-light) 0% 25%,
+    var(--ref-l-square-dark) 0% 50%
+  );
+  background-size: 16px 16px;
 }
 
 .themePreview[data-theme-preview='dark'] {
-  background: var(--ref-d-card);
+  background-color: var(--ref-d-square-dark);
+  background-image: repeating-conic-gradient(
+    var(--ref-d-square-light) 0% 25%,
+    var(--ref-d-square-dark) 0% 50%
+  );
+  background-size: 16px 16px;
 }
 
+/* 跟随系统：浅色棋盘上叠一层斜切深色棋盘，与浅色/深色卡同构。 */
 .themePreview[data-theme-preview='system'] {
-  background: linear-gradient(
-    135deg,
-    var(--ref-l-card) 0 50%,
-    var(--ref-d-card) 50% 100%
+  background-color: var(--ref-l-square-light);
+  background-image: repeating-conic-gradient(
+    var(--ref-l-square-light) 0% 25%,
+    var(--ref-l-square-dark) 0% 50%
   );
+  background-size: 16px 16px;
+}
+
+.themePreview[data-theme-preview='system']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  background-color: var(--ref-d-square-dark);
+  background-image: repeating-conic-gradient(
+    var(--ref-d-square-light) 0% 25%,
+    var(--ref-d-square-dark) 0% 50%
+  );
+  background-size: 16px 16px;
 }
 
 .themeBar {

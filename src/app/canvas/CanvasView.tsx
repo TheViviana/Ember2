@@ -30,8 +30,7 @@ import {
   type CanvasOpenResult,
 } from './document-controller.ts';
 import { CanvasEngine } from './engine.ts';
-import { CanvasAmbience, type AmbientPhotoSource } from './CanvasAmbience.tsx';
-import { watchAmbientSource } from './ambient-source.ts';
+import { CanvasEmptyHint } from './CanvasEmptyHint.tsx';
 import { classifyCanvasOpen } from './canvas-open.ts';
 import { createCanvasSwitchDisposer } from './lifecycle.ts';
 import type { CanvasEngineRegistry } from './registry.ts';
@@ -106,7 +105,7 @@ import { useCanvasAiRuns } from './use-canvas-ai-runs.ts';
 import { dispatchNodeRun } from './node-run-dispatch.ts';
 import { startSplitPreviewProjection } from './split-preview-projection.ts';
 import { findPromptAiNode } from './ai-node-execution.ts';
-import type { MediaEntry } from '../../features/media/media-groups.ts';
+import type { MediaEntryDto } from '../../types/ipc.ts';
 import { docViewerFor } from '../../features/media/doc-viewer.ts';
 import { readingFormatForPath } from '../../features/media/reading-record.ts';
 import { openMediaReader } from './open-media-reader.ts';
@@ -337,6 +336,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
   const guardRef = useRef(createCanvasMountGuard());
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const [readOnly, setReadOnly] = useState(false);
+  const [nodeCount, setNodeCount] = useState(1);
   const [canvasStatus, setCanvasStatus] = useState<CanvasNotice | null>(null);
   const [resolvingConflict, setResolvingConflict] = useState<
     'keep-local' | 'accept-external' | null
@@ -346,9 +346,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
   // C0-D：右键菜单与文本编辑状态。
   const [menu, setMenu] = useState<CanvasMenu | null>(null);
   /** 右键「媒体库」子菜单数据；仅在空白处右键时按需拉取。 */
-  const [mediaEntries, setMediaEntries] = useState<readonly MediaEntry[]>([]);
-  /** 内容驱动背景：恰好选中一个图片节点时的媒体地址。 */
-  const [ambientSource, setAmbientSource] = useState<AmbientPhotoSource | null>(null);
+  const [mediaEntries, setMediaEntries] = useState<readonly MediaEntryDto[]>([]);
   const { editing, setEditing, commitPromptEdit, commitEdit, commitTextEdit, cancelEdit } =
     useCanvasEditing(sessionRef, readOnly);
 
@@ -1567,16 +1565,16 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         setCanvasStatus(engine.getCanvasStatus());
         pushNotice(notice.message, noticeTone(notice));
       });
+      const syncNodeCount = () => setNodeCount(engine.getDocument().nodes.length);
+      const offDocument = engine.subscribeDocumentChanges(syncNodeCount);
       const offEvents = engine.subscribeEngineEvents((event) => {
         handleEngineEvent(event, engine);
       });
-      // 内容驱动背景：恰好选中一个图片节点时，用其媒体图做 L2；其余情况回落到 L1。
-      const stopAmbientWatch = watchAmbientSource(engine, setAmbientSource);
       const stopSplitPreviews = startSplitPreviewProjection(engine, docSource);
       session.unsubscribe = () => {
         offNotices();
+        offDocument();
         offEvents();
-        stopAmbientWatch();
         stopSplitPreviews();
       };
       sessionRef.current = session;
@@ -1604,6 +1602,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       }
       setReadOnly(engine.isReadOnly());
       setCanvasStatus(engine.getCanvasStatus());
+      syncNodeCount(); // mount 前文档为空；挂载后重算，避免空态提示盖在节点上。
       // 旧画布兼容：把内容哈希占位 label 修成阅读记录标题（只改占位，不动用户命名）。
       void healMediaNodeLabels(engine).catch(() => undefined);
     },
@@ -1628,7 +1627,6 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       }
       if (!guardRef.current.isCurrent(runId)) return;
       if (!active || canvasId === null) {
-        setAmbientSource(null);
         return;
       }
       if (sessionRef.current !== null) return;
@@ -1977,7 +1975,6 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
 
   return (
     <div className={`${styles.root} ${active ? '' : styles.inactive}`}>
-      <CanvasAmbience source={ambientSource} />
       <div
         ref={hostRef}
         className={styles.host}
@@ -1985,13 +1982,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       />
-      {canvasId === null ? (
-        <div className={styles.empty}>
-          <span className={styles.emptyMark} aria-hidden="true" />
-          <p className={styles.emptyTitle}>还没有打开的画布</p>
-          <p className={styles.emptyHint}>在左侧「画布」区段新建或选择画布。</p>
-        </div>
-      ) : null}
+      {(canvasId === null || nodeCount === 0) && <CanvasEmptyHint hasCanvas={canvasId !== null} />}
       {conflictActive ? (
         <section className={styles.conflictPanel} role="alert">
           <p>画布已被外部修改，本地改动尚未保存。请选择保留本地或采用外部版本。</p>

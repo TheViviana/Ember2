@@ -2,9 +2,9 @@
 .board {
   height: 100%;
   overflow-y: auto;
-  /* 与画布同一套暖石墨底 + 顶部暖光，保持主区一致。 */
+  /* 与画布同一套纸张/墨色底；顶部只留一层中性纸光，不引入第二种强调色。 */
   background:
-    radial-gradient(120% 80% at 50% -15%, var(--ember-ambient-warm), transparent 62%),
+    radial-gradient(120% 80% at 50% -15%, var(--ember-board-wash), transparent 62%),
     var(--ember-bg-base);
   color: var(--ember-text-primary);
 }
@@ -318,7 +318,7 @@
 
 .chartLineCreated {
   fill: none;
-  stroke: var(--ember-accent-secondary);
+  stroke: var(--ember-text-muted);
   stroke-width: 1.5;
   stroke-dasharray: 4 3;
   stroke-linejoin: round;
@@ -333,7 +333,7 @@
 }
 
 .legendMarkCreated {
-  background: var(--ember-accent-secondary);
+  background: var(--ember-text-muted);
 }
 
 .chartAxis {
@@ -472,7 +472,7 @@
 
 .radarLabel {
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .balanceBadge {
@@ -928,6 +928,8 @@
   gap: 4px;
 }
 
+/* 热力图星期标签：行高固定 10px，9px 是几何约束下的最小可读例外，
+   不并入 11px 字号阶梯（放大后会撑破 10px 网格行）。 */
 .heatmapWeekdays {
   display: grid;
   grid-template-rows: repeat(7, 10px);
@@ -957,7 +959,7 @@
 .heatSwatch {
   width: 10px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-2xs);
 }
 
 .heatCell {
@@ -1402,7 +1404,7 @@
 
 .networkLabel {
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   fill: var(--ember-text-secondary);
   paint-order: stroke;
   stroke: var(--ember-bg-input);

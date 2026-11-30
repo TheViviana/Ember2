@@ -32,7 +32,8 @@ void test('任意尺寸与 viewBox 下有效描边一致', () => {
 
 void test('AI 按钮两态尺寸一致，不再出现 18px 断档', () => {
   const source = read('src/app/shell/AiChatButton.tsx');
-  assert.equal(source.match(/<Icon size=\{16\}/g)?.length, 2);
+  // 关闭态改用棋子「马」，开启态仍是普通 ×；两态都必须保持 16px。
+  assert.equal(source.match(/<(?:Icon|KnightIcon) size=\{16\}/g)?.length, 2);
   assert.doesNotMatch(source, /width="18"/);
 });
 

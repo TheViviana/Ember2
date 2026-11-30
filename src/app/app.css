@@ -10,14 +10,28 @@
   font-family: var(--font-display);
 }
 
+/* 启动兜底也带棋盘语言：一枚 4×2 的格纹横条，而非发光或渐变。 */
+.boot-shell::before {
+  content: '';
+  width: calc(var(--board-square) * 4);
+  height: calc(var(--board-square) * 2);
+  margin-bottom: var(--space-xs);
+  background-image: var(--board-texture-strong);
+  background-size: calc(var(--board-square) * 2) calc(var(--board-square) * 2);
+}
+
 .boot-shell__title {
+  font-family: var(--font-serif);
+  font-weight: 600;
   font-size: var(--text-xl);
-  letter-spacing: var(--tracking-display);
+  letter-spacing: var(--tracking-wide);
 }
 
 .boot-shell__hint {
-  color: var(--ember-text-secondary);
-  font-size: var(--text-sm);
+  color: var(--ember-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-caps);
 }
 
 /* 关窗兜底提示与应用通知（CR-20261121-45 项7）：三态=基类（公共壳）+ --info/--warning/--error。

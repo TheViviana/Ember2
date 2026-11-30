@@ -32,12 +32,12 @@
 }
 
 .panel[data-open='true'] {
-  animation: ai-panel-enter 220ms var(--ease-out) both;
+  animation: ai-panel-enter var(--duration-slow) var(--ease-out) both;
 }
 
 .panel[data-open='false'] {
   pointer-events: none;
-  animation: ai-panel-exit 160ms var(--ease-out) both;
+  animation: ai-panel-exit var(--duration-fast) var(--ease-out) both;
 }
 
 .resizeHandle {
@@ -606,7 +606,7 @@
 /* §4.3：用户消息右对齐，浅色半透明底，最大宽度 78%。 */
 .chatBubbleUser {
   max-width: 78%;
-  border-radius: 10px;
+  border-radius: var(--radius-md-plus);
   background: var(--ember-bg-input);
   color: var(--ember-text-primary);
 }

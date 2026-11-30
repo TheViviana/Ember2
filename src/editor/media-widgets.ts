@@ -7,6 +7,8 @@ import { mediaUrlForPath } from '../core/media-url.ts';
 export interface MediaWidgetSpec {
   readonly kind: 'image' | 'audio' | 'video';
   readonly path: string;
+  /** 裸文件名引用的 `images/` 附件夹候选；主路径 404 时回退一次。 */
+  readonly fallbackPath: string | null;
   readonly label: string;
 }
 
@@ -26,6 +28,7 @@ export class MediaPreviewWidget extends WidgetType {
       other instanceof MediaPreviewWidget &&
       other.spec.kind === this.spec.kind &&
       other.spec.path === this.spec.path &&
+      other.spec.fallbackPath === this.spec.fallbackPath &&
       other.spec.label === this.spec.label
     );
   }
@@ -63,7 +66,18 @@ export class MediaPreviewWidget extends WidgetType {
       error.hidden = true;
       delete root.dataset.mediaError;
     };
-    media.addEventListener('error', showError);
+    let usedFallback = false;
+    const handleError = (): void => {
+      // 裸文件名引用先按文档目录加载；404 时再试同级 images/ 附件夹。
+      if (!usedFallback && this.spec.fallbackPath !== null) {
+        usedFallback = true;
+        media.setAttribute('src', mediaUrlForPath(this.spec.fallbackPath));
+        if (!(media instanceof HTMLImageElement)) media.load();
+        return;
+      }
+      showError();
+    };
+    media.addEventListener('error', handleError);
     media.addEventListener(this.spec.kind === 'image' ? 'load' : 'loadedmetadata', clearError);
 
     const label = document.createElement('span');

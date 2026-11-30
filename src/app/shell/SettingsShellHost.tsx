@@ -52,6 +52,8 @@ export interface SettingsShellHostProps {
   readonly onEntryChange: (id: string) => void;
   readonly onClose: () => void;
   readonly vaultId: string | null;
+  /** 首页徽标展示的库名（identity.root 末段），不把 ULID 暴露给用户。 */
+  readonly vaultName: string | null;
   readonly readonly: boolean;
   readonly activePath: string | null;
   readonly activeDocId: string | null;
@@ -88,6 +90,7 @@ export function SettingsShellHost({
   onEntryChange,
   onClose,
   vaultId,
+  vaultName,
   readonly,
   activePath,
   activeDocId,
@@ -200,10 +203,7 @@ export function SettingsShellHost({
     editor: FONT_BADGE[font],
     ai: aiModel === null || aiModel === '' ? '未配置' : aiModel,
     translate: translate.targetLang,
-    library:
-      vaultId === null
-        ? '未连接'
-        : (vaultId.split('/').filter((part) => part !== '').at(-1) ?? vaultId),
+    library: vaultName === null ? '未连接' : vaultName,
   };
 
   return (

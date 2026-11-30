@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   EDITOR_WINDOW_CONTENT,
-  MEDIA_LIBRARY_WINDOW_CONTENT,
+  READER_WINDOW_CONTENT,
   type WindowContentType,
 } from '../../src/windows/content-types.ts';
 import {
@@ -18,16 +18,16 @@ const NoopRenderer = (_props: WindowContentProps): null => null;
 
 void test('窗口内容类型常量：字面值保持不变', () => {
   assert.equal(EDITOR_WINDOW_CONTENT, 'editor');
-  assert.equal(MEDIA_LIBRARY_WINDOW_CONTENT, 'media-library');
+  assert.equal(READER_WINDOW_CONTENT, 'reader');
 });
 
 void test('窗口内容类型常量：可直接传给 registerWindowContent（类型通过且注册生效）', () => {
   const editorType: WindowContentType = EDITOR_WINDOW_CONTENT;
-  const mediaType: WindowContentType = MEDIA_LIBRARY_WINDOW_CONTENT;
+  const readerType: WindowContentType = READER_WINDOW_CONTENT;
 
   registerWindowContent(EDITOR_WINDOW_CONTENT, NoopRenderer);
-  registerWindowContent(MEDIA_LIBRARY_WINDOW_CONTENT, NoopRenderer);
+  registerWindowContent(READER_WINDOW_CONTENT, NoopRenderer);
 
   assert.equal(getWindowContent(editorType), NoopRenderer);
-  assert.equal(getWindowContent(mediaType), NoopRenderer);
+  assert.equal(getWindowContent(readerType), NoopRenderer);
 });

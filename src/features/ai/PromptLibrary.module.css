@@ -87,7 +87,7 @@
   overflow: hidden;
   color: var(--ember-text-muted);
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -131,7 +131,7 @@
 
 .iconBtn {
   padding: 2px 4px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 
 .iconBtn:hover,
@@ -145,7 +145,7 @@
   margin: 0;
   color: var(--ember-text-muted);
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 
 .error {

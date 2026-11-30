@@ -5,12 +5,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildMediaMenuTree } from '../../../src/app/canvas/media-menu-tree.ts';
-import type { MediaEntry } from '../../../src/features/media/media-groups.ts';
+import { buildMediaMenuTree, type MediaMenuEntry } from '../../../src/app/canvas/media-menu-tree.ts';
 import type { TreeDirNode, TreeNode } from '../../../src/app/tree/build-tree.ts';
 
-function entry(path: string, kind: MediaEntry['kind']): MediaEntry {
-  return { path, kind, bytes: 1, modifiedMs: 0 };
+function entry(path: string, kind: MediaMenuEntry['kind']): MediaMenuEntry {
+  return { path, kind };
 }
 
 /** 取第 index 组并断言是名为 name 的目录组（同时完成 TreeNode 联合收窄）。 */

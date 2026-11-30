@@ -21,7 +21,10 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, type Geometry, type Viewport } from './manager.ts';
 import { getViewport } from './use-window-manager.ts';
 import { Z_DRAG } from './layer-z.ts';
-import { EDITOR_WINDOW_CONTENT, MEDIA_LIBRARY_WINDOW_CONTENT, READER_WINDOW_CONTENT } from './content-types.ts';
+import {
+  EDITOR_WINDOW_CONTENT,
+  READER_WINDOW_CONTENT,
+} from './content-types.ts';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { DevRenderFault } from './DevRenderFault.tsx';
 import { Icon } from '../ui/icon.tsx';
@@ -41,14 +44,6 @@ const EDITOR_ICON = (
   </Icon>
 );
 
-const MEDIA_ICON = (
-  <Icon size={14}>
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <circle cx="8.5" cy="9" r="1.5" />
-    <path d="m4 17 5-5 4 4 3-3 4 4" />
-  </Icon>
-);
-
 const READER_ICON = (
   <Icon size={14}>
     <path d="M12 6.5C10.5 5 8.5 4.5 6 4.5H4v14h2c2.5 0 4.5.5 6 2 1.5-1.5 3.5-2 6-2h2v-14h-2c-2.5 0-4.5.5-6 2Z" />
@@ -58,7 +53,6 @@ const READER_ICON = (
 
 function typeIconFor(contentType: string): ReactNode {
   if (contentType === READER_WINDOW_CONTENT) return READER_ICON;
-  if (contentType === MEDIA_LIBRARY_WINDOW_CONTENT) return MEDIA_ICON;
   if (contentType === EDITOR_WINDOW_CONTENT) return EDITOR_ICON;
   return EDITOR_ICON;
 }

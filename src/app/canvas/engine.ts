@@ -388,9 +388,8 @@ export class CanvasEngine {
       readMergeInputCount: (id) => countMergeInputs(this.getDocument().nodes, this.getDocument().edges, id), readMergeOutputIsDocument: (id) => mergeOutputsToDocument(this.getDocument().nodes, this.getDocument().edges, id),
       // CR-20261120-34：内容模式渲染为只读 Markdown 预览（安全 DOM，无 raw HTML）。
       renderDocPreview: createDocPreviewRenderer(),
-      // CR-20261121-45 外标题/占位类名
+      // CR-20261121-45 外标题类名
       labelClassName: classOf('nodeLabel'),
-      placeholderClassName: classOf('nodePlaceholder'),
       // CR-20261119-12：node-layer 测量回调——engine 私有方法绑定
       measureAutoHeight: (id, h) => this.onAutoHeightMeasured(id, h),
       // CR-20261121-45 项3：文档节点「展开」→ 打开阅读浮窗（D2）
@@ -1225,6 +1224,8 @@ export class CanvasEngine {
         case 'commit':
           if (this.controller?.commit(effect.command) ?? false) {
             this.afterDocumentMutation();
+            // 棋盘语言：拖拽落定后让节点在格位里轻轻“坐实”一下。
+            this.nodes.settleNodes(effect.command.entries.map((entry) => entry.id));
           } else {
             // B2：commit=false（冲突只读等）时用文档真值回写视图，消除预览漂移。
             this.syncViewsFromDocument();

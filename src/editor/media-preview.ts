@@ -34,24 +34,28 @@ export function visibleMediaReferences(
   selections: readonly SourceRange[],
   extract: ExtractMediaPreviewReferences,
 ): MediaPreviewReference[] {
-  return extract(text)
+  return selectVisible(extract(text), text.length, selections);
+}
+
+function selectVisible(
+  references: readonly MediaPreviewReference[],
+  textLength: number,
+  selections: readonly SourceRange[],
+): MediaPreviewReference[] {
+  return references
     .filter(
       (reference) =>
         Number.isInteger(reference.from) &&
         Number.isInteger(reference.to) &&
         reference.from >= 0 &&
         reference.to > reference.from &&
-        reference.to <= text.length &&
+        reference.to <= textLength &&
         !selections.some((selection) => selectionIntersectsReference(selection, reference)),
     )
     .sort((a, b) => a.from - b.from || a.to - b.to);
 }
 
-export function buildMediaPreviewDecorations(
-  state: EditorState,
-  extract: ExtractMediaPreviewReferences,
-): DecorationSet {
-  const references = visibleMediaReferences(state.doc.toString(), state.selection.ranges, extract);
+function decorationsFor(references: readonly MediaPreviewReference[]): DecorationSet {
   return Decoration.set(
     references.map((reference) =>
       Decoration.replace({
@@ -62,14 +66,52 @@ export function buildMediaPreviewDecorations(
   );
 }
 
-/** 每个编辑器实例调用一次，创建独立 StateField，避免跨浮窗共享装饰。 */
+export function buildMediaPreviewDecorations(
+  state: EditorState,
+  extract: ExtractMediaPreviewReferences,
+): DecorationSet {
+  const references = selectVisible(
+    extract(state.doc.toString()),
+    state.doc.length,
+    state.selection.ranges,
+  );
+  return decorationsFor(references);
+}
+
+interface MediaPreviewCache {
+  readonly references: readonly MediaPreviewReference[];
+  readonly decorations: DecorationSet;
+}
+
+/**
+ * 每个编辑器实例调用一次，创建独立 StateField，避免跨浮窗共享装饰。
+ *
+ * 解析整篇 Markdown 只发生在文档变化时；纯选区事务复用引用列表，仅重新过滤，
+ * 避免拖动选择时每个指针事件都触发一次全量 mdast 解析。
+ */
 export function mediaPreviewExtension(extract: ExtractMediaPreviewReferences): Extension {
-  const field = StateField.define<DecorationSet>({
-    create: (state) => buildMediaPreviewDecorations(state, extract),
-    update: (decorations, transaction) => {
-      if (!transaction.docChanged && !transaction.selection) return decorations;
-      return buildMediaPreviewDecorations(transaction.state, extract);
+  const field = StateField.define<MediaPreviewCache>({
+    create: (state) => {
+      const references = extract(state.doc.toString());
+      return {
+        references,
+        decorations: decorationsFor(
+          selectVisible(references, state.doc.length, state.selection.ranges),
+        ),
+      };
+    },
+    update: (cache, transaction) => {
+      if (!transaction.docChanged && !transaction.selection) return cache;
+      const references = transaction.docChanged
+        ? extract(transaction.state.doc.toString())
+        : cache.references;
+      return {
+        references,
+        decorations: decorationsFor(
+          selectVisible(references, transaction.state.doc.length, transaction.state.selection.ranges),
+        ),
+      };
     },
   });
-  return [field, EditorView.decorations.from(field)];
+  return [field, EditorView.decorations.from(field, (cache) => cache.decorations)];
 }

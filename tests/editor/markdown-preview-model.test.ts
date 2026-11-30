@@ -150,3 +150,60 @@ void test('块级节点带正文偏移，供阅读模式选段定位', () => {
   assert.ok((blocks[1]?.position?.start ?? -1) > 0);
   assert.ok((blocks[1]?.position?.end ?? -1) > (blocks[1]?.position?.start ?? 0));
 });
+
+void test('文档内相对图片与嵌入 wikilink 解析为库内媒体', () => {
+  const docPath = 'notes/doc.md';
+  const rel = toPreviewBlocks(parseToMdast('![图](images/a.png)'), docPath);
+  const paragraph = rel[0];
+  assert.equal(paragraph?.kind, 'paragraph');
+  if (paragraph?.kind === 'paragraph') {
+    const media = paragraph.children[0];
+    assert.equal(media?.kind, 'media');
+    if (media?.kind === 'media') {
+      assert.equal(media.media, 'image');
+      assert.equal(media.path, 'notes/images/a.png');
+      assert.equal(media.fallbackPath, null);
+    }
+  }
+
+  const embedded = toPreviewBlocks(parseToMdast('![[images/b.png]]'), docPath);
+  const embeddedParagraph = embedded[0];
+  assert.equal(embeddedParagraph?.kind, 'paragraph');
+  if (embeddedParagraph?.kind === 'paragraph') {
+    const media = embeddedParagraph.children.find((child) => child.kind === 'media');
+    assert.ok(media !== undefined, '嵌入 wikilink 应渲染为媒体');
+    if (media?.kind === 'media') {
+      assert.equal(media.media, 'image');
+      assert.equal(media.path, 'notes/images/b.png');
+    }
+  }
+});
+
+void test('裸文件名图片给出同级 images/ 回退候选', () => {
+  const blocks = toPreviewBlocks(parseToMdast('![](59b0d132.jpg)'), 'notes/doc.md');
+  const paragraph = blocks[0];
+  assert.equal(paragraph?.kind, 'paragraph');
+  if (paragraph?.kind === 'paragraph') {
+    const media = paragraph.children[0];
+    assert.equal(media?.kind, 'media');
+    if (media?.kind === 'media') {
+      assert.equal(media.path, 'notes/59b0d132.jpg');
+      assert.equal(media.fallbackPath, 'notes/images/59b0d132.jpg');
+      assert.equal(media.label, '59b0d132.jpg');
+    }
+  }
+});
+
+void test('越界相对路径与非媒体扩展名不渲染为图片', () => {
+  const docPath = 'notes/doc.md';
+  const escaped = toPreviewBlocks(parseToMdast('![x](../../secret.png)'), docPath);
+  const escapedParagraph = escaped[0];
+  if (escapedParagraph?.kind === 'paragraph') {
+    assert.ok(escapedParagraph.children.every((child) => child.kind !== 'media'));
+  }
+  const markdown = toPreviewBlocks(parseToMdast('![x](../doc.md)'), docPath);
+  const markdownParagraph = markdown[0];
+  if (markdownParagraph?.kind === 'paragraph') {
+    assert.ok(markdownParagraph.children.every((child) => child.kind !== 'media'));
+  }
+});

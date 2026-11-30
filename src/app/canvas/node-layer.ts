@@ -194,8 +194,6 @@ export interface NodeLayerOptions {
   readonly onOpenReadMode?: (id: string) => void;
   /** CR-20261121-45 外标题：卡片外左上标注（文档=文档名/媒体=自定义名）类名；缺省 'node-label'。 */
   readonly labelClassName?: string;
-  /** CR-20261121-45 项E：空文本节点占位类名；缺省 'node-placeholder'。 */
-  readonly placeholderClassName?: string;
   /** CR-20261119-12：engine 注入的 autoH 测量回调；node-layer 读 offsetHeight 后回传。 */
   readonly measureAutoHeight?: (id: string, h: number) => void;
   /** CR-20261119-12：测试注入的 offsetHeight getter；默认 el => el.offsetHeight。 */
@@ -226,6 +224,8 @@ export interface NodeLayer {
   setAiRunning(id: string | null): void;
   /** CR-20261122-62：AI 节点短暂完成/失败态；null=清除。 */
   setAiFlash(flash: { readonly id: string; readonly kind: 'ok' | 'error' } | null): void;
+  /** 棋盘语言：节点落格后的 180ms 微回弹；只影响落定节点，不参与拖拽过程。 */
+  settleNodes(ids: readonly string[]): void;
   /** CR-20261119-12：只对指定 ids 读 offsetHeight 并回调 engine；零全量 document 扫描。 */
   measure(ids: ReadonlySet<string>): void;
   dispose(): void;
@@ -796,7 +796,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         ? ''
         : preview.failed
           ? PREVIEW_UNAVAILABLE_HINT
-          : preview.truncated
+          : preview.text.trim().length === 0 ? EMPTY_SUMMARY_TEXT : preview.truncated
             ? PREVIEW_TRUNCATED_HINT
             : preview.fromLive
               ? ''
@@ -1094,8 +1094,8 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         item.dataset.empty = 'true';
         if (parts.content.textContent !== '') parts.content.textContent = '';
         const ph = createChild('div');
-        ph.className = options.placeholderClassName ?? 'node-placeholder';
-        ph.textContent = '双击编辑';
+        ph.className = simpleClassNames.empty;
+        ph.innerHTML = `<span aria-hidden="true">${NODE_ICON_HTML.text}</span><i>双击编辑</i>`;
         parts.content.append(ph);
         placeholderEls.set(node.id, ph);
       }
@@ -1542,6 +1542,17 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       hovered = id === null ? new Set<string>() : new Set([id]);
       for (const [nodeId, item] of elements) {
         if (hovered.has(nodeId) || item.dataset.hover !== undefined) applyFlags(item, nodeId);
+      }
+    },
+    settleNodes(ids): void {
+      for (const id of ids) {
+        const item = elements.get(id);
+        if (item === undefined) continue;
+        item.dataset.settle = 'true';
+        // 动画 180ms；260ms 兜底清理，reduced-motion 下也不会残留状态。
+        window.setTimeout(() => {
+          if (item.dataset.settle === 'true') delete item.dataset.settle;
+        }, 260);
       }
     },
     setPortHighlight(ids): void {

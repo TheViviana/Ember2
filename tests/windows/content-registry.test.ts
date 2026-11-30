@@ -8,7 +8,6 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import {
   EDITOR_WINDOW_CONTENT,
-  MEDIA_LIBRARY_WINDOW_CONTENT,
   READER_WINDOW_CONTENT,
 } from '../../src/windows/content-types.ts';
 import {
@@ -22,9 +21,6 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === './panels/EditorWindow.tsx') {
       return { url: 'data:text/javascript,export function EditorWindow(){}', shortCircuit: true };
-    }
-    if (specifier === './panels/MediaLibraryWindow.tsx') {
-      return { url: 'data:text/javascript,export function MediaLibraryWindow(){}', shortCircuit: true };
     }
     if (specifier === './panels/reading/ReaderWindow.tsx') {
       return { url: 'data:text/javascript,export function ReaderWindow(){}', shortCircuit: true };
@@ -59,7 +55,6 @@ void test('内容注册表：重复注册覆盖，不抛错', () => {
 void test('CR-R6-3：内置内容显式注册，重复调用幂等', () => {
   registerBuiltInWindowContent();
   assert.notEqual(getWindowContent(EDITOR_WINDOW_CONTENT), undefined);
-  assert.notEqual(getWindowContent(MEDIA_LIBRARY_WINDOW_CONTENT), undefined);
   assert.notEqual(getWindowContent(READER_WINDOW_CONTENT), undefined);
   assert.doesNotThrow(() => registerBuiltInWindowContent());
 });

@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { createTauriWindowPort } from '../data/window-port';
+import { SplashScreen } from './chrome/SplashScreen';
 import { createCanvasCloseHooks } from './canvas/close-hooks';
 import { installCloseGuard } from './close-guard';
 import { lockAllEditors, resumeAllEditors } from './editor-lock-registry';
@@ -26,10 +27,31 @@ export function App() {
   const cancelCanvasClosing = useEmberStore((state) => state.cancelCanvasClosing);
   const [closeError, setCloseError] = useState<string | null>(null);
   const [guardError, setGuardError] = useState<string | null>(null);
+  // 开屏：每次进程启动播放一次；至少播完主镜头，再淡出到主界面或错误态。
+  const [splashMinElapsed, setSplashMinElapsed] = useState(false);
+  const [splashLeaving, setSplashLeaving] = useState(false);
+  const [splashGone, setSplashGone] = useState(false);
 
   useEffect(() => {
     void start();
   }, [start]);
+
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = window.setTimeout(
+      () => setSplashMinElapsed(true),
+      reduced ? 700 : 2600,
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const bootSettled = status === 'failed' || (status === 'ready' && identity !== null);
+  useEffect(() => {
+    if (!bootSettled || !splashMinElapsed || splashLeaving) return;
+    setSplashLeaving(true);
+    const timer = window.setTimeout(() => setSplashGone(true), 560);
+    return () => window.clearTimeout(timer);
+  }, [bootSettled, splashMinElapsed, splashLeaving]);
 
   // 拦截关窗：flush 成功后才能放行；监听注册失败必须持久提示，不能静默。
   useEffect(() => {
@@ -83,5 +105,10 @@ export function App() {
     );
 
   // 关窗 flush 提示已迁入 WindowLayer 的 #toast-layer（由 AppShell 组装 notices 注入）。
-  return <>{content}</>;
+  return (
+    <>
+      {content}
+      {splashGone ? null : <SplashScreen leaving={splashLeaving} />}
+    </>
+  );
 }

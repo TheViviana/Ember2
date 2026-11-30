@@ -43,7 +43,8 @@ export function applyThemePreference(preference: ThemePreference): void {
   const root = document.documentElement;
   if (preference === 'system') delete root.dataset.theme;
   else root.dataset.theme = preference;
-  /* 切换助推（theme-v1.1.md §7-8）：切换瞬间开短窗颜色过渡，260ms 后摘除，不常驻全局 transition */
-  root.classList.add('theme-transition');
-  window.setTimeout(() => root.classList.remove('theme-transition'), 260);
+  /* 切换助推：短窗颜色过渡 + 一道斜向扫光；结束后摘除，不常驻全局 transition。 */
+  root.classList.add('theme-transition', 'theme-sweep');
+  window.setTimeout(() => root.classList.remove('theme-transition'), 360);
+  window.setTimeout(() => root.classList.remove('theme-sweep'), 700);
 }

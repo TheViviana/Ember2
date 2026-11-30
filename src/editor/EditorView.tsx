@@ -15,23 +15,10 @@ import type { ReactNode } from 'react';
 import { markdown } from '@codemirror/lang-markdown';
 import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state';
 import { basicSetup, EditorView as CodeMirrorView } from 'codemirror';
-import {
-  EDITOR_DND_FALLBACK_MIME,
-  EDITOR_DND_MIME,
-  coordinateEditorDrop,
-  planEditorDrop,
-  planEditorInboxDrop,
-  readEditorInboxDropDetail,
-  serializeTextPayload,
-  type EditorMediaReadResult,
-  type EditorNoticeTone,
-} from './drop.ts';
-import {
-  conflictAction,
-  shouldApplyExternal,
-  shouldWriteBack,
-} from './sync.ts';
+import { EDITOR_DND_FALLBACK_MIME, EDITOR_DND_MIME, coordinateEditorDrop, planEditorDrop, planEditorInboxDrop, readEditorInboxDropDetail, serializeTextPayload, type EditorMediaReadResult, type EditorNoticeTone } from './drop.ts';
+import { conflictAction, shouldApplyExternal, shouldWriteBack } from './sync.ts';
 import { mediaPreviewExtension } from './media-preview.ts';
+import { createDebouncer } from './selection-menu.ts';
 import { search } from '@codemirror/search';
 import { frontmatterConceal } from './frontmatter-conceal.ts';
 import { livePreviewExtension } from './live-preview.ts';
@@ -182,6 +169,11 @@ export function EditorView({
   const onReadyRef = useRef(onReady);
   const onNoticeRef = useRef(onNotice);
   const onModeRequestConsumedRef = useRef(onModeRequestConsumed);
+  // 行内媒体预览按当前文档目录解析；扩展只建一次，用 ref 跟随文档切换。
+  const docPathRef = useRef(doc?.path ?? '');
+  useEffect(() => { docPathRef.current = doc?.path ?? ''; }, [doc?.path]);
+  // 选区动作浮层不跟随每个指针事件；停顿后再计算位置与文本。
+  const selectionMenuDebounceRef = useRef(createDebouncer());
   const [resolving, setResolving] = useState<EditorConflictChoice | null>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
   /** 源码/阅读与专注正交；阅读模式不卸载 CodeMirror。 */
@@ -233,6 +225,7 @@ export function EditorView({
   reportAiSelectionRef.current = reportCodeMirrorSelection;
 
   useEffect(() => subscribeGutterVisible(setGutterVisible), []);
+  useEffect(() => () => selectionMenuDebounceRef.current.cancel(), []);
 
   // 文章大纲：标题直接从源文本提取（编辑/阅读共用），编辑模式另给 CodeMirror 定位能力。
   const articleText = doc?.text ?? '';
@@ -302,12 +295,12 @@ export function EditorView({
       markdown(),
       frontmatterConceal,
       livePreviewExtension(),
-      mediaPreviewExtension(readMediaReferences),
+      mediaPreviewExtension((text) => readMediaReferences(text, docPathRef.current || undefined)),
       search({ top: true }),
       hostPasteExtension(() => hostRef.current, () => onNoticeRef.current),
       CodeMirrorView.lineWrapping,
       CodeMirrorView.updateListener.of((update) => {
-        if (update.selectionSet) reportAiSelectionRef.current?.(update.view);
+        if (update.selectionSet) selectionMenuDebounceRef.current(() => reportAiSelectionRef.current?.(update.view));
         const external = update.transactions.some(
           (transaction) => transaction.annotation(externalUpdate) === true,
         );
@@ -549,21 +542,27 @@ export function EditorView({
       if (aiRunnerRef.current === undefined) return;
       const selection = window.getSelection();
       if (selection === null || selection.isCollapsed || selection.rangeCount === 0) {
+        selectionMenuDebounceRef.current.cancel();
         setAiMenu(null);
         return;
       }
-      const range = selection.getRangeAt(0);
-      const body = bodyRef.current;
-      if (body === null || !body.contains(range.commonAncestorContainer)) return;
-      const text = selection.toString();
-      if (text.trim() === '') {
-        setAiMenu(null);
-        return;
-      }
-      const rect = range.getBoundingClientRect();
-      // 阅读态的选区无法可靠映射回源码，替换时按唯一原文定位。
-      aiRangeRef.current = { from: -1, to: -1, text };
-      setAiMenu({ left: rect.left, top: rect.bottom + 8 });
+      // 拖动选择时只记一次，停下后再读取文本与矩形，避免每帧 toString/布局。
+      selectionMenuDebounceRef.current(() => {
+        const current = window.getSelection();
+        if (current === null || current.isCollapsed || current.rangeCount === 0) return;
+        const range = current.getRangeAt(0);
+        const body = bodyRef.current;
+        if (body === null || !body.contains(range.commonAncestorContainer)) return;
+        const text = current.toString();
+        if (text.trim() === '') {
+          setAiMenu(null);
+          return;
+        }
+        const rect = range.getBoundingClientRect();
+        // 阅读态的选区无法可靠映射回源码，替换时按唯一原文定位。
+        aiRangeRef.current = { from: -1, to: -1, text };
+        setAiMenu({ left: rect.left, top: rect.bottom + 8 });
+      });
     };
     document.addEventListener('selectionchange', onSelectionChange);
     return () => document.removeEventListener('selectionchange', onSelectionChange);
@@ -769,7 +768,7 @@ export function EditorView({
             getLineTop={outlineLineTop}
           />
         ) : null}
-        {loadState === 'ready' && doc !== null && !chromeHidden ? (
+        {loadState === 'ready' && doc !== null && !chromeHidden && mode !== 'read' ? (
           <span
             className={`${styles.phaseChip} ${PHASE_CLASS[savePhase]}`}
             role="status"

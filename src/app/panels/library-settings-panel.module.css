@@ -6,6 +6,38 @@
   gap: var(--space-md);
 }
 
+/* 浏览入口：左侧浮窗 / 底部知识库，可同时开启，至少保留一个。 */
+.surfaces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  padding-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--ember-divider);
+  color: var(--ember-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.surfacesTitle {
+  color: var(--ember-text-muted);
+}
+
+.surfaceOption {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  cursor: pointer;
+}
+
+.surfaceOption input {
+  margin: 0;
+}
+
+.surfacesHint {
+  margin-left: auto;
+  color: var(--ember-text-muted);
+}
+
 .tabs {
   display: flex;
   gap: var(--space-xs);
@@ -145,6 +177,15 @@
 .media {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
   min-height: 0;
   overflow: auto;
+}
+
+.mediaHint {
+  margin: 0;
+  color: var(--ember-text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
 }

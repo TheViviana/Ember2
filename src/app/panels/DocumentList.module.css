@@ -245,11 +245,6 @@
   color: var(--ember-text-primary);
 }
 
-.canvasAddPlus {
-  font-size: var(--text-sm);
-  line-height: 1;
-}
-
 .canvasItem {
   min-width: 0;
 }
@@ -281,14 +276,17 @@
   cursor: default;
 }
 
+/* 选中反馈用棋盘微纹理，不用火焰色：格色是中性纸张语义。 */
 .canvasRowActive {
   position: relative;
   border-color: transparent;
-  background: var(--ember-bg-selected);
+  background-color: var(--ember-tree-selected-bg);
+  background-image: var(--board-texture);
+  background-size: calc(var(--board-square) * 2) calc(var(--board-square) * 2);
   color: var(--ember-text-primary);
 }
 
-/* 选中指示条：左侧 2px×16px primary（与文档树行同规格） */
+/* 选中指示条：左侧 2px×16px 中性墨色（与文档树行同规格）。 */
 .canvasRowActive::before {
   content: '';
   position: absolute;
@@ -298,7 +296,7 @@
   height: var(--space-lg);
   transform: translateY(-50%);
   border-radius: var(--radius-full);
-  background: var(--ember-primary);
+  background: var(--ember-text-muted);
 }
 
 .canvasName {
@@ -345,10 +343,14 @@
   text-align: center;
 }
 
+/* 空状态：2×2 棋盘格标记，只在这里露出棋盘语言。 */
 .emptyMark {
-  width: var(--space-lg);
-  height: 1px;
-  background: var(--ember-border-strong);
+  width: calc(var(--board-square) * 3);
+  height: calc(var(--board-square) * 3);
+  border: 1px solid var(--ember-border);
+  border-radius: var(--radius-xs);
+  background-image: var(--board-texture-strong);
+  background-size: calc(var(--board-square) * 2) calc(var(--board-square) * 2);
 }
 
 .emptyTitle {
@@ -373,6 +375,9 @@
 }
 
 .emptyAction {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
   padding: var(--space-xs) var(--space-md);
   border: 1px solid var(--ember-border);
   border-radius: var(--radius-sm);

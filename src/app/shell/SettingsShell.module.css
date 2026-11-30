@@ -31,7 +31,7 @@
   height: 100%;
   overflow: hidden;
   border-left: var(--ember-hairline) solid var(--settings-border);
-  border-radius: 18px 0 0 18px;
+  border-radius: var(--ember-window-radius) 0 0 var(--ember-window-radius);
   background: var(--settings-paper);
   color: var(--settings-text);
   box-shadow: var(--settings-sidebar-shadow);
@@ -61,7 +61,7 @@
   margin: 0;
   color: var(--settings-text);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
@@ -70,7 +70,7 @@
   overflow: hidden;
   color: var(--settings-text-muted);
   font-family: var(--font-body);
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   line-height: var(--leading-normal);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -85,10 +85,10 @@
   height: 26px;
   padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--settings-text-secondary);
-  font-size: 15px;
+  font-size: var(--text-lg);
   line-height: 1;
   cursor: pointer;
   transition:
@@ -153,14 +153,14 @@
   text-transform: uppercase;
 }
 
-/* 与详情页卡片标题同一识别符号：短橙色竖线。 */
+/* 与详情页卡片标题同一识别符号：中性短竖线，不使用火焰强调色。 */
 .groupLabel::before {
   content: '';
   flex: 0 0 auto;
   width: 2px;
   height: 10px;
   border-radius: var(--radius-full);
-  background: var(--settings-active-text);
+  background: var(--settings-text-muted);
 }
 
 .row {
@@ -170,7 +170,7 @@
   width: 100%;
   padding: 9px 10px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md-plus);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -205,7 +205,7 @@
   overflow: hidden;
   color: var(--settings-text-muted);
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: var(--leading-normal);
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -220,14 +220,14 @@
 }
 
 .rowBadge {
-  max-width: 7.5rem;
+  max-width: 9rem;
   overflow: hidden;
   padding: 1px 6px;
   border: 1px solid var(--settings-border);
   border-radius: var(--radius-full);
   color: var(--settings-text-muted);
   font-family: var(--font-body);
-  font-size: 10.5px;
+  font-size: var(--text-2xs);
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -254,7 +254,7 @@
   background: var(--settings-paper);
   color: var(--settings-text);
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .searchInput:focus {
@@ -272,7 +272,7 @@
 .recentLabel {
   color: var(--settings-text-muted);
   font-family: var(--font-body);
-  font-size: 10.5px;
+  font-size: var(--text-2xs);
   letter-spacing: var(--tracking-caps);
 }
 
@@ -289,7 +289,7 @@
   background: var(--settings-paper);
   color: var(--settings-text);
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: var(--text-xs);
   cursor: pointer;
 }
 
@@ -305,7 +305,7 @@
   padding: var(--space-xl) var(--space-md);
   color: var(--settings-text-muted);
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .searchEmpty p {
@@ -317,7 +317,7 @@
   background: transparent;
   color: var(--settings-active-text);
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 

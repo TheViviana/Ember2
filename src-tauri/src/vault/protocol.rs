@@ -1,4 +1,5 @@
-//! `media://` 只读协议：仅暴露库内 `media/`，支持单段 Range。
+//! `media://` 只读协议：默认暴露库内 `media/`；另放行库内任意图片/音视频资产
+//! （支持 .md 文档引用同目录图片）。文本/文档正文（如 `.md`）仍拒绝。支持单段 Range。
 
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
@@ -57,7 +58,7 @@ fn respond_with_cap(root: &Path, request: &Request<Vec<u8>>, cap: u64) -> Respon
     let Some(rel) = percent_decode(raw) else {
         return cors_empty(StatusCode::BAD_REQUEST, allowed_origin);
     };
-    if !rel.starts_with("media/") {
+    if !rel.starts_with("media/") && !is_media_asset_path(&rel) {
         return cors_empty(StatusCode::FORBIDDEN, allowed_origin);
     }
     let path = match paths::resolve(root, &rel) {
@@ -216,6 +217,23 @@ fn hex_value(byte: u8) -> Option<u8> {
         b'A'..=b'F' => Some(byte - b'A' + 10),
         _ => None,
     }
+}
+
+/// 库内非 `media/` 路径是否属于可安全直出的媒体资产（图片/音频/视频）。
+/// 只按扩展名放行；`.md`、`.json` 等文本/数据文件仍返回 false。
+fn is_media_asset_path(rel: &str) -> bool {
+    matches!(
+        Path::new(rel)
+            .extension()
+            .and_then(|value| value.to_str())
+            .map(|value| value.to_ascii_lowercase())
+            .as_deref(),
+        Some(
+            "png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "heic" | "heif"
+                | "mp3" | "wav" | "flac" | "m4a" | "ogg"
+                | "mp4" | "mov" | "m4v" | "webm"
+        )
+    )
 }
 
 fn content_type(path: &Path) -> &'static str {
@@ -397,6 +415,16 @@ mod tests {
 
         let escaped = respond(root, &request("media://localhost/secret.md", None));
         assert_eq!(escaped.status(), StatusCode::FORBIDDEN);
+
+        // 2026-11-30：.md 文档可引用 media/ 之外的库内图片；文本文件仍拒绝。
+        seed(root.join("notes/images/cat.png"), b"pngdata");
+        let doc_image = respond(
+            root,
+            &request("media://localhost/notes/images/cat.png", None),
+        );
+        assert_eq!(doc_image.status(), StatusCode::OK);
+        assert_eq!(doc_image.body(), b"pngdata");
+        assert_eq!(doc_image.headers()[header::CONTENT_TYPE], "image/png");
 
         let traversal = respond(
             root,

@@ -15,6 +15,7 @@ const image: MediaPreviewReference = {
   to: 30,
   kind: 'image',
   path: 'media/image/a b.png',
+  fallbackPath: null,
   label: 'a b.png',
 };
 
@@ -52,7 +53,22 @@ void test('decoration 随正文和选区更新，不产生文档事务', () => {
   assert.equal(state.doc.toString(), text);
 });
 
-void test('非法 range 被忽略且输出有序', () => {
+void test('纯选区事务复用解析结果，文档变化才重新解析', () => {
+  let calls = 0;
+  const extension = mediaPreviewExtension(() => {
+    calls += 1;
+    return [image];
+  });
+  let state = EditorState.create({ doc: 'x'.repeat(40), extensions: [extension] });
+  assert.equal(calls, 1);
+  state = state.update({ selection: EditorSelection.cursor(4) }).state;
+  assert.equal(calls, 1);
+  state = state.update({ changes: { from: 0, insert: 'x' } }).state;
+  assert.equal(calls, 2);
+  assert.equal(state.doc.length, 41);
+});
+
+void test('合法 range 与非法 range 被忽略且输出有序', () => {
   const refs = visibleMediaReferences('x'.repeat(20), [], () => [
     { ...image, from: 8, to: 12 },
     { ...image, from: -1, to: 4 },
@@ -136,6 +152,7 @@ void test('widget 使用库内 URL，加载错误可见，destroy 停止并释�
     const widget = new MediaPreviewWidget({
       kind: 'audio',
       path: 'media/audio/a b.mp3',
+      fallbackPath: null,
       label: 'a b.mp3',
     });
     const root = widget.toDOM() as unknown as FakeElement;
@@ -154,6 +171,26 @@ void test('widget 使用库内 URL，加载错误可见，destroy 停止并释�
     assert.equal(media.pauseCalls, 1);
     assert.equal(media.loadCalls, 1);
     assert.equal(media.attributes.has('src'), false);
+  });
+});
+
+void test('裸文件名 widget 首次 404 回退到 images/ 候选', () => {
+  withFakeDom(() => {
+    const widget = new MediaPreviewWidget({
+      kind: 'image',
+      path: 'notes/59b0.jpg',
+      fallbackPath: 'notes/images/59b0.jpg',
+      label: '59b0.jpg',
+    });
+    const root = widget.toDOM() as unknown as FakeElement;
+    const media = root.children[0]!;
+    const error = root.children[2]!;
+    assert.equal(media.attributes.get('src'), 'media://localhost/notes/59b0.jpg');
+    media.emit('error');
+    assert.equal(media.attributes.get('src'), 'media://localhost/notes/images/59b0.jpg');
+    assert.equal(error.hidden, true);
+    media.emit('error');
+    assert.equal(error.hidden, false);
   });
 });
 

@@ -12,14 +12,14 @@
   letter-spacing: var(--tracking-caps);
 }
 
-/* 与左栏分组文字同一识别符号：短橙色竖线。 */
+/* 与左栏分组文字同一识别符号：中性短竖线，只做分组识别，不使用火焰强调色。 */
 .groupLabel::before {
   content: '';
   flex: 0 0 auto;
   width: 2px;
   height: 10px;
   border-radius: var(--radius-full);
-  background: var(--settings-active-text);
+  background: var(--settings-text-muted);
 }
 
 .card {

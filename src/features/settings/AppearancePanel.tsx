@@ -1,15 +1,10 @@
 /**
- * 设置壳「外观」页：主题三选 + 动态背景三档。
+ * 设置壳「外观」页：主题三选（白格/黑格/跟随系统）+ EPUB 字号。
  *
  * 不含宿主 / 遮罩 / 标题 / 关闭按钮，外框由 SettingsShell 提供。
  */
 import { useState } from 'react';
 import { applyThemePreference, readThemePreference, type ThemePreference } from './appearance.ts';
-import {
-  readAmbientMotionPreference,
-  writeAmbientMotionPreference,
-  type AmbientMotionPreference,
-} from './ambient-motion.ts';
 import {
   EPUB_FONT_SIZES,
   readEpubFontSize,
@@ -25,20 +20,8 @@ const OPTIONS: ReadonlyArray<{ readonly value: ThemePreference; readonly label: 
   { value: 'dark', label: '深色' },
 ];
 
-const AMBIENT_OPTIONS: ReadonlyArray<{
-  readonly value: AmbientMotionPreference;
-  readonly label: string;
-}> = [
-  { value: 'off', label: '关闭' },
-  { value: 'static', label: '静态' },
-  { value: 'dynamic', label: '动态' },
-];
-
 export function AppearanceSettingsBody() {
   const [preference, setPreference] = useState<ThemePreference>(() => readThemePreference());
-  const [ambient, setAmbient] = useState<AmbientMotionPreference>(() =>
-    readAmbientMotionPreference(),
-  );
   const [fontSize, setFontSize] = useState<number>(() => readEpubFontSize());
 
   const savedFlash = useSavedFlash();
@@ -46,12 +29,6 @@ export function AppearanceSettingsBody() {
   const select = (value: ThemePreference): void => {
     setPreference(value);
     applyThemePreference(value);
-    savedFlash.flash();
-  };
-
-  const selectAmbient = (value: AmbientMotionPreference): void => {
-    setAmbient(value);
-    writeAmbientMotionPreference(value);
     savedFlash.flash();
   };
 
@@ -89,7 +66,7 @@ export function AppearanceSettingsBody() {
           ))}
         </div>
         <p className={styles.hint}>
-          「跟随系统」时主题随 macOS 外观自动切换；手动选择立即生效并记住偏好。
+          「跟随系统」时主题随 macOS 外观自动切换。浅色为白格暖纸，深色为黑格暖墨；手动切换走斜向扫光过渡，并记住偏好。
         </p>
       </section>
 
@@ -114,27 +91,6 @@ export function AppearanceSettingsBody() {
         </p>
       </section>
 
-      <section className={shared.card}>
-        <h3 className={shared.groupLabel}>动态背景</h3>
-        <div className={styles.segmented} role="radiogroup" aria-label="动态背景">
-          {AMBIENT_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={ambient === option.value}
-              className={`${styles.option} ${ambient === option.value ? styles.optionActive : ''}`}
-              onClick={() => selectAmbient(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <p className={styles.hint}>
-          「动态」会跟随画布上选中的图片节点缓慢换色；关闭后仍保留底色、点阵、暗角与颗粒。
-          系统开启「减少动态效果」时自动按静态显示。
-        </p>
-      </section>
       <p className={shared.saved} role="status" aria-live="polite">
         {savedFlash.visible ? '已保存' : ''}
       </p>

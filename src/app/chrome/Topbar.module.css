@@ -145,7 +145,7 @@
   color: var(--ember-text-primary);
 }
 
-/* 悬停 350ms 后浮现：第一行名称，第二行快捷键；宽度上限 220px。 */
+/* 悬停 var(--duration-ambient) 后浮现：第一行名称，第二行快捷键；宽度上限 220px。 */
 .tooltip {
   position: absolute;
   top: calc(100% + 6px);
@@ -180,7 +180,7 @@
 .tooltipShortcut {
   color: var(--ember-text-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 400;
 }
 
@@ -189,7 +189,7 @@
   opacity: 1;
   visibility: visible;
   transform: translate(-50%, 0);
-  transition-delay: 350ms, 350ms, 350ms;
+  transition-delay: var(--duration-ambient), var(--duration-ambient), var(--duration-ambient);
 }
 
 /* 最右侧设置按钮的提示向左对齐，避免超出窗口。 */

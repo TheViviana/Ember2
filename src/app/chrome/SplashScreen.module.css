@@ -1,0 +1,310 @@
+/* 开屏动画：棋盘推进 + 火焰扫盘 + 余烬字标。只引用 token，无裸色值。 */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-splash);
+  overflow: hidden;
+  background: var(--ember-canvas-base);
+  color: var(--ember-text-primary);
+  pointer-events: auto;
+  transition: opacity 520ms var(--ease-out);
+}
+
+.splash[data-leaving='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  perspective: 900px;
+  perspective-origin: 50% 42%;
+}
+
+/* 棋盘平面：从高角度俯瞰推近到低角度贴地。 */
+.board {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 140vmax;
+  height: 140vmax;
+  margin-left: -70vmax;
+  margin-top: -70vmax;
+  border: 1px solid var(--ember-border);
+  animation: board-descend 2800ms var(--ease-cinematic) both;
+}
+
+.squares {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-conic-gradient(
+    var(--ember-square-light) 0% 25%,
+    var(--ember-square-dark) 0% 50%
+  );
+  background-size: calc(var(--board-square) * 16) calc(var(--board-square) * 16);
+}
+
+/* 火焰从右下角烧过棋盘；两层径向色：外焰 + 亮核。
+   放在视口坐标而非棋盘平面，避免透视把火源推到画面外。 */
+.burn {
+  position: absolute;
+  inset: 0;
+  /* 拉长的斜向火线：一条由亮核 + 外焰组成的燃烧前沿，而不是圆形光斑。 */
+  background-image:
+    radial-gradient(
+      24% 8% at 50% 50%,
+      var(--ember-flame-bright) 0%,
+      var(--ember-flame) 34%,
+      transparent 78%
+    ),
+    radial-gradient(
+      46% 18% at 50% 50%,
+      var(--ember-flame) 0%,
+      var(--ember-flame-veil) 42%,
+      transparent 78%
+    );
+  filter: blur(var(--ember-splash-burn-blur));
+  opacity: 0;
+  animation: burn-sweep 2800ms var(--ease-out) both;
+  pointer-events: none;
+}
+
+.embers {
+  position: absolute;
+  inset: 0;
+}
+
+/* 余烬：同一条上浮路径，靠尺寸 / 时长 / 延迟的差异制造物理随机感；
+   不做逐粒自定义变量，保持 CSS 静态可审计。 */
+.embers span {
+  position: absolute;
+  width: calc(var(--board-square) * 0.375);
+  height: calc(var(--board-square) * 0.375);
+  background: var(--ember-flame-bright);
+  opacity: 0;
+  animation: ember-rise 1600ms var(--ease-out) both;
+}
+
+.embers span:nth-child(1) {
+  left: 72%;
+  top: 84%;
+  width: calc(var(--board-square) * 0.625);
+  height: calc(var(--board-square) * 0.625);
+  animation-delay: 900ms;
+  animation-duration: 2100ms;
+}
+
+.embers span:nth-child(2) {
+  left: 78%;
+  top: 76%;
+  animation-delay: 1080ms;
+  animation-duration: 1500ms;
+}
+
+.embers span:nth-child(3) {
+  left: 84%;
+  top: 82%;
+  width: calc(var(--board-square) * 0.5);
+  height: calc(var(--board-square) * 0.5);
+  animation-delay: 1240ms;
+  animation-duration: 1800ms;
+}
+
+.embers span:nth-child(4) {
+  left: 68%;
+  top: 72%;
+  width: calc(var(--board-square) * 0.75);
+  height: calc(var(--board-square) * 0.75);
+  animation-delay: 1420ms;
+  animation-duration: 2300ms;
+}
+
+.embers span:nth-child(5) {
+  left: 88%;
+  top: 68%;
+  animation-delay: 1560ms;
+  animation-duration: 1400ms;
+}
+
+.embers span:nth-child(6) {
+  left: 62%;
+  top: 88%;
+  width: calc(var(--board-square) * 0.5);
+  height: calc(var(--board-square) * 0.5);
+  animation-delay: 1680ms;
+  animation-duration: 1900ms;
+}
+
+/* 远处扬尘：让棋盘远端淡出，读成有纵深的桌面而不是墙纸。 */
+.horizon {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--ember-canvas-base) 0%,
+    transparent 30%
+  );
+  pointer-events: none;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      82% 74% at 50% 46%,
+      transparent 34%,
+      var(--ember-splash-scrim) 100%
+    ),
+    linear-gradient(180deg, transparent 58%, var(--ember-splash-scrim) 100%);
+  pointer-events: none;
+}
+
+/* 余烬中浮现的字标：衬线字 + 火焰色的「2」+ 棋盘格横线。 */
+.wordmark {
+  position: absolute;
+  left: 50%;
+  bottom: 16%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  transform: translateX(-50%);
+  animation: wordmark-rise 1000ms 1350ms var(--ease-out) both;
+}
+
+.word {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: calc(var(--text-display) * 1.4);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ember-text-primary);
+}
+
+.wordTwo {
+  margin-left: 0.06em;
+  font-size: 0.58em;
+  font-weight: 500;
+  vertical-align: super;
+  color: var(--ember-flame);
+}
+
+.rule {
+  width: calc(var(--space-3xl) * 2);
+  height: var(--board-square);
+  background-image: var(--board-texture-strong);
+  background-size: calc(var(--board-square) * 2) calc(var(--board-square) * 2);
+}
+
+.tagline {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-display);
+  /* muted 在浅色纸上只有 2.87:1；字标落款改用 secondary（5.42:1 / 7.62:1）。 */
+  color: var(--ember-text-secondary);
+}
+
+@keyframes board-descend {
+  from {
+    transform: rotateX(62deg) translate3d(0, 14%, 0) scale(1.5);
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  to {
+    transform: rotateX(16deg) translate3d(0, -4%, 0) scale(1.02);
+    opacity: 1;
+  }
+}
+
+@keyframes burn-sweep {
+  0% {
+    transform: translate3d(46%, 46%, 0) rotate(-32deg) scale(0.7);
+    opacity: 0;
+  }
+
+  16% {
+    opacity: 0.95;
+  }
+
+  55% {
+    opacity: 0.8;
+  }
+
+  to {
+    transform: translate3d(-46%, -46%, 0) rotate(-32deg) scale(1.05);
+    opacity: 0;
+  }
+}
+
+@keyframes ember-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0;
+  }
+
+  24% {
+    opacity: 1;
+  }
+
+  to {
+    transform: translate3d(
+        calc(var(--board-square) * -1.5),
+        calc(var(--board-square) * -4),
+        0
+      )
+      scale(0.35)
+      rotate(35deg);
+    opacity: 0;
+  }
+}
+
+@keyframes wordmark-rise {
+  from {
+    transform: translate(-50%, var(--space-md));
+    opacity: 0;
+    filter: blur(var(--ember-splash-blur));
+  }
+
+  to {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board {
+    animation: none;
+    transform: rotateX(16deg) translate3d(0, -4%, 0) scale(1.02);
+  }
+
+  .burn {
+    animation: none;
+    transform: scale(1.4);
+    opacity: 0.45;
+  }
+
+  .embers span {
+    animation: none;
+    opacity: 0.6;
+  }
+
+  .wordmark {
+    animation: none;
+    transform: translateX(-50%);
+    opacity: 1;
+    filter: none;
+  }
+
+  .splash {
+    transition-duration: var(--duration-fast);
+  }
+}

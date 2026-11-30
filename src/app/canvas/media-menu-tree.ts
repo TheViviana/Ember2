@@ -6,14 +6,20 @@
  * 文章不在媒体库菜单出现，PDF/HTML 以文件名平铺）。
  */
 import { fileNameFromPath } from '../dnd/finder-paths.ts';
-import type { MediaEntry } from '../../features/media/media-groups.ts';
+import type { MediaEntryDto } from '../../types/ipc.ts';
 import type { TreeNode } from '../tree/build-tree.ts';
+
+/** 菜单树只关心路径与类型，兼容 media_list 的完整条目。 */
+export interface MediaMenuEntry {
+  readonly path: string;
+  readonly kind: MediaEntryDto['kind'];
+}
 
 const EMPTY_SENTINEL_SUFFIX = '__empty__';
 
 function group(
-  entries: readonly MediaEntry[],
-  kind: MediaEntry['kind'],
+  entries: readonly MediaMenuEntry[],
+  kind: MediaMenuEntry['kind'],
   name: string,
   path: string,
 ): readonly TreeNode[] {
@@ -35,7 +41,7 @@ function group(
   ];
 }
 
-export function buildMediaMenuTree(entries: readonly MediaEntry[]): readonly TreeNode[] {
+export function buildMediaMenuTree(entries: readonly MediaMenuEntry[]): readonly TreeNode[] {
   return [
     ...group(entries, 'image', '图像', '__media_image__'),
     ...group(entries, 'audio', '音频', '__media_audio__'),

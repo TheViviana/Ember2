@@ -39,6 +39,11 @@ void test('computeDefaultGeometry：editor 默认 720×480 + 默认位置 + 钳�
   assert.deepEqual(g, { x: 140, y: 120, width: 720, height: 480 });
 });
 
+void test('computeDefaultGeometry：知识库默认 1040×680（宽幅双栏）', () => {
+  const g = computeDefaultGeometry('knowledge', { width: 1400, height: 900 });
+  assert.deepEqual(g, { x: 180, y: 65, width: 1040, height: 680 });
+});
+
 void test('T5 尺寸钳制：低于最小尺寸抬到 MIN_W/MIN_H', () => {
   const g = clampGeometry({ x: 50, y: 50, width: 200, height: 150 }, VP);
   assert.equal(g.width, MIN_WINDOW_WIDTH);

@@ -1,5 +1,6 @@
 /* CR-20261121-56：目录行紧凑化（26px 行高 / 13px 字号 / 图标-文字 8px 间距） */
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -15,6 +16,28 @@
   font-size: var(--text-md);
   text-align: left;
   cursor: pointer;
+  --tree-depth: 0;
+}
+
+/* 侧栏缩进：文件行在缩进槽里放一枚极小的棋盘格坐标点，代替装饰线。
+   文件夹行已有展开箭头与文件夹图标，不再叠加，避免骨架噪声。 */
+.row[data-kind='file']::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(var(--space-sm) + var(--tree-depth) * var(--space-md) - var(--space-sm));
+  width: calc(var(--board-square) * 0.75);
+  height: calc(var(--board-square) * 0.75);
+  transform: translateY(-50%);
+  border: 1px solid var(--ember-border);
+  border-radius: var(--radius-xs);
+  background-image: var(--board-texture-strong);
+  background-size: calc(var(--board-square) * 0.75) calc(var(--board-square) * 0.75);
+  opacity: 0.75;
+}
+
+.row.indent0::before {
+  content: none;
 }
 
 .row:hover {
@@ -33,9 +56,11 @@
   cursor: default;
 }
 
-/* CR-20261121-56：选中行=整行极淡底色 + 6px 圆角（撤 2px 白色竖条，用户裁定） */
+/* 选中行 = 极淡底 + 棋盘微纹理；格色保持中性，火焰不参与选中语义。 */
 .rowActive {
-  background: var(--ember-tree-selected-bg);
+  background-color: var(--ember-tree-selected-bg);
+  background-image: var(--board-texture);
+  background-size: calc(var(--board-square) * 2) calc(var(--board-square) * 2);
   color: var(--ember-text-primary);
 }
 
@@ -109,42 +134,52 @@
 
 /* 深度缩进：避免内联几何样式，全部用 token 计算，最深显示到第 10 层。 */
 .indent0 {
+  --tree-depth: 0;
   padding-left: var(--space-sm);
 }
 
 .indent1 {
+  --tree-depth: 1;
   padding-left: calc(var(--space-sm) + var(--space-md));
 }
 
 .indent2 {
+  --tree-depth: 2;
   padding-left: calc(var(--space-sm) + var(--space-md) * 2);
 }
 
 .indent3 {
+  --tree-depth: 3;
   padding-left: calc(var(--space-sm) + var(--space-md) * 3);
 }
 
 .indent4 {
+  --tree-depth: 4;
   padding-left: calc(var(--space-sm) + var(--space-md) * 4);
 }
 
 .indent5 {
+  --tree-depth: 5;
   padding-left: calc(var(--space-sm) + var(--space-md) * 5);
 }
 
 .indent6 {
+  --tree-depth: 6;
   padding-left: calc(var(--space-sm) + var(--space-md) * 6);
 }
 
 .indent7 {
+  --tree-depth: 7;
   padding-left: calc(var(--space-sm) + var(--space-md) * 7);
 }
 
 .indent8 {
+  --tree-depth: 8;
   padding-left: calc(var(--space-sm) + var(--space-md) * 8);
 }
 
 .indent9 {
+  --tree-depth: 9;
   padding-left: calc(var(--space-sm) + var(--space-md) * 9);
 }
 
