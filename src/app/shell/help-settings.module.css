@@ -1,0 +1,116 @@
+/* 帮助页：沿用设置壳的暖纸卡片与中性色，不引入火焰强调。 */
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+/* 标语：面板标题下第一行，小字号中性色，不抢正文层级。 */
+.tagline {
+  margin: 0;
+  color: var(--settings-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  letter-spacing: 0.02em;
+  line-height: var(--leading-normal);
+}
+
+.text,
+.note {
+  margin: 0;
+  color: var(--settings-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.note {
+  margin-top: var(--space-sm);
+  padding: 8px 10px;
+  border-left: 2px solid var(--settings-border);
+  background: var(--settings-paper);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.primary,
+.ghost {
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.primary {
+  border: 1px solid var(--settings-border-strong);
+  background: var(--settings-paper-raised);
+  color: var(--settings-text);
+}
+
+.ghost {
+  border: 1px solid var(--settings-border);
+  background: transparent;
+  color: var(--settings-text-muted);
+}
+
+.primary:disabled,
+.ghost:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.definitions {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.definitions div {
+  display: grid;
+  gap: 2px;
+}
+
+.definitions dt {
+  color: var(--settings-text);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.definitions dd {
+  margin: 0;
+  color: var(--settings-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--settings-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.list strong {
+  color: var(--settings-text);
+}
+
+.list code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--settings-paper);
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+}

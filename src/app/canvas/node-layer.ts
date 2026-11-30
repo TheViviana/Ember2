@@ -1525,6 +1525,8 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         // 历史版本结果：保留可读，仅降调；状态来自持久化 meta.historical。
         if (node.historical === true) item.dataset.historical = 'true';
         else delete item.dataset.historical;
+        if (node.tutorial === true) item.dataset.tutorial = 'true';
+        else delete item.dataset.tutorial;
         const local = nodeLocalPosition(node, transform);
         item.style.left = `${local.x}px`;
         item.style.top = `${local.y}px`;

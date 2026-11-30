@@ -1,0 +1,127 @@
+/**
+ * 新手示例画布：串行/并联拓扑合法、不触发 AI 分叉置灰，且创建时绝不覆盖既有画布。
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { inspect } from '#canvas-format';
+import { parseCanvasDocument } from '../../../src/app/canvas/format.ts';
+import {
+  SAMPLE_CANVAS_ID,
+  buildSampleCanvasDocument,
+  ensureSampleCanvas,
+  sampleCanvasText,
+} from '../../../src/app/canvas/sample-canvas.ts';
+import { planChain } from '../../../src/app/canvas/chain-plan.ts';
+import type { CanvasOpenResult } from '../../../src/core/canvas/ports.ts';
+
+interface ShapeNode {
+  readonly id: string;
+  readonly type: string;
+  readonly meta?: Readonly<Record<string, unknown>>;
+}
+
+interface ShapeEdge {
+  readonly id: string;
+  readonly from: { readonly nodeId: string };
+  readonly to: { readonly nodeId: string };
+}
+
+function sample(): { nodes: readonly ShapeNode[]; edges: readonly ShapeEdge[] } {
+  const document = buildSampleCanvasDocument();
+  return {
+    nodes: document.nodes as unknown as readonly ShapeNode[],
+    edges: document.edges as unknown as readonly ShapeEdge[],
+  };
+}
+
+void test('示例序列化后可被正式解析与校验，没有 schema 问题', () => {
+  const document = parseCanvasDocument(sampleCanvasText());
+  const schema = inspect(document);
+  assert.deepEqual(schema.issues, []);
+});
+
+void test('示例含串行线与并联线：1 份文档分发到 2 个独立 AI，没有 AI→AI 边', () => {
+  const { nodes, edges } = sample();
+  assert.equal(buildSampleCanvasDocument().schemaVersion, 4);
+  const aiNodes = nodes.filter((node) => node.type === 'ai');
+  assert.equal(aiNodes.length, 3, '串行 1 + 并联 2');
+  const aiIds = new Set(aiNodes.map((node) => node.id));
+  assert.equal(
+    edges.filter((edge) => aiIds.has(edge.from.nodeId) && aiIds.has(edge.to.nodeId)).length,
+    0,
+    '示例不得出现 AI 分叉给下游 AI',
+  );
+  const parallelDoc = nodes.find((node) => node.id === 'tutorial-parallel-doc');
+  assert.ok(parallelDoc !== undefined);
+  assert.equal(
+    edges.filter((edge) => edge.from.nodeId === parallelDoc.id).length,
+    2,
+    '并联必须由同一份文档分发',
+  );
+});
+
+void test('示例三个 AI 都按单步合法预检，不会被置灰', () => {
+  const { nodes, edges } = sample();
+  for (const id of ['tutorial-serial-ai', 'tutorial-parallel-ai-1', 'tutorial-parallel-ai-2']) {
+    const plan = planChain(nodes, edges, id, { readOnly: false, defaultModel: 'm-default' });
+    assert.equal(plan.ok, true, `${id} 应可运行`);
+    if (!plan.ok) continue;
+    assert.equal(plan.aiSteps.length, 1, `${id} 只跑当前一步`);
+    assert.equal(plan.singleStepHint, false);
+  }
+});
+
+void test('说明文字节点无人连线，不参与任何链路', () => {
+  const { nodes, edges } = sample();
+  for (const node of nodes) {
+    if (node.meta?.tutorial !== true) continue;
+    assert.equal(
+      edges.some((edge) => edge.from.nodeId === node.id || edge.to.nodeId === node.id),
+      false,
+    );
+  }
+});
+
+void test('创建示例画布：已存在只返回 exists 且绝不写盘', async () => {
+  let saves = 0;
+  const exists = await ensureSampleCanvas({
+    open: (): Promise<CanvasOpenResult> => Promise.resolve({
+      exists: true,
+      text: '{"schemaVersion":4,"nodes":[],"edges":[]}',
+      sha256: 'abc',
+      modifiedMs: 1,
+    }),
+    save: (): Promise<unknown> => {
+      saves += 1;
+      return Promise.resolve({ id: SAMPLE_CANVAS_ID, sha256: 'new', modifiedMs: 2 });
+    },
+  });
+  assert.equal(exists, 'exists');
+  assert.equal(saves, 0);
+});
+
+void test('创建示例画布：缺失时写入带 tutorial 标记的 v4 文档', async () => {
+  let written = '';
+  const created = await ensureSampleCanvas({
+    open: (): Promise<CanvasOpenResult> =>
+      Promise.resolve({ exists: false, text: null, sha256: '', modifiedMs: null }),
+    save: (_id: string, text: string): Promise<unknown> => {
+      written = text;
+      return Promise.resolve({ id: SAMPLE_CANVAS_ID, sha256: 'new', modifiedMs: 2 });
+    },
+  });
+  assert.equal(created, 'created');
+  const parsed = JSON.parse(written) as { schemaVersion: number; nodes: readonly ShapeNode[] };
+  assert.equal(parsed.schemaVersion, 4);
+  assert.equal(parsed.nodes.some((node) => node.meta?.tutorial === true), true);
+  assert.equal(written, sampleCanvasText());
+});
+
+void test('写入失败返回 failed，调用方不得标记已引导', async () => {
+  const result = await ensureSampleCanvas({
+    open: (): Promise<CanvasOpenResult> =>
+      Promise.resolve({ exists: false, text: null, sha256: '', modifiedMs: null }),
+    save: (): Promise<unknown> => Promise.reject(new Error('disk full')),
+  });
+  assert.equal(result, 'failed');
+});

@@ -167,6 +167,8 @@ export interface CanvasNodeView {
   readonly sourceNodeId?: string;
   /** 结果历史版本：被重跑后的新结果取代，渲染层灰化但仍可选/读。 */
   readonly historical?: boolean;
+  /** 新手示例的说明文字节点：去掉卡片外观，只留极淡正文。 */
+  readonly tutorial?: boolean;
   /** CR-20261119-12：document 节点自动测量高度（视图层，不序列化）。 */
   readonly autoH?: number;
 }
@@ -339,6 +341,7 @@ export function extractNodeViews(
         : null;
     const historical =
       isRecord(raw.meta) && raw.meta.historical === true ? true : null;
+    const tutorial = isRecord(raw.meta) && raw.meta.tutorial === true ? true : null;
     const extras: Partial<CanvasNodeView> = {
       ...(media === undefined ? {} : { media }),
       ...(docPath === null ? {} : { docPath }),
@@ -356,6 +359,7 @@ export function extractNodeViews(
       ...(chunkIndex === null ? {} : { chunkIndex }),
       ...(sourceNodeId === null ? {} : { sourceNodeId }),
       ...(historical === null ? {} : { historical }),
+      ...(tutorial === null ? {} : { tutorial }),
     };
     if (Object.keys(extras).length === 0) nodes.push(view);
     else nodes.push({ ...view, ...extras });

@@ -15,6 +15,7 @@ import {
   createCanvasSession,
 } from '../canvas/canvas-open.ts';
 import { useStartupCanvas } from './use-startup-canvas.ts';
+import { CANVASES_CHANGED_EVENT } from '../canvas/sample-canvas.ts';
 import { TreeRow } from './TreeRow';
 import { useKnownDirs } from './use-known-dirs.ts';
 import {
@@ -57,6 +58,7 @@ export interface DocumentListProps {
 export function DocumentList({ onOpenImport }: DocumentListProps) {
   const docs = useEmberStore((state) => state.index.docs);
   const root = useEmberStore((state) => state.identity?.root ?? null);
+  const vaultId = useEmberStore((state) => state.identity?.vaultId ?? null);
   const openCanvas = useEmberStore((state) => state.openCanvas);
   const saveCanvas = useEmberStore((state) => state.saveCanvas);
   const listCanvases = useEmberStore((state) => state.listCanvases);
@@ -387,10 +389,20 @@ export function DocumentList({ onOpenImport }: DocumentListProps) {
   // 保险库未打开时清单请求会失败且只跑一次，会让启动引导永远等不到清单。
   useEffect(() => { if (root !== null) void refreshCanvases(); }, [refreshCanvases, root]);
 
+  // 新手帮助里重建/删除示例画布后，左侧清单无需重开应用即可刷新。
+  useEffect(() => {
+    const onChange = (): void => {
+      void refreshCanvases();
+    };
+    window.addEventListener(CANVASES_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(CANVASES_CHANGED_EVENT, onChange);
+  }, [refreshCanvases]);
+
   useStartupCanvas({
     canvases,
     canvasesLoadedRef,
     ready: root !== null,
+    vaultId,
     activeCanvasId,
     openCanvas,
     saveCanvas,

@@ -2120,3 +2120,22 @@
 .nodeRunBtn:hover {
   background: var(--ember-primary-hover);
 }
+
+/* 新手示例说明节点：去卡片化，只保留极淡正文；放在文件末尾以覆盖文本节点默认字号。 */
+.node[data-tutorial='true'] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  opacity: 0.62;
+}
+
+.node[data-tutorial='true'] .nodeCardTitle {
+  display: none;
+}
+
+.node[data-tutorial='true'] .nodeCardContent {
+  color: var(--ember-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}

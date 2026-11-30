@@ -17,6 +17,7 @@ import type { TranslateSettings } from '../../features/translate/translate-setti
 import { LibrarySettingsBody } from '../panels/LibrarySettingsPanel.tsx';
 import { BackupSettingsBody, type BackupPanelEffects } from '../../features/backup/index.ts';
 import { AboutSettingsBody, type UpdatePanelEffects } from '../../features/updater/UpdatePanel.tsx';
+import { HelpSettingsBody } from './HelpSettingsBody.tsx';
 import { ToolsSettingsBody } from '../../features/tools/ToolsPanel.tsx';
 import type { PomodoroController } from '../../features/tools/pomodoro.ts';
 import type { AudioEngineController } from '../../features/tools/audio-engine.ts';
@@ -155,6 +156,8 @@ export function SettingsShellHost({
             onSave={shortcuts.onSave}
           />
         );
+      case 'help':
+        return <HelpSettingsBody onClose={onClose} />;
       case 'update':
         return <AboutSettingsBody effects={updaterEffects} />;
       case 'tools':

@@ -23,6 +23,7 @@ export type SettingsPageId =
   | 'library'
   | 'backup'
   | 'shortcuts'
+  | 'help'
   | 'update'
   | 'tools'
   | 'spatial'

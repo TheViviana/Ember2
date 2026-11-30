@@ -1,5 +1,5 @@
 /**
- * 设置入口单一登记表（17 项）。
+ * 设置入口单一登记表（18 项）。
  *
  * 分区 / 禁用态由 settings-nav 按 section + requires 派生；
  * 页面与动作由 SettingsShellHost 按 page / action 分发，禁止另写平行映射表。
@@ -70,6 +70,13 @@ export const SETTINGS_ENTRIES = Object.freeze([
     title: '快捷键',
     description: '查看并修改全局命令的按键绑定',
     page: 'shortcuts',
+  },
+  {
+    id: 'help',
+    section: 'about',
+    title: '帮助与画布规则',
+    description: '新手示例画布、静默连线与整链重跑规则',
+    page: 'help',
   },
   {
     id: 'updater',
