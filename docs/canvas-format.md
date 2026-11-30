@@ -1,6 +1,6 @@
 # Ember 画布文件格式 v4（C0-A package 契约已实现）
 
-> 上位契约：`contract.md`；方案：`../PLAN.md` §3。本文件是画布磁盘格式的唯一事实源。
+> 上位契约：`contract.md`；方案：本地 `PLAN.md` §3（未入库，仅本机参考）。本文件是画布磁盘格式的唯一事实源。
 > 实现状态：`packages/canvas-format` 已在 CR-20261118-03 C0-A 落地 types、inspection、validate、mutate/inverse；`src/app/canvas/format.ts` 仍只负责信封解析与序列化，生产适配与真实调用方接线属于 C0-B。本文不把 package 完成等同于 UI/真机验收完成。
 
 ## 1. 文件与 schema
@@ -12,7 +12,7 @@
 - **坐标口径（CR-20261117-02 裁定）**：节点 `x/y` 一律为绝对世界坐标，是唯一位置真相；可选 `lastOrigin: { x, y }` 仅为恢复内存原点的提示（非权威、不参与位置计算），缺失或非法时按 `(0, 0)` 处理。package 不另建 `lastOrigin` 校验或坐标语义。
 - 节点八类：`document | media | text | group | ai | prompt | split | merge`（`ai`/`prompt` 为 CR-20261121-53 落地的 AI 执行链节点：`ai` 曾为扩展点 X2 预留槽位，现渲染与执行已实现；`prompt` 为提示词节点；`split`/`merge` 为 2026-11-28 落地的长文本处理节点）。缺 `type` 是旧 v2 兼容输入，只读投影按 `text` 处理，不回写该字段。
 - **公共节点字段**：`id` 为非空字符串，`x/y` 为有限数；`label` 若存在须为 string；`ports` 若显式存在须为非空数组；可选 `w/h` 若显式存在须为有限数且 `> 0`、`<= 10000`，缺失不补值。未知顶层、节点、端口、端点和连线字段原样保留，但保留字段不能借“未知扩展”绕过规则。
-- **媒体节点**：`media` 节点必须带 `kind: 'image' | 'audio' | 'video'`（对应 PLAN §9.5 三类媒体；v1 画布的 `image` 节点升级为 `media` + `kind: 'image'` 仍属未启动的 v1 升级目标，不是当前实现）。
+- **媒体节点**：`media` 节点必须带 `kind: 'image' | 'audio' | 'video'`（对应 contract §0 媒体三类；v1 画布的 `image` 节点升级为 `media` + `kind: 'image'` 仍属未启动的 v1 升级目标，不是当前实现）。
 - **组关系**：单源可选字段 `parentId?: string`。非 group 节点可指向一个已存在的 group；group 自身携带 `parentId` 即为嵌套，引用不存在或指向非 group 均为 `E_SCHEMA_GROUP`。不引入 `children` 双向冗余，C0 不提供组建/解组 UI。
 - 端口：`Port { id, dir: 'in'|'out', name? }`（`name` 为扩展点 X3 预留）；缺 `ports` 时投影为 `in/out` 各 1。显式端口 id 在节点内唯一，可跨节点重复；`name` 若存在须为 string。
 - 连线：`{ id, from: {nodeId, portId}, to: {nodeId, portId}, label?, flow? }`；`flow` 为扩展点 X1 预留，`label/flow` 若存在须为 string。缺 `from.portId` 投影为 `out`，缺 `to.portId` 投影为 `in`；方向必须 out→in。

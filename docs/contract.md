@@ -1,7 +1,21 @@
 # Ember 2.0 内核契约（骨架 · 随阶段填充）
 
 > 本文件是 v2 重写的唯一契约源：与代码不一致时以本文件为准，代码是 bug；改行为必须先改本文件并经用户确认。
-> 上位方案：`../PLAN.md`（定稿，唯一方案源）。
+> 上位方案：本地 `PLAN.md`（未入库，仅本机参考）；其中已生效的硬性约束已提炼到 §0，契约不依赖该文件。
+
+## 0. 方案基准（自本地 PLAN.md 提炼的生效约束）
+
+> `PLAN.md` 策略性留在本地、不入库；下列约束已生效，实现与复检以本节与 §I 为准。
+
+- **技术栈与分层**：Tauri 2 + Rust + React 19 + TypeScript + Vite + pnpm workspace；依赖方向 `app → features → core → packages`，`core` / `packages` 不依赖 React / zustand / `@tauri-apps/*`，`@tauri-apps/*` 仅 `src/data` 可引，zustand 仅 `app` / `features` 可引（D12，门禁见 I11）。
+- **数据格式**：明文 `.md` + frontmatter `id`（ULID）+ `.workbench/` + `media/`，可直接打开旧库；库布局见 `vault-format.md`，画布文件见 `canvas-format.md`。
+- **常量单源（I8）**：16 MiB 文档上限、20 MiB 单图、500 MiB 单音/视频、历史 KEEP=20 版 / BUDGET=64 MiB、trash 保留 7 天、watcher 防抖 500 ms 等只在 Rust 定义，经 `vault_constants` 下发；前端与文档不再另写数值。
+- **端口连线（I9）**：每节点默认左 1 输入、右 1 输出；连线必须 `out → in`（out 为源）；同一端口对唯一，同一输出可多分叉、同一输入可多汇入；组不参与连线；`Port { id, dir, name? }` 的 `name` 与边上的 `flow?` 仅为远期预留，当前恒空 / 不实现。
+- **浮窗（I10）**：WindowManager 唯一拥有窗口列表、z 序、几何（含屏幕边界约束）与平铺/层叠布局；编辑器 / AI / 媒体库等只挂载内容，不自管几何；默认位置水平居中、垂直中心落在视口 45% 处并按视口钳制；保存三态（已保存 / 保存中 / 待保存）与异常退出恢复检测由其统一负责。
+- **删除（I4）**：默认直达系统回收站；回收站不可用（TCC 拒绝 / 卷不支持）才落 `.workbench/trash/<ULID>/` 暂存，7 天自动清扫；旧库 trash 存量只在健康面板提示，不自动处理。
+- **媒体（I7）**：图像 jpg/png/webp/gif/avif/heic（20 MiB，不收 SVG）；音频 mp3/wav/flac/m4a/ogg；视频 mp4/mov/webm/m4v（500 MiB）；一律 magic bytes 判型，扩展名不作准；`media/image|audio|video` 内容寻址，旧平铺 `media/` 兼容读。
+- **同步与数据安全（I5 / I6 / I12）**：磁盘是唯一真相源，外部变更 ≤1 s 反映到界面、软件改动原子写回、禁止导入副本 / 镜像 / 缓存正文；每处磁盘写入必须有权限校验与失败显式上报，禁止静默吞错；写入前磁盘空间预检，损坏文件只读降级不覆写。
+- **执行纪律**：改行为先改本契约并经用户确认；`pnpm check`（typecheck + lint + gate + test + audit:deps + check:rust）全绿才进入下一阶段；复检报告不写易漂移的静态计数。
 
 ## I. 不变量（随实现逐条激活，激活阶段见右列）
 
@@ -10,15 +24,15 @@
 | I1 | 一切磁盘写入走 Rust `vault/atomic.rs::write_atomic`（temp+fsync+rename+目录 fsync）；TS 不直接落盘库内文件 | P1 |
 | I2 | 文档身份 = frontmatter `id`（ULID），与路径解耦 | P2 |
 | I3 | 单一 Markdown 解析管线：全库仅 `packages/doc-model/src/markdown/pipeline.ts` 一套 unified/remark | P2 |
-| I4 | 删除语义：直达系统回收站；先检查失败才落 `.workbench/trash/<ULID>/` 暂存，7 天清扫（PLAN.md §9.6） | P1 |
-| I5 | 唯一真相源双向秒级同步：外部改 ≤1s 界面同步；软件改原子写回；无导入副本（PLAN.md §9.1） | P1/P2 |
-| I6 | 写入前磁盘空间预检；损坏文件只读降级不覆写（PLAN.md §9.4-3） | P1 |
-| I7 | 媒体 `media/image|audio|video` 类型分目录内容寻址；旧平铺兼容读；magic bytes 判型（PLAN.md §9.5） | P1 |
-| I8 | 常量单源：全部数值上限/周期只在 Rust 定义，`vault_constants` 启动下发（PLAN.md §2） | P1 |
-| I9 | 端口连线：严格端口制、out→in、同端口对唯一、组不连线（PLAN.md §3.2） | P4 |
-| I10 | WindowManager 是浮窗几何/z 序唯一管理者，内容组件不自管几何（PLAN.md §4） | P5 |
-| I11 | 禁模块级可变导出；EmberCore 显式实例传递（PLAN.md D12） | P2 |
-| I12 | 异步路径零吞错：每个回调/事件/写失败必须显式上报（PLAN.md §9.4-1） | P1 起 |
+| I4 | 删除语义：直达系统回收站；先检查失败才落 `.workbench/trash/<ULID>/` 暂存，7 天清扫（见 §0 删除） | P1 |
+| I5 | 唯一真相源双向秒级同步：外部改 ≤1s 界面同步；软件改原子写回；无导入副本（见 §0 同步与数据安全） | P1/P2 |
+| I6 | 写入前磁盘空间预检；损坏文件只读降级不覆写（见 §0 同步与数据安全） | P1 |
+| I7 | 媒体 `media/image|audio|video` 类型分目录内容寻址；旧平铺兼容读；magic bytes 判型（见 §0 媒体） | P1 |
+| I8 | 常量单源：全部数值上限/周期只在 Rust 定义，`vault_constants` 启动下发（见 §0 常量单源） | P1 |
+| I9 | 端口连线：严格端口制、out→in、同端口对唯一、组不连线（见 §0 端口连线） | P4 |
+| I10 | WindowManager 是浮窗几何/z 序唯一管理者，内容组件不自管几何（见 §0 浮窗） | P5 |
+| I11 | 禁模块级可变导出；EmberCore 显式实例传递（见 §0 技术栈与分层） | P2 |
+| I12 | 异步路径零吞错：每个回调/事件/写失败必须显式上报（见 §0 同步与数据安全） | P1 起 |
 
 ## II. 错误码表（P1 已填充）
 
@@ -158,7 +172,7 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 
 ### history（CR-20261119-21 已注册 5 条；作用于当前库）
 
-历史版本落在 `.workbench/history/documents/<docId>/<version>.md`（`docs/vault-format.md` §1；该文件为本地草稿，暂未入库，格式细节待 P1 填充后随文档一并提供）。
+历史版本落在 `.workbench/history/documents/<docId>/<version>.md`（`docs/vault-format.md` §1，随仓库维护）。
 `<docId>` 与 `<version>` **一律 ULID**（26 字符 Crockford Base32）：`createdAt` 由 ULID 时间戳解码；
 不建 sidecar 元数据文件，`bytes` 取文件大小，`sha256` 仅在 `history_read` 时计算。
 快照在 `vault_write` 覆盖前自动写入旧内容（仅对 frontmatter `id` 为合法 ULID 的文档；id 缺失 /

@@ -92,7 +92,7 @@ export function clampGeometry(geometry: Geometry, viewport: Viewport): Geometry 
 }
 
 /**
- * 默认位置（PLAN §4 / ui-spec §11）：窗口垂直中心落在视口 45% 高度处
+ * 默认位置（contract §0 浮窗 / ui-spec §11）：窗口垂直中心落在视口 45% 高度处
  * （略高于几何中线 50%），水平居中。仅计算、不钳制；钳制由 clampGeometry 负责。
  */
 export function computeDefaultPosition(
