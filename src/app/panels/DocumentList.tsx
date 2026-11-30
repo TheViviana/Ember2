@@ -58,7 +58,6 @@ export interface DocumentListProps {
 export function DocumentList({ onOpenImport }: DocumentListProps) {
   const docs = useEmberStore((state) => state.index.docs);
   const root = useEmberStore((state) => state.identity?.root ?? null);
-  const vaultId = useEmberStore((state) => state.identity?.vaultId ?? null);
   const openCanvas = useEmberStore((state) => state.openCanvas);
   const saveCanvas = useEmberStore((state) => state.saveCanvas);
   const listCanvases = useEmberStore((state) => state.listCanvases);
@@ -402,7 +401,6 @@ export function DocumentList({ onOpenImport }: DocumentListProps) {
     canvases,
     canvasesLoadedRef,
     ready: root !== null,
-    vaultId,
     activeCanvasId,
     openCanvas,
     saveCanvas,

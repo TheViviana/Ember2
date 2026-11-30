@@ -1,48 +1,28 @@
 /**
- * 新手示例画布：一条串行线（文档 → AI → 文本）+ 一条并联线（1 份文档分发到 2 个独立 AI）。
+ * 新手示例画布：一条串行线（示例素材 → AI → 文本）+ 一条并联线（同一段示例素材分发到 2 个独立 AI）。
  *
- * 硬约束：只在库级「已引导」标记缺失时创建一次；目标画布已存在时只返回 exists，
- * 绝不覆盖任何既有画布。并联示例刻意不让 AI 分叉到下游 AI，避免触发单链路置灰规则。
- * 说明文字用 meta.tutorial 节点承载，渲染层去卡片化、极淡显示。
+ * 硬约束：示例完全活在画布内——素材是普通文本节点，绝不在知识库里新建任何文件；
+ * 目标画布已存在时只返回 exists，绝不覆盖任何既有画布。并联刻意不让 AI 分叉到下游 AI，
+ * 避免触发单链路置灰规则。说明文字用 meta.tutorial 节点承载，渲染层去卡片化、极淡显示。
  */
 import { CANVAS_SCHEMA_VERSION, type CanvasDocument } from '#canvas-format';
 import { serializeCanvasDocument } from './format.ts';
 import type { CanvasOpenResult } from '../../core/canvas/ports.ts';
 
 export const SAMPLE_CANVAS_ID = 'Ember-StartHere';
-export const SAMPLE_DOC_PATH = 'Ember-新手示例.md';
-/** 画布清单变更事件：新手页删除/重建示例后，左侧清单即时刷新。 */
+/** 画布清单变更事件：帮助页新建/删除示例后，左侧清单即时刷新。 */
 export const CANVASES_CHANGED_EVENT = 'ember:canvases-changed';
-const GUIDED_PREFIX = 'ember.canvasOnboarding.v1.';
 
-export const SAMPLE_DOC_TEXT = `# 欢迎来到 Ember
-
-这是一份新手示例素材，用来演示画布上的 AI 工作流。
-
-- 把这份文档连到一个 AI 节点，它会读取这里的文字。
-- AI 的结果会作为新的文本节点追加在右侧，不会覆盖原文。
-- 每次重跑都会保留旧结果，并把它们标成灰色的历史版本。
-
-你可以直接修改这段文字，再点 AI 节点上的运行按钮。
-`;
+/** 画布内的假素材正文：首行即节点标题，不产生任何文件。 */
+const SAMPLE_MATERIAL_TEXT = [
+  'Ember-新手示例',
+  '这是一段画布内的示例素材，不会在你的知识库里生成任何文件。',
+  '把它连给 AI，点运行就能看到结果。',
+].join('\n');
 
 interface SampleStore {
   readonly open: (id: string) => Promise<CanvasOpenResult>;
   readonly save: (id: string, text: string) => Promise<unknown>;
-}
-
-interface SampleDocResult {
-  readonly ok: boolean;
-}
-
-export interface SampleDocDeps {
-  readonly createDoc: (rel: string) => Promise<SampleDocResult>;
-  readonly stat: (path: string) => Promise<{ readonly sha256: string }>;
-  readonly writeDocText: (
-    path: string,
-    text: string,
-    expectedSha: string,
-  ) => Promise<SampleDocResult>;
 }
 
 interface SampleNode {
@@ -54,7 +34,6 @@ interface SampleNode {
   readonly w?: number;
   readonly h?: number;
   readonly text?: string;
-  readonly docPath?: string;
   readonly meta?: Readonly<Record<string, unknown>>;
 }
 
@@ -72,11 +51,19 @@ const NODES: readonly SampleNode[] = [
     w: 560,
     h: 52,
     type: 'text',
-    label: '① 串行：文档 → AI → 文本。右键 AI 选「运行整链」；只有点运行才会请求。',
+    label: '① 串行：示例素材 → AI → 文本。点 AI 上的运行按钮；只有点运行才会发起请求。',
     meta: { tutorial: true },
   },
-  { id: 'tutorial-serial-doc', x: 40, y: 80, w: 180, h: 120, type: 'document', label: '示例素材', docPath: SAMPLE_DOC_PATH },
-  { id: 'tutorial-serial-ai', x: 300, y: 48, type: 'ai', label: '串行 AI · 总结', text: '把素材总结成三句话。' },
+  {
+    id: 'tutorial-serial-source',
+    x: 40,
+    y: 80,
+    w: 220,
+    h: 140,
+    type: 'text',
+    label: SAMPLE_MATERIAL_TEXT,
+  },
+  { id: 'tutorial-serial-ai', x: 320, y: 48, type: 'ai', label: '串行 AI · 总结', text: '把素材总结成三句话。' },
   {
     id: 'tutorial-serial-result',
     x: 760,
@@ -89,7 +76,7 @@ const NODES: readonly SampleNode[] = [
   {
     id: 'tutorial-rerun-caption',
     x: 40,
-    y: 240,
+    y: 250,
     w: 560,
     h: 52,
     type: 'text',
@@ -99,23 +86,77 @@ const NODES: readonly SampleNode[] = [
   {
     id: 'tutorial-parallel-caption',
     x: 40,
-    y: 320,
-    w: 560,
+    y: 330,
+    w: 700,
     h: 52,
     type: 'text',
-    label: '② 并联：同一份文档分发给两个独立 AI。各自运行只跑当前一步；不要用 AI 分叉给两个 AI。',
+    label:
+      '② 并联分发：一份素材，多路同时开工，互不干扰。同一段素材分发给两个独立 AI；不要用 AI 分叉给两个 AI。',
     meta: { tutorial: true },
   },
-  { id: 'tutorial-parallel-doc', x: 40, y: 400, w: 180, h: 120, type: 'document', label: '示例素材', docPath: SAMPLE_DOC_PATH },
-  { id: 'tutorial-parallel-ai-1', x: 320, y: 360, type: 'ai', label: '并联 A · 关键词', text: '提炼三个关键词。' },
-  { id: 'tutorial-parallel-ai-2', x: 320, y: 560, type: 'ai', label: '并联 B · 摘要', text: '写成一句不超过 30 字的摘要。' },
+  {
+    id: 'tutorial-parallel-source',
+    x: 40,
+    y: 410,
+    w: 220,
+    h: 140,
+    type: 'text',
+    label: SAMPLE_MATERIAL_TEXT,
+  },
+  { id: 'tutorial-parallel-ai-1', x: 340, y: 370, type: 'ai', label: '并联 A · 关键词', text: '提炼三个关键词。' },
+  { id: 'tutorial-parallel-ai-2', x: 340, y: 570, type: 'ai', label: '并联 B · 摘要', text: '写成一句不超过 30 字的摘要。' },
+  {
+    id: 'tutorial-chain-caption',
+    x: 40,
+    y: 760,
+    w: 860,
+    h: 52,
+    type: 'text',
+    label: '③ 串行多段：系统生成的结果可以直接穿透给下一个 AI，实现连环工作。',
+    meta: { tutorial: true },
+  },
+  {
+    id: 'tutorial-chain-source',
+    x: 40,
+    y: 840,
+    w: 220,
+    h: 140,
+    type: 'text',
+    label: SAMPLE_MATERIAL_TEXT,
+  },
+  { id: 'tutorial-chain-ai-a', x: 320, y: 810, type: 'ai', label: '串联 AI-A · 提纲', text: '把素材整理成三点提纲。' },
+  {
+    id: 'tutorial-chain-result-a',
+    x: 540,
+    y: 840,
+    w: 220,
+    h: 96,
+    type: 'text',
+    label: '（AI-A 的结果示例。系统结果节点会穿透给下一个 AI，不需要手工再接。）',
+    meta: { generatedBy: 'tutorial-chain-ai-a', generatedAt: '2026-01-01T00:00:00.000Z' },
+  },
+  { id: 'tutorial-chain-ai-b', x: 820, y: 810, type: 'ai', label: '串联 AI-B · 扩写', text: '把提纲扩写成一段话。' },
+  {
+    id: 'tutorial-chain-result-b',
+    x: 1040,
+    y: 840,
+    w: 220,
+    h: 96,
+    type: 'text',
+    label: '（AI-B 的结果示例。整链到这里结束。）',
+    meta: { generatedBy: 'tutorial-chain-ai-b', generatedAt: '2026-01-01T00:00:00.000Z' },
+  },
 ];
 
 const EDGES: readonly SampleEdge[] = [
-  { id: 'tutorial-edge-serial-doc', from: 'tutorial-serial-doc', to: 'tutorial-serial-ai' },
+  { id: 'tutorial-edge-serial-source', from: 'tutorial-serial-source', to: 'tutorial-serial-ai' },
   { id: 'tutorial-edge-serial-result', from: 'tutorial-serial-ai', to: 'tutorial-serial-result' },
-  { id: 'tutorial-edge-parallel-a', from: 'tutorial-parallel-doc', to: 'tutorial-parallel-ai-1' },
-  { id: 'tutorial-edge-parallel-b', from: 'tutorial-parallel-doc', to: 'tutorial-parallel-ai-2' },
+  { id: 'tutorial-edge-parallel-a', from: 'tutorial-parallel-source', to: 'tutorial-parallel-ai-1' },
+  { id: 'tutorial-edge-parallel-b', from: 'tutorial-parallel-source', to: 'tutorial-parallel-ai-2' },
+  { id: 'tutorial-edge-chain-source', from: 'tutorial-chain-source', to: 'tutorial-chain-ai-a' },
+  { id: 'tutorial-edge-chain-a', from: 'tutorial-chain-ai-a', to: 'tutorial-chain-result-a' },
+  { id: 'tutorial-edge-chain-penetrate', from: 'tutorial-chain-result-a', to: 'tutorial-chain-ai-b' },
+  { id: 'tutorial-edge-chain-b', from: 'tutorial-chain-ai-b', to: 'tutorial-chain-result-b' },
 ];
 
 export function buildSampleCanvasDocument(): CanvasDocument {
@@ -134,23 +175,6 @@ export function sampleCanvasText(): string {
   return serializeCanvasDocument(buildSampleCanvasDocument());
 }
 
-export function hasCompletedOnboarding(vaultId: string): boolean {
-  try {
-    return window.localStorage.getItem(`${GUIDED_PREFIX}${vaultId}`) === '1';
-  } catch {
-    // 存储不可用时宁可视为已完成，避免每次启动重复创建。
-    return true;
-  }
-}
-
-export function markOnboardingComplete(vaultId: string): void {
-  try {
-    window.localStorage.setItem(`${GUIDED_PREFIX}${vaultId}`, '1');
-  } catch {
-    // 标记失败不影响当前会话；下次启动可能再次尝试，但目标画布已存在时不会覆盖。
-  }
-}
-
 /**
  * 创建示例画布。已存在返回 exists 且不写盘；写入失败返回 failed，调用方不得标记已引导。
  */
@@ -164,17 +188,5 @@ export async function ensureSampleCanvas(
     return 'created';
   } catch {
     return 'failed';
-  }
-}
-
-/** 示例素材只在新文档创建成功时写入正文；已存在一律不改写。 */
-export async function ensureSampleDocument(deps: SampleDocDeps): Promise<void> {
-  try {
-    const created = await deps.createDoc(SAMPLE_DOC_PATH);
-    if (!created.ok) return;
-    const info = await deps.stat(SAMPLE_DOC_PATH);
-    await deps.writeDocText(SAMPLE_DOC_PATH, SAMPLE_DOC_TEXT, info.sha256);
-  } catch {
-    // 素材创建失败不阻断示例画布；用户仍可打开画布查看连线规则。
   }
 }

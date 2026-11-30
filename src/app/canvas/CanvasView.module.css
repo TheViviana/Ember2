@@ -28,6 +28,33 @@
   overflow: visible;
 }
 
+/* 恒定显示的新手帮助入口：中性、低对比，不在核心操作之列，不点火。 */
+.helpButton {
+  position: absolute;
+  right: var(--space-md);
+  bottom: var(--space-md);
+  z-index: 5;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--ember-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ember-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.helpButton:hover,
+.helpButton:focus-visible {
+  opacity: 1;
+  border-color: var(--ember-text-muted);
+  outline: none;
+}
+
 .empty {
   position: absolute;
   inset: 0;

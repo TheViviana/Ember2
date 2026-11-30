@@ -174,6 +174,9 @@ export interface IpcCommandMap {
   library_add: { args: LibraryAddRequest; result: LibraryDto };
   library_remove: { args: LibraryRemoveRequest; result: LibraryDto[] };
   library_current: { args: LibraryCurrentRequest; result: LibraryCurrentDto };
+
+  onboarding_status: { args: undefined; result: boolean };
+  onboarding_mark: { args: undefined; result: null };
 }
 
 export type IpcCommandName = keyof IpcCommandMap;

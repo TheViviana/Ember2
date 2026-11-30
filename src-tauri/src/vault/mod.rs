@@ -14,6 +14,7 @@ pub mod lock;
 #[cfg(target_os = "macos")]
 pub mod macos;
 pub mod media;
+pub mod onboarding;
 pub mod paths;
 pub mod protocol;
 pub mod reading;

@@ -72,6 +72,8 @@ pub fn run() {
         vault::library::library_add,
         vault::library::library_remove,
         vault::library::library_current,
+        vault::onboarding::onboarding_status,
+        vault::onboarding::onboarding_mark,
     ];
 
     tauri::Builder::default()

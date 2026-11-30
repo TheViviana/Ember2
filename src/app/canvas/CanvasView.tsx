@@ -256,6 +256,8 @@ export interface CanvasViewProps {
   }) => void;
   /** CR-20261121-58：右键菜单快捷键加速器（action id → 展示串，如 '⌘T'）。 */
   readonly menuAccelerators?: Readonly<Record<string, string>>;
+  /** 恒定显示的新手帮助入口：打开使用说明与引导面板。 */
+  readonly onOpenHelp?: () => void;
 }
 
 interface MountedSession {
@@ -330,7 +332,7 @@ function editOverlayRect(
 }
 
 export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(function CanvasView(
-  { active, canvasId, store, registry, onSwitchFailure, onCollectFiles, onOpenReadMode, menuAccelerators },
+  { active, canvasId, store, registry, onSwitchFailure, onCollectFiles, onOpenReadMode, menuAccelerators, onOpenHelp },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -2037,6 +2039,17 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           画布含 schema 问题，已整幅只读；修复文件后重新打开。
         </p>
       ) : null}
+      {onOpenHelp === undefined ? null : (
+        <button
+          type="button"
+          className={styles.helpButton}
+          title="使用说明与新手引导"
+          aria-label="使用说明与新手引导"
+          onClick={onOpenHelp}
+        >
+          ?
+        </button>
+      )}
       {/* C0-D：右键菜单 */}
       {menu !== null ? (
         <CanvasContextMenu

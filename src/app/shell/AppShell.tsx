@@ -900,6 +900,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
             onCollectFiles={handleCollectFiles}
             onOpenReadMode={handleOpenReadMode}
             menuAccelerators={menuAccelerators}
+            onOpenHelp={() => openSettingsAt('help')}
           />
         </main>
       </div>

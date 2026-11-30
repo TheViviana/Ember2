@@ -122,6 +122,16 @@ export const libraryApi = Object.freeze({
   },
 });
 
+/** 机器级首次引导标记（应用级状态目录，不绑定 vaultId）。 */
+export const onboardingApi = Object.freeze({
+  status(): Promise<boolean> {
+    return ipcClient.invoke('onboarding_status');
+  },
+  mark(): Promise<null> {
+    return ipcClient.invoke('onboarding_mark');
+  },
+});
+
 /** 媒体入库 / 列举 / 删除。 */
 export const mediaApi = Object.freeze({
   save(sourcePath: string): Promise<MediaSaveDto> {

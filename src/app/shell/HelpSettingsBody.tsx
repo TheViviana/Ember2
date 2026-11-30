@@ -9,11 +9,10 @@ import {
   CANVASES_CHANGED_EVENT,
   SAMPLE_CANVAS_ID,
   ensureSampleCanvas,
-  ensureSampleDocument,
 } from '../canvas/sample-canvas.ts';
 import { useEmberStore } from '../stores/ember-store';
 import { useCanvasSessionStore } from '../stores/canvas-session-store';
-import { docApi, vaultApi } from '../../data/app-api.ts';
+import { vaultApi } from '../../data/app-api.ts';
 import { pushNotice } from '../stores/notice-store';
 import { formatUnknownError } from '../../core/errors.ts';
 import shared from '../../features/settings/settings-shared.module.css';
@@ -31,11 +30,6 @@ export function HelpSettingsBody({ onClose }: HelpSettingsBodyProps) {
     setBusy(true);
     try {
       const store = useEmberStore.getState();
-      await ensureSampleDocument({
-        createDoc: store.createDoc,
-        stat: docApi.stat,
-        writeDocText: store.writeDocText,
-      });
       const result = await ensureSampleCanvas({ open: store.openCanvas, save: store.saveCanvas });
       if (result === 'failed') {
         pushNotice('示例画布生成失败，请稍后再试', 'error');
@@ -79,17 +73,22 @@ export function HelpSettingsBody({ onClose }: HelpSettingsBodyProps) {
   return (
     <div className={styles.body}>
       <p className={styles.tagline}>把知识用起来，而不是让知识留在知识库</p>
+      <button
+        type="button"
+        className={styles.primary}
+        onClick={() => void openSample()}
+        disabled={busy}
+      >
+        重新生成/打开示例画布
+      </button>
       <section className={shared.card}>
         <h3 className={shared.groupLabel}>新手示例</h3>
         <p className={styles.text}>
-          首次进入一个知识库时，会自动生成一次示例画布「{SAMPLE_CANVAS_ID}」：一条串行线
-          （文档 → AI → 文本），一条并联线（同一份文档分发给两个互相独立的 AI）。
-          它不会改动任何既有画布；删除示例后，也可以从这里重新生成或打开。
+          示例画布「{SAMPLE_CANVAS_ID}」完全活在画布里：素材是普通文本节点，
+          不会在知识库中新建任何文件。首次启动这台机器且当前库还是空白时，只会自动生成一次；
+          之后新建或切换的知识库保持完全空白，也可以随时点面板顶部的「重新生成/打开示例画布」主动唤出。
         </p>
         <div className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={() => void openSample()} disabled={busy}>
-            打开示例画布
-          </button>
           <button type="button" className={styles.ghost} onClick={() => void deleteSample()} disabled={busy}>
             删除示例画布
           </button>
