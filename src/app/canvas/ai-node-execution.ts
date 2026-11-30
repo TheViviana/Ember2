@@ -14,10 +14,19 @@ export interface AiNeighborDoc {
   readonly label: string;
 }
 
+/** 上游 AI 落地为文本节点后的输入：人可手动改这段正文再触发下游。 */
+export interface AiNeighborText {
+  readonly nodeId: string;
+  /** 文本节点正文（画布把正文存在 label 字段）。 */
+  readonly content: string;
+}
+
 export interface AiNeighborCollect {
   readonly docs: readonly AiNeighborDoc[];
   /** 非空提示词正文列表（按连线顺序）。 */
   readonly prompts: readonly string[];
+  /** 「文本 → AI」方向直连的文本节点正文（只认入边，AI 自己的出边结果不算输入）。 */
+  readonly texts: readonly AiNeighborText[];
   /** AI 节点已选模型；未选择为 null。 */
   readonly model: string | null;
   /** 结构化输出形态；缺省 text。 */
@@ -74,6 +83,8 @@ export function collectAiNeighbors(
 
   const docs: AiNeighborDoc[] = [];
   const seenDocIds = new Set<string>();
+  const texts: AiNeighborText[] = [];
+  const seenTextIds = new Set<string>();
   const aiNode = nodesById.get(aiNodeId);
   const ownPrompt = typeof aiNode?.text === 'string' && aiNode.text.trim() !== '' ? aiNode.text : null;
   const prompts: string[] = ownPrompt === null ? [] : [ownPrompt];
@@ -99,6 +110,12 @@ export function collectAiNeighbors(
       });
     } else if (node.type === 'prompt') {
       if (typeof node.text === 'string' && node.text.trim() !== '') prompts.push(node.text);
+    } else if (node.type === 'text' && to === aiNodeId) {
+      // 只认「文本 → AI」：AI 自己产出的下游结果节点（AI → 文本）绝不能被当作输入。
+      const content = typeof node.label === 'string' ? node.label : '';
+      if (content.trim() === '' || seenTextIds.has(other)) continue;
+      seenTextIds.add(other);
+      texts.push({ nodeId: other, content });
     }
   }
 
@@ -106,17 +123,27 @@ export function collectAiNeighbors(
     typeof aiNode?.model === 'string' && aiNode.model !== '' ? aiNode.model : null;
   const output: CanvasAiOutput =
     aiNode?.output === 'json' || aiNode?.output === 'table' ? aiNode.output : 'text';
-  return { docs, prompts, model, output };
+  return { docs, prompts, texts, model, output };
 }
 
-/** 卡片就绪判定：有素材文档，或至少一条非空指令（含 AI 自身提示词）。 */
+/** 卡片就绪判定：有素材文档/文本，或至少一条非空指令（含 AI 自身提示词）。 */
 export function countAiInputs(
   nodes: readonly unknown[],
   edges: readonly unknown[],
   aiNodeId: string,
 ): number {
   const collected = collectAiNeighbors(nodes, edges, aiNodeId);
-  return collected.docs.length + collected.prompts.length;
+  return collected.docs.length + collected.prompts.length + collected.texts.length;
+}
+
+/** 文本节点正文的短标题：首行截断，供 prompt 预览与分节展示。 */
+export function textNodeTitle(content: string, maxLength = 20): string {
+  const firstLine = content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line !== '');
+  if (firstLine === undefined) return '文本';
+  return firstLine.length > maxLength ? `${firstLine.slice(0, maxLength)}…` : firstLine;
 }
 
 /** 无提示词节点时的内置默认指令（D4：无提示词直接生成汇总/深化）。 */

@@ -59,7 +59,7 @@ export async function applyAiRunOutput(
     if (!deps.executeCommands(commands)) {
       return { ok: false, reason: deps.isReadOnly() ? 'readonly' : 'command' };
     }
-    return { ok: true };
+    return { ok: true, nodeId };
   }
   if (output.kind === 'label') {
     const ok = deps.executeCommands([createUpdateLabelCommand(output.nodeId, output.text)]);

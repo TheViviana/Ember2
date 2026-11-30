@@ -1,8 +1,9 @@
 /**
  * 手动走子：整链预检卡（极简）。
  *
- * 只展示"将要发生什么"：链路顺序、模型、一次调用、输入、结果落位与估算能力。
- * 仓库未接入分词器，Token / 费用一律显式标注无法估算，不编数字。
+ * 只展示"将要发生什么"：按 1..N 排列的 AI 执行顺序与各自模型、调用次数、
+ * 链路头输入、结果落位与估算能力。仓库未接入分词器，Token / 费用一律显式
+ * 标注无法估算，不编数字。
  */
 import { useEffect } from 'react';
 import type { ChainPlanOk } from './chain-plan.ts';
@@ -13,6 +14,15 @@ export interface ChainPreflightDialogProps {
   readonly busy: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
+}
+
+function inputSummary(plan: ChainPlanOk): string {
+  if (plan.promptOnly) return '仅节点指令';
+  const shown = plan.inputTitles.slice(0, 2).join('、');
+  const suffix = plan.inputTitles.length > 2 ? '…' : '';
+  return shown === ''
+    ? `${plan.inputCount} 份素材`
+    : `${plan.inputCount} 份素材（${shown}${suffix}）`;
 }
 
 export function ChainPreflightDialog({
@@ -32,6 +42,8 @@ export function ChainPreflightDialog({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onCancel]);
 
+  const multi = plan.aiSteps.length > 1;
+
   return (
     <div className={styles.aiContextOverlay} role="presentation" onPointerDown={onCancel}>
       <div
@@ -42,35 +54,31 @@ export function ChainPreflightDialog({
         onPointerDown={(event) => event.stopPropagation()}
       >
         <h3 className={styles.aiContextTitle}>运行整链</h3>
-        <ol className={styles.chainPreflightPath} aria-label="执行路径">
-          {plan.steps.map((step, index) => (
-            <li
-              key={step.id}
-              className={styles.chainPreflightStep}
-              data-ai={step.id === plan.aiNodeId ? 'true' : undefined}
-              aria-current={step.id === plan.aiNodeId ? 'step' : undefined}
-            >
+        <ol className={styles.chainPreflightPath} aria-label="执行顺序">
+          {plan.aiSteps.map((step, index) => (
+            <li key={step.id} className={styles.chainPreflightStep} data-ai="true">
               <span className={styles.chainPreflightStepIndex}>{index + 1}</span>
               <span className={styles.chainPreflightStepTitle}>{step.title}</span>
+              <span className={styles.chainPreflightStepModel}>{step.model}</span>
             </li>
           ))}
         </ol>
         <dl className={styles.chainPreflightMeta}>
           <div>
-            <dt>模型</dt>
-            <dd>{plan.model}</dd>
-          </div>
-          <div>
             <dt>调用</dt>
-            <dd>1 次</dd>
+            <dd>{plan.aiSteps.length} 次</dd>
           </div>
           <div>
             <dt>输入</dt>
-            <dd>{plan.promptOnly ? '仅节点指令' : `${plan.inputCount} 份素材`}</dd>
+            <dd>{inputSummary(plan)}</dd>
           </div>
           <div>
             <dt>结果</dt>
-            <dd>新建为 AI 右侧的文本节点，既有内容不改动</dd>
+            <dd>
+              {multi
+                ? '每步新建为右侧文本节点并接到下一个 AI，既有内容不改动'
+                : '新建为 AI 右侧的文本节点，既有内容不改动'}
+            </dd>
           </div>
           <div>
             <dt>Token / 费用</dt>

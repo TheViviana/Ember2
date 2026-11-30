@@ -568,34 +568,28 @@
 }
 
 .chainPreflightPath {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 
 .chainPreflightStep {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   max-width: 100%;
-  padding: 4px 10px;
+  padding: 6px 10px;
   border: 1px solid var(--ember-border-input);
   border-radius: var(--radius-sm);
   background: var(--ember-bg-input);
   color: var(--ember-text-secondary);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-}
-
-.chainPreflightStep + .chainPreflightStep::before {
-  content: '→';
-  margin-right: 2px;
-  color: var(--ember-text-muted);
 }
 
 .chainPreflightStep[data-ai='true'] {
@@ -622,7 +616,19 @@
 }
 
 .chainPreflightStepTitle {
+  min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chainPreflightStepModel {
+  max-width: 45%;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--ember-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

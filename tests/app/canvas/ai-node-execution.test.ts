@@ -87,9 +87,36 @@ void test('重复素材文档去重；AI → 文档的出边不参与收集', ()
   assert.deepEqual(bare, {
     docs: [],
     prompts: [],
+    texts: [],
     model: null,
     output: 'text',
   });
+});
+
+void test('文本节点只认「文本 → AI」入边：出边文本与空文本都不算输入', () => {
+  const edges: readonly unknown[] = [
+    edge('e1', 'out1', 'ai'),
+    edge('e2', 'ai', 'out2'),
+    edge('e3', 'out1', 'ai'),
+  ];
+  const collected = collectAiNeighbors(nodes, edges, 'ai');
+  assert.deepEqual(collected.texts, [{ nodeId: 'out1', content: '输出一' }], '同一节点按入边去重');
+
+  const emptyText = collectAiNeighbors(
+    [{ id: 'ai4', type: 'ai' }, { id: 'blank', type: 'text', label: '   ' }],
+    [edge('e5', 'blank', 'ai4')],
+    'ai4',
+  );
+  assert.deepEqual(emptyText.texts, []);
+});
+
+void test('countAiInputs：文本入边计入，AI 出边文本不计入', () => {
+  assert.equal(
+    countAiInputs(nodes, [edge('e1', 'out1', 'ai')], 'ai'),
+    2,
+    'AI 自身提示词 1 + 文本入边 1',
+  );
+  assert.equal(countAiInputs(nodes, [edge('e2', 'ai', 'out2')], 'ai'), 1);
 });
 
 void test('countAiInputs：自身提示词、素材文档与提示词邻居分别计入', () => {

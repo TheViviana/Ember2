@@ -86,12 +86,15 @@ void test('追加成功：只在 AI 右侧新建文本节点并以 out → in �
     sourceNodeId: 'ai1',
     text: '结果',
   });
-  assert.deepEqual(result, { ok: true });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.ok(result.nodeId !== undefined, 'append 成功必须回传新节点 id');
 
   const doc = h.state();
   assert.equal(doc.nodes.length, 2, '只新增一个节点');
   const added = doc.nodes[1] as ShapeNode | undefined;
   assert.ok(added !== undefined);
+  assert.equal(result.nodeId, added.id);
   assert.equal(added.type, 'text');
   assert.equal(added.label, '结果');
   assert.equal(added.x, AI_X + AI_W + AI_RESULT_GAP);
@@ -122,7 +125,7 @@ void test('右侧被占：结果节点纵向让到既有结果节点之下，保
     sourceNodeId: 'ai1',
     text: '新结果',
   });
-  assert.deepEqual(result, { ok: true });
+  assert.equal(result.ok, true);
   const added = h.state().nodes[2] as ShapeNode | undefined;
   assert.ok(added !== undefined);
   assert.equal(added.x, occupied.x);

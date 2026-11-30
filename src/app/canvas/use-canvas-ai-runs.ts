@@ -59,6 +59,11 @@ export interface RunningAiState {
 /** 手动走子：单节点执行结果（'skipped' = 未进入生成，如只读/空输入/已有执行）。 */
 export type AiRunOutcome = 'ok' | 'error' | 'skipped';
 
+/** 手动走子：串链时接收上游新建的结果节点 id（仅成功落地时回调）。 */
+export interface AiRunOptions {
+  readonly onResultNode?: (nodeId: string) => void;
+}
+
 /** 运行期读取三层来源中的全局与画布层；节点层由各 runner 自行收集。 */
 function readSystemContext(engine: CanvasEngine): { readonly global: string; readonly canvas: string } {
   return {
@@ -92,7 +97,7 @@ export interface CanvasAiRuns {
   readonly splitConfirm: SplitConfirmState | null;
   /** B2：命中下游边时的单块重试确认。 */
   readonly retryConfirm: RetryBlockConfirm | null;
-  readonly runAiNode: (aiNodeId: string) => Promise<AiRunOutcome>;
+  readonly runAiNode: (aiNodeId: string, options?: AiRunOptions) => Promise<AiRunOutcome>;
   readonly cancelAiRun: () => void;
   readonly runStepNode: (
     kind: 'split' | 'merge',
@@ -114,7 +119,9 @@ export interface CanvasAiRuns {
   readonly confirmRetryBlock: () => Promise<void>;
   readonly cancelRetryBlock: () => void;
   /** engine 创建早于回调引用时，经 ref 调用避免 TDZ。 */
-  readonly runAiNodeRef: RefObject<(aiNodeId: string) => Promise<AiRunOutcome> | void>;
+  readonly runAiNodeRef: RefObject<
+    (aiNodeId: string, options?: AiRunOptions) => Promise<AiRunOutcome> | void
+  >;
   readonly runStepNodeRef: RefObject<
     (kind: 'split' | 'merge', nodeId: string, options?: { readonly replace?: boolean }) => Promise<void> | void
   >;
@@ -158,9 +165,11 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
     [],
   );
 
-  const runAiNodeRef = useRef<(aiNodeId: string) => Promise<AiRunOutcome> | void>(() => undefined);
+  const runAiNodeRef = useRef<
+    (aiNodeId: string, options?: AiRunOptions) => Promise<AiRunOutcome> | void
+  >(() => undefined);
   const runAiNode = useCallback(
-    async (aiNodeId: string): Promise<AiRunOutcome> => {
+    async (aiNodeId: string, options?: AiRunOptions): Promise<AiRunOutcome> => {
       const engine = getEngine();
       if (engine === null) return 'skipped';
       if (readOnly) {
@@ -201,6 +210,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
         outcome: (kind) => {
           outcome = kind;
         },
+        resultNode: options?.onResultNode,
       });
       aiRunnerRef.current = runner;
       try {

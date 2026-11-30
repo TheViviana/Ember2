@@ -47,6 +47,6 @@ export function buildAiNodePromptPreview(
     system: renderSystemPrompt(sections),
     model: collected.model,
     promptCount: collected.prompts.length,
-    docCount: collected.docs.length,
+    docCount: collected.docs.length + collected.texts.length,
   };
 }

@@ -13,6 +13,7 @@ import {
   AI_RUN_MAX_CHARS,
   buildAiRunMessages,
   collectAiNeighbors,
+  textNodeTitle,
 } from './ai-node-execution.ts';
 import {
   AI_OUTPUT_MALFORMED_NOTICE,
@@ -46,7 +47,7 @@ export type AiRunOutput =
 export type AiRunApplyFailureReason = 'readonly' | 'space' | 'command' | 'dirty' | 'failed';
 
 export type AiRunApplyResult =
-  | { readonly ok: true }
+  | { readonly ok: true; /** append 成功后新建的结果节点 id（手动走子据此接下一段）。 */ readonly nodeId?: string }
   | {
       readonly ok: false;
       readonly reason: AiRunApplyFailureReason;
@@ -76,6 +77,8 @@ export interface AiNodeRunDeps {
   readonly flash: (nodeId: string, kind: 'ok' | 'error') => void;
   /** 手动走子：把本次执行结果回传给调用方（未进入生成即不回调）。 */
   readonly outcome?: (kind: 'ok' | 'error') => void;
+  /** 手动走子：返回本次新建的结果节点 id（仅 append 成功时回调）。 */
+  readonly resultNode?: (nodeId: string) => void;
 }
 
 export interface AiNodeRunner {
@@ -109,6 +112,10 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
         deps.outcome?.('error');
         return;
       }
+    }
+    // 上游 AI 的落地结果就是普通文本节点：按「文本 → AI」入边读入，人改后再跑同样生效。
+    for (const text of collected.texts) {
+      sections.push({ title: textNodeTitle(text.content), content: text.content });
     }
     const messages = buildAiRunMessages({
       docs: sections,
@@ -164,6 +171,7 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
           text: finalized.text,
         });
         if (!isActive()) return;
+        if (result.ok && result.nodeId !== undefined) deps.resultNode?.(result.nodeId);
         finishWithFlash(result.ok && finalized.ok ? 'ok' : 'error');
         if (!result.ok) {
           deps.notice(aiResultFailureNotice(result.reason), 'error');
