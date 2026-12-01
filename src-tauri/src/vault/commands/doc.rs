@@ -230,7 +230,7 @@ fn run_reveal(command: &mut Command, rel: &str) -> Result<(), ErrorPayload> {
         command.spawn().map_err(|error| {
             ErrorPayload::new("E_IO", format!("无法打开资源管理器：{rel}：{error}"))
         })?;
-        return Ok(());
+        Ok(())
     }
     #[cfg(not(target_os = "windows"))]
     {
