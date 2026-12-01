@@ -29,6 +29,31 @@ pub mod windows;
 #[path = "tests.rs"]
 mod integration_tests;
 
+/// 测试专用：取得可 `set_times` 的目录句柄。
+///
+/// Windows 的 `File::open` 不带 `FILE_FLAG_BACKUP_SEMANTICS` 打开目录会返回
+/// `ERROR_ACCESS_DENIED`（os error 5），这里只在测试构建补上该标志。
+#[cfg(test)]
+pub(crate) fn open_dir_for_times(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    #[cfg(unix)]
+    {
+        std::fs::File::open(path)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(path)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        std::fs::File::open(path)
+    }
+}
+
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
 

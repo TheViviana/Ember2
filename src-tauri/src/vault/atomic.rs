@@ -348,6 +348,7 @@ mod tests {
         assert!(leftovers.is_empty(), "竞争失败后不得残留 temp");
     }
 
+    #[cfg(unix)]
     #[test]
     fn fsync_sequence_is_temp_then_rename_then_dir() {
         let _ = take_ops();
@@ -356,6 +357,7 @@ mod tests {
         assert_eq!(take_ops(), vec!["fsync_file", "rename", "fsync_dir"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn fsync_dir_failure_is_warn_only() {
         let _ = take_ops();

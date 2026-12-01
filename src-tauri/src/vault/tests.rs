@@ -139,7 +139,7 @@ fn seed_trash(root: &Path, id: &str, age_days: u64) -> std::path::PathBuf {
     fs::create_dir_all(&dir).expect("trash dir");
     fs::write(dir.join("item"), b"gone").expect("item");
     let modified = SystemTime::now() - Duration::from_secs(age_days * 86_400);
-    fs::File::open(&dir)
+    super::open_dir_for_times(&dir)
         .expect("open dir")
         .set_times(fs::FileTimes::new().set_modified(modified))
         .expect("set mtime");

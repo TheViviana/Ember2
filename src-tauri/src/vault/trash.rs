@@ -706,7 +706,7 @@ mod tests {
         fs::create_dir_all(&dir).expect("trash dir");
         fs::write(dir.join(ITEM_NAME), b"x").expect("item");
         let modified = SystemTime::now() - Duration::from_secs(age_days * 86_400);
-        File::open(&dir)
+        crate::vault::open_dir_for_times(&dir)
             .expect("open dir")
             .set_times(fs::FileTimes::new().set_modified(modified))
             .expect("set times");
@@ -1212,7 +1212,7 @@ mod tests {
             Some("2026-11-19T12:00:00Z"),
             b"old",
         );
-        File::open(&older_dir)
+        crate::vault::open_dir_for_times(&older_dir)
             .expect("open old dir")
             .set_times(
                 fs::FileTimes::new()
