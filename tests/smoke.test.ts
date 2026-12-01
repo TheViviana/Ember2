@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { definedTokensInRootScope } from '../scripts/gates/css-root-tokens.mjs';
 import { DOC_MODEL_VERSION } from '../packages/doc-model/src/index.ts';
@@ -19,14 +20,14 @@ void test('canvas-format schemaVersion 符合契约 v4（docs/canvas-format.md�
 
 function* walkCss(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
-    const p = `${dir}/${name}`;
+    const p = join(dir, name);
     const st = statSync(p);
     if (st.isDirectory()) yield* walkCss(p);
     else if (name.endsWith('.css')) yield p;
   }
 }
 
-const STYLES_DIR = fileURLToPath(new URL('../src/', import.meta.url)).replace(/\/$/, '');
+const STYLES_DIR = resolve(fileURLToPath(new URL('../src/', import.meta.url)));
 const TOKENS_CSS = readFileSync(`${STYLES_DIR}/styles/tokens.css`, 'utf8');
 const CSS_FILES = [...walkCss(STYLES_DIR)].filter((f) => !f.endsWith('tokens.css'));
 

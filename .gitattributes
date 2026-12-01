@@ -1,0 +1,3 @@
+# 统一工作区行尾：CI（Windows/macOS）与本地必须看到同一份文本。
+# CSP 内联样式哈希、源码正则断言都按字节计算，CRLF 会让 Windows 出现假失败。
+* text=auto eol=lf

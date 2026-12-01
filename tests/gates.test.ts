@@ -88,7 +88,10 @@ void test('gate:bans：命中禁用模式必须失败', () => {
   }
 });
 
-void test('gate:bans：根不可读（chmod 000 目录）必须失败而不是静默跳过', () => {
+void test('gate:bans：根不可读（chmod 000 目录）必须失败而不是静默跳过', {
+  // Windows 没有 POSIX 权限位，chmod 000 不会让目录不可读；该用例只在 POSIX 上有意义。
+  skip: process.platform === 'win32' ? 'Windows 无 POSIX 权限位' : false,
+}, () => {
   const root = makeFixture();
   const locked = join(root, 'packages');
   try {
