@@ -214,3 +214,21 @@ void test('视口裁剪：离开视口卸载内容滚动 DOM，回到视口重�
   layer.setNodes([node], transform, viewport);
   assert.notEqual(childByClass(itemOf(root), 'doc-content'), undefined, '回到视口重新挂载');
 });
+
+void test('dispose 清理待触发的 settle 定时器', async () => {
+  const root = fakeRoot();
+  const layer = createLayer(root);
+  layer.setNodes(
+    [{ type: 'document', id: 'd', label: 'd', x: 0, y: 0, h: 300, docPath: DOC_PATH }],
+    transform,
+    viewport,
+  );
+  const item = itemOf(root);
+  layer.settleNodes(['d']);
+  assert.equal(item.dataset.settle, 'true');
+
+  layer.dispose();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  // 定时器已被清理：dispose 后不会再把 settle 标记抹掉。
+  assert.equal(item.dataset.settle, 'true');
+});

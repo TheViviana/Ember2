@@ -23,6 +23,8 @@ import {
   EDGE_VISIBLE_LIMIT,
   extractEdges,
   hitTestEdges,
+  nodePositions,
+  nodeSizes,
   planEdgeDraw,
   pointSegmentDistance,
   polylineLength,
@@ -421,4 +423,21 @@ void test('增量退化：incident > 可见边 40% 时全量', () => {
   assert.equal(result.incidentCount, 2);
   assert.equal(result.degenerated, true);
   assertEdgesClose(result.edges, buildScreenEdges(edges, nodes, transform));
+});
+
+void test('nodePositions/nodeSizes：同一 nodes 引用复用缓存，引用变化才重建', () => {
+  const nodes = [node('a', 10, 20)];
+  const positions = nodePositions(nodes);
+  const sizes = nodeSizes(nodes);
+
+  assert.equal(nodePositions(nodes), positions, '同一引用应返回同一 Map');
+  assert.equal(nodeSizes(nodes), sizes);
+  assert.deepEqual(positions.get('a'), { x: 10, y: 20 });
+  assert.deepEqual(sizes.get('a'), { w: NODE_WIDTH, h: NODE_HEIGHT });
+
+  const next = [node('a', 30, 40)];
+  const nextPositions = nodePositions(next);
+  assert.notEqual(nextPositions, positions, 'nodes 引用变化后应重建');
+  assert.deepEqual(nextPositions.get('a'), { x: 30, y: 40 });
+  assert.equal(nodePositions(next), nextPositions);
 });

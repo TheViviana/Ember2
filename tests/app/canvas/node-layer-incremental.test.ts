@@ -153,6 +153,7 @@ void test('500 节点：脏增量帧只写 dirty 节点，其余节点零写入'
   const firstNode = nodeElements[0];
   assert.ok(firstNode !== undefined);
   const baseline = nodeElements.map(totalWrites);
+  const baselineWrites = nodeElements.map((element) => ({ ...element.writes }));
 
   for (let frame = 0; frame < 60; frame += 1) {
     const moved = nodes.map((node) =>
@@ -161,10 +162,24 @@ void test('500 节点：脏增量帧只写 dirty 节点，其余节点零写入'
     layer.setNodes(moved, TRANSFORM, undefined, new Set(['n0']));
   }
 
-  assert.ok(firstNode.writes.left > 0, 'dirty 节点的 left 应被写入');
+  const firstBaseline = baselineWrites[0];
+  assert.ok(firstBaseline !== undefined);
+  assert.ok(firstNode.writes.left > firstBaseline.left, 'dirty 节点的 left 应被写入');
+  assert.equal(
+    firstNode.writes.className,
+    firstBaseline.className,
+    '仅移动的脏节点不应重写 className',
+  );
+  assert.equal(firstNode.writes.width, firstBaseline.width, '未变尺寸不重写 width');
+  assert.equal(firstNode.writes.height, firstBaseline.height, '未变尺寸不重写 height');
   for (let index = 1; index < nodeElements.length; index += 1) {
     const element = nodeElements[index];
     assert.ok(element !== undefined);
+    assert.deepEqual(
+      element.writes,
+      baselineWrites[index],
+      `n${index} 不在 dirtyIds 内，className/位置/尺寸都应零写入`,
+    );
     assert.equal(
       totalWrites(element),
       baseline[index],

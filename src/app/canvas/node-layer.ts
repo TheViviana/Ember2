@@ -263,6 +263,11 @@ interface DocParts {
   tagSignature: string;
   /** 上一次渲染进内容区的正文；不变则不重建 DOM。 */
   renderedText: string | null;
+  /** 派生值缓存：同一份预览（或同一文本）不重复算摘要与字数。 */
+  lastPreview: PreviewText | null | undefined;
+  lastPreviewText: string | null | undefined;
+  lastFallback: string;
+  lastWordCount: number;
   scrollWired: boolean;
   expandWired: boolean;
 }
@@ -381,6 +386,8 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       footerText?: HTMLElement | null;
       edit?: HTMLElement | null;
       retry?: HTMLElement | null;
+      /** 上一次写入的正文；label 不变时不重算字数、不重复写 DOM。 */
+      lastLabel?: string;
     }
   >();
   const aiParts = new Map<string, AiNodeCard>();
@@ -520,6 +527,8 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
    * 不会误判溢出）。scrollEnd 滚到底时摘遮罩，防末行被渐隐盖住。 */
   const overflowChecks = new Set<string>();
   let overflowRaf: number | null = null;
+  /* settle 微回弹的兜底定时器；dispose 时必须清掉，避免节点移除后仍回调。 */
+  const settleTimers = new Set<ReturnType<typeof setTimeout>>();
   const runOverflowChecks = (): void => {
     overflowRaf = null;
     for (const id of overflowChecks) {
@@ -720,6 +729,10 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       contentMounted: false,
       tagSignature: '',
       renderedText: null,
+      lastPreview: undefined,
+      lastPreviewText: undefined,
+      lastFallback: '',
+      lastWordCount: 0,
       scrollWired: false,
       expandWired: false,
     };
@@ -734,6 +747,21 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     const minutes = Math.max(1, Math.round(chars / 350));
     const text = `${formatWordCount(chars)} · ${minutes} 分钟`;
     if (parts.meta.textContent !== text) parts.meta.textContent = text;
+  };
+
+  /** 预览对象身份 + 文本不变时复用摘要回退与字数，避免每帧重复扫描全文。 */
+  const refreshPreviewDerived = (parts: DocParts, preview: PreviewText | null): void => {
+    if (
+      parts.lastPreview === preview &&
+      parts.lastPreviewText === (preview?.text ?? null)
+    ) {
+      return;
+    }
+    parts.lastPreview = preview;
+    parts.lastPreviewText = preview?.text ?? null;
+    parts.lastWordCount =
+      preview === null || preview.failed ? 0 : countVisibleChars(preview.text);
+    parts.lastFallback = deriveSummaryFallback(preview?.text ?? '');
   };
 
   const clearDoc = (id: string): void => {
@@ -816,22 +844,15 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       const meta = options.readDocMeta?.(path) ?? null;
       // CR-20261121-45：无 frontmatter 摘要时回退正文首行散文；两者皆无 → 「暂无简介」（muted 灰）
       const metaSummary = meta?.summary ?? '';
-      const fallback =
-        metaSummary.trim() === ''
-          ? deriveSummaryFallback(options.readDocText?.(path)?.text ?? '')
-          : '';
+      const cardPreview = options.readDocText?.(path) ?? null;
+      refreshPreviewDerived(parts, cardPreview);
+      const fallback = metaSummary.trim() === '' ? parts.lastFallback : '';
       const summary = metaSummary !== '' ? metaSummary : fallback !== '' ? fallback : EMPTY_SUMMARY_TEXT;
       if (parts.summary.textContent !== summary) parts.summary.textContent = summary;
       if (summary === EMPTY_SUMMARY_TEXT) item.dataset.noSummary = 'true';
       else delete item.dataset.noSummary;
       // 2026-11-25：字数 · 分钟移到底部外轮廓页脚；标签仍在内表面。
-      const cardPreview = options.readDocText?.(path) ?? null;
-      updateDocMeta(
-        parts,
-        cardPreview !== null && !cardPreview.failed
-          ? countVisibleChars(cardPreview.text)
-          : 0,
-      );
+      updateDocMeta(parts, parts.lastWordCount);
       updateTags(parts, meta?.tags ?? []);
       const counts = options.readDocLinkCounts?.(path) ?? null;
       const outText = counts === null ? '' : `↗ ${counts.out}`;
@@ -869,8 +890,9 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     }
     const preview = options.readDocText?.(path) ?? null;
     const text = preview === null || preview.failed ? '' : preview.text;
+    refreshPreviewDerived(parts, preview);
     // 内容模式同样在底部外轮廓给出字数 · 分钟。
-    updateDocMeta(parts, preview === null || preview.failed ? 0 : countVisibleChars(text));
+    updateDocMeta(parts, parts.lastWordCount);
     const hint =
       preview === null
         ? ''
@@ -1170,6 +1192,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     }
     // 文本：内容 + 多行渐隐（CSS mask）；空=占位
     if (node.label === '') {
+      parts.lastLabel = '';
       if (item.dataset.empty !== 'true') {
         item.dataset.empty = 'true';
         if (parts.content.textContent !== '') parts.content.textContent = '';
@@ -1186,15 +1209,18 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       placeholderEls.get(node.id)?.remove();
       placeholderEls.delete(node.id);
     }
-    if (parts.content.textContent !== node.label) parts.content.textContent = node.label;
-    if (parts.isBlock && parts.footerText !== null && parts.footerText !== undefined) {
-      const count = countVisibleChars(node.label);
-      const text = `${count} 字`;
-      if (parts.footerText.textContent !== text) parts.footerText.textContent = text;
-    } else if (parts.footer != null) {
-      const count = countVisibleChars(node.label);
-      const footerText = count > 0 ? `${count} 字` : '';
-      if (parts.footer.textContent !== footerText) parts.footer.textContent = footerText;
+    if (parts.lastLabel !== node.label) {
+      parts.lastLabel = node.label;
+      if (parts.content.textContent !== node.label) parts.content.textContent = node.label;
+      if (parts.isBlock && parts.footerText !== null && parts.footerText !== undefined) {
+        const count = countVisibleChars(node.label);
+        const text = `${count} 字`;
+        if (parts.footerText.textContent !== text) parts.footerText.textContent = text;
+      } else if (parts.footer != null) {
+        const count = countVisibleChars(node.label);
+        const footerText = count > 0 ? `${count} 字` : '';
+        if (parts.footer.textContent !== footerText) parts.footer.textContent = footerText;
+      }
     }
     if (parts.isBlock) {
       const locked =
@@ -1714,9 +1740,11 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         if (item === undefined) continue;
         item.dataset.settle = 'true';
         // 动画 180ms；260ms 兜底清理，reduced-motion 下也不会残留状态。
-        window.setTimeout(() => {
+        const timer = setTimeout(() => {
+          settleTimers.delete(timer);
           if (item.dataset.settle === 'true') delete item.dataset.settle;
         }, 260);
+        settleTimers.add(timer);
       }
     },
     setPortHighlight(ids): void {
@@ -1770,6 +1798,13 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       }
     },
     dispose(): void {
+      for (const timer of settleTimers) clearTimeout(timer);
+      settleTimers.clear();
+      if (overflowRaf !== null) {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(overflowRaf);
+        overflowRaf = null;
+      }
+      overflowChecks.clear();
       for (const parts of mediaParts.values()) releaseMediaElement(parts.visual);
       mediaParts.clear();
       docParts.clear();

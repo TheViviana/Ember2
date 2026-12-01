@@ -162,6 +162,46 @@ void test('300ms 防抖合并提交，dispose 前 flushSave 立即发最新文�
   assert.match(saved[1] ?? '', /"x": 10/);
 });
 
+void test('保存在飞时再次 commit，同一 inFlight 排空最新文档，不产生并发写', async () => {
+  const timers = scheduler();
+  const saves: string[] = [];
+  const gate: { release: (() => void) | null } = { release: null };
+  const controller = new CanvasInteractionController({
+    canvasId: 'c4',
+    document: documentWith(),
+    store: {
+      save: (_id, text) => {
+        saves.push(text);
+        if (saves.length === 1) {
+          return new Promise((resolve) => {
+            gate.release = () => resolve({});
+          });
+        }
+        return Promise.resolve({});
+      },
+      open: () => Promise.resolve({ exists: true, text: null, sha256: 'sha', modifiedMs: null }),
+    },
+    applyPositions: () => undefined,
+    onConflict: () => undefined,
+    schedule: timers.schedule,
+    cancelSchedule: timers.cancel,
+  });
+
+  controller.commit(move('a', 0, 10));
+  const first = controller.flushSave();
+  await Promise.resolve(); // 让 drain 进入第一次 save
+  controller.commit(move('a', 10, 20)); // 第一次保存尚未落盘时的修改
+  assert.equal(timers.size(), 1, '在飞期间的修改重新排了防抖');
+  assert.equal(typeof gate.release, 'function');
+  gate.release?.();
+  await first;
+
+  assert.equal(saves.length, 2, '同一 inFlight 串行落盘两次，不并发写');
+  assert.match(saves[0] ?? '', /"x": 10/);
+  assert.match(saves[1] ?? '', /"x": 20/);
+  assert.equal(timers.size(), 0, 'drain 已接管最新文档，不应遗留防抖');
+});
+
 void test('E_CONFLICT：只读 + 一次性提示，禁新提交/保存，undo/redo 仍可用', async () => {
   const timers = scheduler();
   let saves = 0;

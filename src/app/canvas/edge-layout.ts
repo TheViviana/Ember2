@@ -296,15 +296,35 @@ function buildScreenEdge(
   };
 }
 
-function nodePositions(nodes: readonly CanvasNodeView[]): Map<string, Point> {
+interface PositionsCache {
+  readonly nodes: readonly CanvasNodeView[];
+  readonly map: Map<string, Point>;
+}
+
+interface SizesCache {
+  readonly nodes: readonly CanvasNodeView[];
+  readonly map: Map<string, NodeSize>;
+}
+
+/** 单槽缓存：同一 nodes 引用连续 update 时不重复遍历建 Map。 */
+const positionsCache: { value: PositionsCache | null } = { value: null };
+const sizesCache: { value: SizesCache | null } = { value: null };
+
+export function nodePositions(nodes: readonly CanvasNodeView[]): Map<string, Point> {
+  const cached = positionsCache.value;
+  if (cached !== null && cached.nodes === nodes) return cached.map;
   const positions = new Map<string, Point>();
   for (const node of nodes) positions.set(node.id, { x: node.x, y: node.y });
+  positionsCache.value = { nodes, map: positions };
   return positions;
 }
 
-function nodeSizes(nodes: readonly CanvasNodeView[]): Map<string, NodeSize> {
+export function nodeSizes(nodes: readonly CanvasNodeView[]): Map<string, NodeSize> {
+  const cached = sizesCache.value;
+  if (cached !== null && cached.nodes === nodes) return cached.map;
   const sizes = new Map<string, NodeSize>();
   for (const node of nodes) sizes.set(node.id, nodeSizeOf(node));
+  sizesCache.value = { nodes, map: sizes };
   return sizes;
 }
 

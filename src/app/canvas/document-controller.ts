@@ -369,6 +369,12 @@ export class CanvasInteractionController {
     const run = Promise.resolve().then(async () => {
       try {
         while (this.dirty && !this.readOnly) {
+          // 保存在飞期间的新修改会重新排一次防抖；本轮 drain 已接管最新文档，
+          // 取消防抖避免落盘后再触发一次空保存。
+          if (this.timer !== null) {
+            this.cancelSchedule(this.timer);
+            this.timer = null;
+          }
           const text = this.serialize();
           this.dirty = false;
           try {
