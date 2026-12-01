@@ -524,6 +524,13 @@ export function createEmberCore(options: EmberCoreOptions): EmberCore {
   }
 
   function start(): Promise<void> {
+    if (slice.getSnapshot().status === 'failed') {
+      // H13：失败后可重试。丢弃上一次启动残留的事件订阅（scan 失败前可能已挂上），
+      // 再重置一次性启动 promise，让 runStart 重新走完整启动流程。
+      for (const unsubscribe of subscriptions) unsubscribe();
+      subscriptions.clear();
+      startPromise = null;
+    }
     startPromise ??= runStart();
     return startPromise;
   }

@@ -16,8 +16,6 @@ import { test } from 'node:test';
 import { EpubCFI } from '@likecoin/epub-ts';
 import {
   compareEpubCfi,
-  isCrossChapterCfi,
-  isSameEpubChapter,
   normalizeEpubCfi,
   parseEpubCfi,
 } from '../../../src/core/reading/epub-anchor.ts';
@@ -181,7 +179,6 @@ void test('拒绝非法 CFI 与跨章范围', () => {
   const parsed = parseEpubCfi(cross);
   assert.ok(parsed !== null);
   assert.equal(parsed.crossChapter, true);
-  assert.equal(isCrossChapterCfi(cross), true);
   assert.equal(normalizeEpubCfi(cross), null);
 });
 
@@ -226,9 +223,6 @@ void test('章节切换：spine 排序、章节归属与跨章拒绝', () => {
   assert.equal(compareEpubCfi(first, second), -1);
   assert.equal(compareEpubCfi(second, first), 1);
   assert.equal(compareEpubCfi(first, first), 0);
-  assert.equal(isSameEpubChapter(first, second), false);
-  assert.equal(isSameEpubChapter(first, first), true);
-  assert.equal(isCrossChapterCfi(first), false);
 
   // 跨章范围（起点带章节组件）在规范化阶段即被拒绝。
   const cross = `epubcfi(${BASE_A}!/4/2,/1:0,${BASE_B}!/4/2/1:5)`;

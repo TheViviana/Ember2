@@ -113,20 +113,6 @@ export function normalizeEpubCfi(raw: string): string | null {
   return parsed.cfi;
 }
 
-export function epubCfiChapter(raw: string): string | null {
-  return parseEpubCfi(raw)?.chapter ?? null;
-}
-
-export function isSameEpubChapter(a: string, b: string): boolean {
-  const chapterA = epubCfiChapter(a);
-  const chapterB = epubCfiChapter(b);
-  return chapterA !== null && chapterA === chapterB;
-}
-
-export function isCrossChapterCfi(raw: string): boolean {
-  return parseEpubCfi(raw)?.crossChapter === true;
-}
-
 /** 章节内比较用的步序列：范围取起点（路径 + 起点），位置取路径。 */
 function compareSteps(parsed: ParsedEpubCfi): { steps: number[]; offset: number } {
   if (!parsed.isRange) {

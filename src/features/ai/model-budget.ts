@@ -24,9 +24,3 @@ export function clampChunkChars(value: number | undefined, provider: AiProvider)
   if (rounded > MAX_CHUNK_CHARS) return MAX_CHUNK_CHARS;
   return rounded;
 }
-
-/** 块数预估（用于节点上的调用次数提示）。 */
-export function estimateChunkCount(text: string, chunkChars: number): number {
-  if (text.length === 0) return 0;
-  return Math.max(1, Math.ceil(text.length / Math.max(1, chunkChars)));
-}

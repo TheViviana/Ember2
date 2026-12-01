@@ -9,7 +9,7 @@
  */
 
 import type { CommandEnableResult } from './bus.js';
-import type { CommandContextSnapshot } from './index.js';
+import type { CommandContextSnapshot } from './context.js';
 import type { KnownCommandId } from './ids.js';
 
 export interface CommandDefinition {

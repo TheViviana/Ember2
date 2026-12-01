@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use ulid::Ulid;
 
 use crate::ipc::{VaultError, VaultResult};
-use crate::vault::{atomic, paths};
+use crate::vault::{atomic, paths, watch};
 
 /// 当前设置文件 schema 版本（与旧库一致，只认 v1）。
 pub const SETTINGS_SCHEMA_VERSION: u32 = 1;
@@ -17,13 +17,40 @@ pub struct VaultIdentity {
 }
 
 /// 读取库身份；缺失时才创建。既有 `settings.json` **一字节都不改写**。
+///
+/// M13：`settings.json` 损坏时不再让整库打不开——与 `libraries.json` 一致，
+/// 先隔离改名为 `.bak` 留证，再重建默认设置，让库继续可用。
 pub fn ensure_identity(root: &Path) -> VaultResult<VaultIdentity> {
     let file = paths::settings_file(root);
     match fs::read_to_string(&file) {
-        Ok(text) => parse_identity(&text),
+        Ok(text) => match parse_identity(&text) {
+            Ok(identity) => Ok(identity),
+            Err(error) => {
+                quarantine_settings(&file);
+                match create_identity(root, &file) {
+                    Ok(identity) => Ok(identity),
+                    Err(rebuild) => Err(VaultError::InvalidArg(format!(
+                        "settings.json 损坏（{error}），备份后重建失败：{rebuild}"
+                    ))),
+                }
+            }
+        },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => create_identity(root, &file),
         // 存在但读不出来时不能重建身份，否则会静默换掉库 ID。
         Err(error) => Err(error.into()),
+    }
+}
+
+/// 隔离损坏的 settings.json：改名 `settings.json.bak` 保留原始字节供排查；
+/// 备份失败只告警，不阻断重建。
+fn quarantine_settings(file: &Path) {
+    let backup = file.with_extension("json.bak");
+    match fs::rename(file, &backup) {
+        Ok(()) => watch::warn(&format!(
+            "settings.json 损坏，已隔离为 {}",
+            backup.display()
+        )),
+        Err(error) => watch::warn(&format!("损坏的 settings.json 备份失败：{error}")),
     }
 }
 
@@ -151,13 +178,27 @@ mod tests {
     }
 
     #[test]
-    fn malformed_settings_are_reported_not_overwritten() {
+    fn malformed_settings_are_quarantined_and_rebuilt() {
         let dir = tempdir().expect("tempdir");
         let root = dir.path();
         fs::create_dir_all(paths::workbench(root)).expect("workbench");
-        fs::write(paths::settings_file(root), b"{\"vault\":{}}").expect("write");
-        let error = ensure_identity(root).expect_err("缺少 schemaVersion 应报错");
-        assert_eq!(error.code(), "E_INVALID_ARG");
+        let original = b"{\"vault\":{}}";
+        fs::write(paths::settings_file(root), original).expect("write");
+
+        let identity = ensure_identity(root).expect("损坏时应隔离重建，而不是让整库打不开");
+        assert_eq!(identity.schema_version, 1);
+        assert_eq!(identity.vault_id.len(), 26, "重建后应是新的 ULID");
+
+        let backup = paths::settings_file(root).with_extension("json.bak");
+        assert_eq!(
+            fs::read(&backup).expect("必须留下 .bak 备份"),
+            original,
+            "损坏内容应原样保留供排查"
+        );
+        assert!(
+            paths::settings_file(root).is_file(),
+            "应重建默认 settings.json"
+        );
     }
 
     #[test]

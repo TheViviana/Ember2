@@ -20,9 +20,6 @@ export interface SubmenuPosition {
   readonly top: number;
 }
 
-/** S5：子面板宽随内容自适应，这两个值与 DocSubmenu.module.css 的 min/max-width 保持一致。 */
-export const DOC_SUBMENU_MIN_WIDTH = 220;
-export const DOC_SUBMENU_MAX_WIDTH = 400;
 export const DOC_SUBMENU_GAP = 4;
 /** §8.1：父项与子面板之间的隐形 hover 桥宽度（覆盖 4px 间隙并压住父项 4px）。 */
 export const DOC_SUBMENU_BRIDGE = 8;
@@ -55,27 +52,6 @@ export function positionDocSubmenu(
   }
   top = clamp(top, margin, Math.max(margin, viewport.height - margin - size.height));
   return { left, top };
-}
-
-/**
- * 把视口目标坐标换算为子面板 inline `left` / `top`。
- *
- * CR-20261122-64：`.panel` 是 `position: fixed`，但父菜单的 `backdrop-filter`
- * 会让它（以及祖先的 transform/contain）成为包含块，此时直接写视口坐标会
- * 让子菜单整体偏移、远离触发项。调用方先把 `left/top` 归零，测出面板的实际
- * 左上角 `containingBlockOrigin`，再用本函数得到相对包含块的偏移，最终视觉
- * 落点严格等于 `target`。`scale` 补偿祖先缩放（1 表示不缩放）。
- */
-export function submenuStyleOffset(
-  target: SubmenuPosition,
-  containingBlockOrigin: SubmenuPosition,
-  scale = 1,
-): SubmenuPosition {
-  const factor = scale > 0 ? scale : 1;
-  return {
-    left: (target.left - containingBlockOrigin.left) / factor,
-    top: (target.top - containingBlockOrigin.top) / factor,
-  };
 }
 
 /** depth 层打开 path，并替换该层及更深层的旧展开项。 */

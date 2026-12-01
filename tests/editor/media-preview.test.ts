@@ -5,7 +5,6 @@ import { EditorView, type DecorationSet } from '@codemirror/view';
 import {
   mediaPreviewExtension,
   selectionIntersectsReference,
-  visibleMediaReferences,
   type MediaPreviewReference,
 } from '../../src/editor/media-preview.ts';
 import { MediaPreviewWidget } from '../../src/editor/media-widgets.ts';
@@ -24,11 +23,6 @@ void test('光标进入/离开与多选区交集决定源码或控件', () => {
   assert.equal(selectionIntersectsReference({ from: 31, to: 31 }, image), false);
   assert.equal(selectionIntersectsReference({ from: 25, to: 35 }, image), true);
   assert.equal(selectionIntersectsReference({ from: 30, to: 35 }, image), false);
-  assert.equal(
-    visibleMediaReferences('x'.repeat(40), [{ from: 0, to: 0 }, { from: 3, to: 4 }], () => [image])
-      .length,
-    0,
-  );
 });
 
 void test('decoration 随正文和选区更新，不产生文档事务', () => {
@@ -66,17 +60,6 @@ void test('纯选区事务复用解析结果，文档变化才重新解析', () 
   state = state.update({ changes: { from: 0, insert: 'x' } }).state;
   assert.equal(calls, 2);
   assert.equal(state.doc.length, 41);
-});
-
-void test('合法 range 与非法 range 被忽略且输出有序', () => {
-  const refs = visibleMediaReferences('x'.repeat(20), [], () => [
-    { ...image, from: 8, to: 12 },
-    { ...image, from: -1, to: 4 },
-    { ...image, from: 2, to: 2 },
-    { ...image, from: 2, to: 6 },
-    { ...image, from: 4, to: 30 },
-  ]);
-  assert.deepEqual(refs.map(({ from, to }) => [from, to]), [[2, 6], [8, 12]]);
 });
 
 void test('widget 以 kind/path/label 判断复用', () => {

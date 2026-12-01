@@ -1,7 +1,7 @@
 name: release-publish
 
 # 双平台发布门禁（1.2.3 起）：只有 Windows 与 macOS 资产、latest.json 条目都齐备时
-# 才允许把 draft 转为正式 Release。macOS 资产仍由人工上传到同一个 draft。
+# 才允许把 draft 转为正式 Release。macOS 资产由 release-macos.yml 构建后上传到同一个 draft。
 on:
   workflow_dispatch:
     inputs:

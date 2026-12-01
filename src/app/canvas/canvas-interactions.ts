@@ -18,11 +18,13 @@ import {
   type CanvasEdgeLine,
   type CanvasEdgeRoute,
   type CanvasNodeInput,
+  type CanvasNodeType,
   type CanvasPortInput,
   type CanvasSchemaIssue,
 } from '#canvas-format';
 import type { CanvasSelection, InteractionState } from './interaction.ts';
 import { illegalSegment } from '../../core/path-segments.ts';
+import { nodeTypeSpec, type NodeCreateContext, type NodeCreateExtra } from './node-registry.ts';
 
 /** 模块级不能有 let/var（I11/D12），用 IIFE 封装计数器状态。 */
 const nodeIdGen = (() => {
@@ -42,22 +44,35 @@ export function makeEdgeId(): string {
   return `e_${edgeIdGen()}_${Date.now().toString(36)}`;
 }
 
+/** 注册表工厂注入的依赖：id 生成与默认端口构造仍由本模块提供。 */
+export const nodeCreateContext: NodeCreateContext = Object.freeze({
+  makeId: makeNodeId,
+  connectionPorts: () => createConnectionNodePorts(),
+});
+
 /**
- * 新建节点命令：最小合法形状，不自动补默认端口/type（R3=B 兼容投影）。
+ * 通用新建节点命令：已迁入注册表的类型统一由此构造，无需逐类型分支。
+ * 未迁入返回 null，调用方保留各自的后备实现（零破坏）。
  */
+export function createAddNodeCommand(
+  type: CanvasNodeType,
+  x: number,
+  y: number,
+  label?: string,
+  extra?: NodeCreateExtra,
+): CanvasCommand {
+  const spec = nodeTypeSpec(type);
+  const node = spec.createInput({ x, y }, nodeCreateContext, extra);
+  return { kind: 'addNode', node: label === undefined ? node : { ...node, label } };
+}
+
+/** 新建文本节点命令：由注册表统一构造。 */
 export function createAddTextNodeCommand(
   x: number,
   y: number,
   label = '文本节点',
 ): CanvasCommand {
-  const node: CanvasNodeInput = {
-    id: makeNodeId(),
-    x,
-    y,
-    type: 'text',
-    label,
-  };
-  return { kind: 'addNode', node };
+  return createAddNodeCommand('text', x, y, label);
 }
 
 /** C1-D：编辑器选区拖入画布时的标签——首个非空行 trim 后截断 40 字符。 */
@@ -82,15 +97,7 @@ export function createAddDocumentNodeCommand(
   y: number,
   docPath: string,
 ): CanvasCommand {
-  const node: CanvasNodeInput = {
-    id: makeNodeId(),
-    x,
-    y,
-    type: 'document',
-    docPath,
-    label: documentTitleFromPath(docPath),
-  };
-  return { kind: 'addNode', node };
+  return createAddNodeCommand('document', x, y, documentTitleFromPath(docPath), { docPath });
 }
 
 /**
@@ -98,17 +105,7 @@ export function createAddDocumentNodeCommand(
  * ports 缺省由投影补 in/out（与文本节点同口径），可参与端口连线。
  */
 export function createAddAiNodeCommand(x: number, y: number, label = 'AI 节点'): CanvasCommand {
-  const node: CanvasNodeInput = { id: makeNodeId(), x, y, type: 'ai', label, text: '' };
-  return { kind: 'addNode', node };
-}
-
-export function createAddPromptNodeCommand(
-  x: number,
-  y: number,
-  label = '提示词',
-): CanvasCommand {
-  const node: CanvasNodeInput = { id: makeNodeId(), x, y, type: 'prompt', label, text: '' };
-  return { kind: 'addNode', node };
+  return createAddNodeCommand('ai', x, y, label);
 }
 
 /** 分块节点：把文章切成块，可选逐块提炼；配置内联在卡片上。 */
@@ -117,8 +114,7 @@ export function createAddSplitNodeCommand(
   y: number,
   label = '分块节点',
 ): CanvasCommand {
-  const node: CanvasNodeInput = { id: makeNodeId(), x, y, type: 'split', label };
-  return { kind: 'addNode', node };
+  return createAddNodeCommand('split', x, y, label);
 }
 
 /** 汇总节点：把上游块合并为一份结果。 */
@@ -127,8 +123,7 @@ export function createAddMergeNodeCommand(
   y: number,
   label = '汇总节点',
 ): CanvasCommand {
-  const node: CanvasNodeInput = { id: makeNodeId(), x, y, type: 'merge', label };
-  return { kind: 'addNode', node };
+  return createAddNodeCommand('merge', x, y, label);
 }
 
 /** 路由节点：按关键词或 AI 判定筛选上游文本并写回唯一目标。 */
@@ -137,16 +132,7 @@ export function createAddRouteNodeCommand(
   y: number,
   label = '路由节点',
 ): CanvasCommand {
-  const node: CanvasNodeInput = {
-    id: makeNodeId(),
-    x,
-    y,
-    type: 'route',
-    label,
-    match: 'keyword',
-    ports: createConnectionNodePorts(),
-  };
-  return { kind: 'addNode', node };
+  return createAddNodeCommand('route', x, y, label);
 }
 
 /** 抓取节点：抓取 HTTPS 页面正文并写回唯一文本目标；URL 在卡片上填写。 */
@@ -155,15 +141,7 @@ export function createAddFetchNodeCommand(
   y: number,
   label = '抓取节点',
 ): CanvasCommand {
-  const node: CanvasNodeInput = {
-    id: makeNodeId(),
-    x,
-    y,
-    type: 'fetch',
-    label,
-    ports: createConnectionNodePorts(),
-  };
-  return { kind: 'addNode', node };
+  return createAddNodeCommand('fetch', x, y, label);
 }
 
 /** fetch：更新目标 URL；空串删除字段（卡片显示占位）。 */
@@ -260,27 +238,7 @@ export function createAddMediaNodeCommand(
   kind: 'image' | 'audio' | 'video' | 'doc',
   label: string = documentTitleFromPath(path),
 ): CanvasCommand {
-  // 统一外壳包含顶部信息与页脚，为预览和播放控件预留完整内表面。
-  const defaultSize: { w: number; h: number } =
-    kind === 'audio'
-      ? { w: 300, h: 132 }
-      : kind === 'video'
-        ? { w: 320, h: 180 }
-        : kind === 'doc'
-          ? { w: 280, h: 132 }
-          : { w: 280, h: 180 };
-  const node: CanvasNodeInput = {
-    id: makeNodeId(),
-    x,
-    y,
-    type: 'media',
-    kind,
-    path,
-    label,
-    w: defaultSize.w,
-    h: defaultSize.h,
-  };
-  return { kind: 'addNode', node };
+  return createAddNodeCommand('media', x, y, label, { kind, path });
 }
 
 /** 删除选中节点：最小实现（engine 会同时处理 removeNode 级联边）。 */

@@ -5,6 +5,7 @@
  * fetch 在 M3-node 接入时在这里加分支，避免 engine 继续膨胀 route 专用选项。
  */
 import type { CanvasNodeType } from '#canvas-format';
+import { nodeTypeSpec } from './node-registry.ts';
 
 export interface NodeRunHandlers {
   readonly route?: (id: string) => void;
@@ -16,14 +17,16 @@ export function dispatchNodeRun(
   id: string,
   handlers: NodeRunHandlers,
 ): boolean {
-  if (type === 'route') {
-    const run = handlers.route;
+  // 全部类型由注册表 runKind 驱动，不再有逐类型后备分支。
+  const spec = nodeTypeSpec(type);
+  if (spec.runKind === 'fetch') {
+    const run = handlers.fetch;
     if (run === undefined) return false;
     run(id);
     return true;
   }
-  if (type === 'fetch') {
-    const run = handlers.fetch;
+  if (spec.runKind === 'route') {
+    const run = handlers.route;
     if (run === undefined) return false;
     run(id);
     return true;

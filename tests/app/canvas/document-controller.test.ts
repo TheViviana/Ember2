@@ -3,8 +3,6 @@ import { test } from 'node:test';
 import {
   CANVAS_SAVE_DEBOUNCE_MS,
   CanvasInteractionController,
-  createCanvasHistory,
-  pushCanvasHistory,
   translateCanvasHistory,
 } from '../../../src/app/canvas/document-controller.ts';
 import {
@@ -108,20 +106,6 @@ void test('一次拖拽一条 move，undo/redo 往返且未知字段原样保留
   assert.equal((controller.getDocument().nodes[0] as { x: number }).x, 40);
   assert.equal(patches.length, 3);
   await controller.flushSave();
-});
-
-void test('历史上限 100，超出丢最旧；选中没有入口、不会入栈', () => {
-  let history = createCanvasHistory();
-  // dx 随 index 递增，便于区分最旧/最新命令
-  for (let index = 0; index <= 100; index += 1) {
-    history = pushCanvasHistory(history, move('a', 0, index));
-  }
-
-  assert.equal(history.past.length, 100);
-  // 最旧保留的是 index=1（dx=1），index=0 被挤出
-  assert.equal(history.past[0]?.entries[0]?.dx, 1);
-  // 最新是 index=100（dx=100）
-  assert.equal(history.past.at(-1)?.entries[0]?.dx, 100);
 });
 
 void test('300ms 防抖合并提交，dispose 前 flushSave 立即发最新文档', async () => {

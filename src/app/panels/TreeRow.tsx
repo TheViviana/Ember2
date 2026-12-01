@@ -21,7 +21,7 @@ import { resolveNewDocDir } from './doc-new.ts';
 import { renamedDocPaths } from './doc-index-sync.ts';
 import { setDocDrag } from './doc-drag-state.ts';
 import styles from './TreeRow.module.css';
-import { formatUnknownError } from '../../core/errors.ts';
+import { EmberIpcError, formatUnknownError } from '../../core/errors.ts';
 import { Icon } from '../../ui/icon.tsx';
 
 export interface TreeRowProps {
@@ -53,6 +53,14 @@ const INDENT_CLASSES: readonly (string | undefined)[] = [
   styles.indent8,
   styles.indent9,
 ];
+
+/** M15：权限错误走中文文案，不把英文 errno 直接抛给用户。 */
+function describeOpenError(error: unknown): string {
+  if (error instanceof EmberIpcError && error.code === 'E_PERM') {
+    return '无权限访问该文档';
+  }
+  return error instanceof Error ? error.message : '打开文档失败';
+}
 
 export const TreeRow = memo(function TreeRow({
   path,
@@ -120,7 +128,7 @@ export const TreeRow = memo(function TreeRow({
     setOpenError(null);
     void openDoc(path).catch((error: unknown) => {
       setActivePath(null);
-      setOpenError(error instanceof Error ? error.message : '打开文档失败');
+      setOpenError(describeOpenError(error));
     });
   }
 

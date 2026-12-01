@@ -29,14 +29,6 @@ export function selectionIntersectsReference(
   return selection.from < reference.to && selection.to > reference.from;
 }
 
-export function visibleMediaReferences(
-  text: string,
-  selections: readonly SourceRange[],
-  extract: ExtractMediaPreviewReferences,
-): MediaPreviewReference[] {
-  return selectVisible(extract(text), text.length, selections);
-}
-
 function selectVisible(
   references: readonly MediaPreviewReference[],
   textLength: number,

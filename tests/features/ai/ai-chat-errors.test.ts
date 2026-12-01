@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import {
   chatErrorFromEvent,
   chatErrorFromUnknown,
-  isCancelledChatError,
 } from '../../../src/features/ai/ai-chat-errors.ts';
 import { mapAiErrorCode } from '../../../src/features/ai/ai-error-map.ts';
 
@@ -34,12 +33,6 @@ void test('chatErrorFromUnknown：普通对象 / 字符串兜底', () => {
   const fromString = chatErrorFromUnknown('boom');
   assert.equal(fromString.code, undefined);
   assert.equal(fromString.message, 'boom');
-});
-
-void test('isCancelledChatError 只识别 E_AI_CANCELLED', () => {
-  assert.equal(isCancelledChatError({ code: 'E_AI_CANCELLED', message: '取消' }), true);
-  assert.equal(isCancelledChatError({ code: 'E_AI_NETWORK', message: '断网' }), false);
-  assert.equal(isCancelledChatError({ code: undefined, message: '未知' }), false);
 });
 
 void test('未知码经由 mapAiErrorCode 回退为通用错误文案', () => {

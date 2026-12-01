@@ -37,9 +37,3 @@ export function tagLeaf(tag: string): string {
   const index = tag.lastIndexOf('/');
   return index === -1 ? tag : tag.slice(index + 1);
 }
-
-/** 根节点名称：`项目/前端` → `项目`。 */
-export function tagRoot(tag: string): string {
-  const index = tag.indexOf('/');
-  return index === -1 ? tag : tag.slice(0, index);
-}

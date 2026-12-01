@@ -2,38 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import {
-  positionDocSubmenu,
-  submenuStyleOffset,
-} from '../../../src/app/canvas/doc-submenu-model.ts';
-
-void test('包含块不在视口原点时，换算后的样式仍落在目标视口坐标', () => {
-  const target = { left: 232, top: 45 };
-  // 视口即包含块：原样写入。
-  assert.deepEqual(submenuStyleOffset(target, { left: 0, top: 0 }), target);
-  // 父菜单带 backdrop-filter 时，包含块原点偏离视口（含 1px 边框）。
-  assert.deepEqual(submenuStyleOffset(target, { left: 41, top: 46 }), {
-    left: 191,
-    top: -1,
-  });
-});
-
-void test('换算后的偏移叠加包含块原点，正好落到目标位置', () => {
-  const target = { left: 300, top: 100 };
-  const origin = { left: 40, top: 45 };
-  const style = submenuStyleOffset(target, origin);
-  assert.deepEqual(
-    { left: origin.left + style.left, top: origin.top + style.top },
-    target,
-  );
-});
-
-void test('祖先缩放时按比例补偿，视觉位置不变', () => {
-  assert.deepEqual(
-    submenuStyleOffset({ left: 260, top: 90 }, { left: 40, top: 50 }, 2),
-    { left: 110, top: 20 },
-  );
-});
+import { positionDocSubmenu } from '../../../src/app/canvas/doc-submenu-model.ts';
 
 void test('子面板 portal 到 body，直接写视口坐标（不再量包含块原点）', () => {
   const source = readFileSync(

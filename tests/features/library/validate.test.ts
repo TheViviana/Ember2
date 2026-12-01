@@ -4,7 +4,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateLibraryPath, sanitizeLibraryPath } from '../../../src/features/library/library-validate.ts';
+import { validateLibraryPath } from '../../../src/features/library/library-validate.ts';
 
 function ok(s: string): void {
   const r = validateLibraryPath(s);
@@ -88,11 +88,5 @@ void describe('validateLibraryPath', () => {
   void it('前后空白被 trim 后再校验', () => {
     ok('  /tmp/ok  ');
     fail('   relative  ', '绝对路径');
-  });
-});
-
-void describe('sanitizeLibraryPath', () => {
-  void it('trim 前后空白', () => {
-    assert.equal(sanitizeLibraryPath('  /tmp/a  '), '/tmp/a');
   });
 });

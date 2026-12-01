@@ -147,16 +147,6 @@ export function setBoardClassification(
   return next;
 }
 
-export function removeBoardClassification(
-  map: BoardClassifyMap,
-  path: string,
-): BoardClassifyMap {
-  if (!map.has(path)) return map;
-  const next = new Map(map);
-  next.delete(path);
-  return next;
-}
-
 /** 文档内容已变化（sha 不一致）→ 维度保留但提示复核。 */
 export function classificationNeedsReview(
   entry: BoardClassifyEntry,

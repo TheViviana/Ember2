@@ -47,6 +47,11 @@ export interface CanvasStoreOptions {
   readonly port: CanvasPort;
   readonly clock: Clock;
   readonly flushTimeoutMs?: number;
+  /**
+   * 每次保存结算（成功或失败）后同步回调，供 UI 实时更新保存状态。
+   * 观察者抛错不影响队列推进与 save 的 Promise 结算。
+   */
+  readonly onSettled?: (result: CanvasSaveResult) => void;
 }
 
 export function createCanvasStore(options: CanvasStoreOptions): CanvasStore {
@@ -131,6 +136,13 @@ export function createCanvasStore(options: CanvasStoreOptions): CanvasStore {
     outstanding -= 1;
     if (result.ok) task.resolve({ id: result.id, sha256: result.sha256, modifiedMs: result.modifiedMs });
     else task.reject(result.error);
+    if (options.onSettled !== undefined) {
+      try {
+        options.onSettled(result);
+      } catch {
+        // 观察者异常不得破坏保存队列。
+      }
+    }
     notifyIdle();
   }
 

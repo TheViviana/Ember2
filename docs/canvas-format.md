@@ -365,3 +365,60 @@ type CanvasCommand =
 多命令结果把各命令 inverse 按命令逆序展开，单个 removeNode 内部仍保持 node→edges。调用方把 `result.inverse` 整体再传给 `mutate` 即 undo，不得再反转；把原 commands 按原顺序再传即 redo。逆恢复快照属于显式完整条目，因此保持全部字段与最小形状语义；undo 恢复原始条目后，redo 正向重放原 commands 必须再次得到相同字段集、键序与字节。
 
 保存仍由 app serializer 使用 **2 空格缩进 + 末尾换行**。未触碰保存、第二次序列化、级联删除恢复及整批 undo/redo 必须字节稳定；该组合由 `tests/packages/canvas-format/preservation.test.ts` 直接验证，package 自身不 import app。
+
+## 5. 如何新增一种节点类型（节点注册表 D4）
+
+所有节点类型的生命周期由 `src/app/canvas/node-registry.ts` 的 `NODE_TYPE_SPEC` 统一管理。新增类型**不再修改任何分发核心文件**。
+
+### 5.1 步骤
+
+1. **schema（仅当需要新持久字段）**：在 `packages/canvas-format/src/types.ts` 增加节点接口，并加入 `CanvasNode` 联合类型；如需校验/投影，同步更新 `document.ts` / `mutate.ts`。
+2. **尺寸**：在 `src/app/canvas/node-size-spec.ts` 的 `NODE_BOX_SIZE` 增加该类型的 `{ width, height }`（`Record<CanvasNodeType, …>` 会在遗漏时报编译错误）。`node-layout.nodeSizeOf` 与注册表共用这一张表，不得另写固定尺寸分支。
+3. **注册表**：在 `NODE_TYPE_SPEC` 增加一条 `NodeTypeSpec`。`Record<CanvasNodeType, NodeTypeSpec>` 会在遗漏时报编译错误。若该类型需要出现在「拉线落空」菜单，补 `connection: { order, label }`。
+4. **卡片（仅当需要新视觉结构）**：新建 card 模块，并在 `NodeCardRenderContext.renderers` 中注入、于该 spec 的 `cardFactory` 调用；复用现有原语则无需新文件。
+
+### 5.2 NodeTypeSpec 字段
+
+| 字段 | 作用 |
+|---|---|
+| `type` | 节点类型，必须与 `CanvasNodeType` 一致 |
+| `label` / `width` / `height` | 默认标题与世界盒尺寸；`width/height` 必须取自 `NODE_BOX_SIZE[type]` |
+| `createInput(point, ctx, extra?)` | 纯工厂：由落点（及类型专属 `extra`）构造 `CanvasNodeInput`；`ctx.makeId` / `ctx.connectionPorts` 由 app 注入 |
+| `cardFactory(ctx)` | 渲染入口；`ctx.renderers` 提供 `simple/document/media/ai/step/route/fetch` 原语 |
+| `runKind` | `'none' \| 'route' \| 'fetch'`，驱动 `dispatchNodeRun` |
+| `menu` | `{ group, label, action? }`；`action` 非空时自动出现在右键「新建」菜单（图标仍由展示层按类型提供） |
+| `connection?` | `{ order, label }`；登记后自动出现在拉线落空菜单，按 `order` 排序（文档/文章等特殊流不走此表） |
+| `classNames` | `node-class-names` 的键，供按类型取样式 |
+| `cardTag` | 写回 `dataset.nodeType` 的标记；`null` 表示不设置（文本/组节点） |
+
+### 5.3 示例（最小文本类节点）
+
+```ts
+// src/app/canvas/node-size-spec.ts
+quote: { width: 220, height: 96 },
+
+// src/app/canvas/node-registry.ts
+quote: {
+  type: 'quote',
+  label: '引用',
+  width: NODE_BOX_SIZE.quote.width,
+  height: NODE_BOX_SIZE.quote.height,
+  createInput: (point, ctx) => ({
+    id: ctx.makeId(), x: point.x, y: point.y, type: 'quote', label: '引用',
+  }),
+  cardFactory: (ctx) => ctx.renderers.simple(ctx.item, ctx.node),
+  runKind: 'none',
+  menu: { group: 'text', label: '引用节点', action: 'addQuote' },
+  connection: { order: 15, label: '新建引用节点' },
+  classNames: 'simple',
+  cardTag: null,
+},
+```
+
+### 5.4 约束
+
+- 注册表位于 app 层（`src/app/canvas`），可依赖 DOM/React；`packages/canvas-format` 必须保持纯净，不 import app、不 import React。
+- 分派核心（`node-layer.ts`、`canvas-interactions.ts`、`node-run-dispatch.ts`）只允许读注册表，不得再出现 `node.kind === 'xxx'` / `type === 'xxx'` 的逐类型分支。
+- 尺寸只有 `node-size-spec.ts` 一个事实来源；`node-layout.nodeSizeOf` 只按 `FixedSizeNodeKind` 查表，禁止再写 `if (kind === 'xxx')` 尺寸分支。
+- 右键「新建」菜单与拉线落空菜单的条目均来自 `NODE_TYPE_SPEC`（`menu.action` / `connection`），新增类型无需改 `CanvasMenus.tsx`；图标是展示层装饰，未登记时留空；文档选择器、新建文章等特殊流例外。
+- `tests/app/canvas/node-type-coverage.test.ts` 会自动遍历注册表，校验每个类型都具备 schema / 渲染 / 运行 / 菜单能力；新增类型若漏字段会直接红灯。

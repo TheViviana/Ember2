@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import {
   clampChunkChars,
   charBudgetFor,
-  estimateChunkCount,
   LOCAL_CHAR_BUDGET,
   MAX_CHUNK_CHARS,
   MIN_CHUNK_CHARS,
@@ -22,10 +21,4 @@ void test('chunkChars 收进合法区间，非法值回退预算', () => {
   assert.equal(clampChunkChars(100, 'ollama'), MIN_CHUNK_CHARS);
   assert.equal(clampChunkChars(1_000_000, 'ollama'), MAX_CHUNK_CHARS);
   assert.equal(clampChunkChars(8_000.9, 'ollama'), 8_000);
-});
-
-void test('块数预估覆盖空文本与边界值', () => {
-  assert.equal(estimateChunkCount('', 8_000), 0);
-  assert.equal(estimateChunkCount('a'.repeat(8_000), 8_000), 1);
-  assert.equal(estimateChunkCount('a'.repeat(8_001), 8_000), 2);
 });

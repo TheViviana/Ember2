@@ -4,8 +4,10 @@
  * iframe 只在 viewer 非空时挂载；关闭即卸载（不手写 removeAttribute——C3 教训）。
  * HTML 一律 `sandbox=""` 且不带 referrer；PDF 保留原生阅读器能力。
  */
+import { useRef } from 'react';
 import { mediaFileName, mediaUrlForPath } from '../../canvas/node-layout.ts';
 import type { DocViewerTarget } from '../../../features/media/doc-viewer-reducer.ts';
+import { useModalFocus } from '../../../ui/use-modal-focus.ts';
 import styles from '../media-library.module.css';
 
 export interface DocViewerOverlayProps {
@@ -26,9 +28,13 @@ export function DocViewerOverlay({
   onClose,
 }: DocViewerOverlayProps) {
   const label = `只读预览：${mediaFileName(viewer.path)}`;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalFocus(true, panelRef);
   return (
     <div className={styles.previewScrim} role="presentation" onClick={onClose}>
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={styles.docViewerBox}
         role="dialog"
         aria-modal="true"

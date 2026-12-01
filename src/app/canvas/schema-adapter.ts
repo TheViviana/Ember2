@@ -10,13 +10,8 @@
  */
 import {
   inspect,
-  mutate,
-  validate,
-  type CanvasCommand,
   type CanvasInspection,
-  type CanvasMutateResult,
   type CanvasSchemaIssue,
-  type CanvasValidation,
 } from '#canvas-format';
 import type { CanvasDocument } from './format.ts';
 
@@ -35,17 +30,4 @@ export function inspectCanvasDocument(document: CanvasDocument): CanvasSchemaSta
     projection: inspection.projection,
     readOnly: inspection.issues.length > 0,
   };
-}
-
-/** 薄包装同一 inspection；不另写规则。 */
-export function validateCanvasDocument(document: CanvasDocument): CanvasValidation {
-  return validate(document);
-}
-
-/** 统一命令入口；调用方必须已确认文档无非致命 issues。 */
-export function applyCanvasCommands(
-  document: CanvasDocument,
-  commands: readonly CanvasCommand[],
-): CanvasMutateResult {
-  return mutate(document, commands);
 }

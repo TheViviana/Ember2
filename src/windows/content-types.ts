@@ -8,5 +8,3 @@ export const EDITOR_WINDOW_CONTENT = 'editor';
 
 /** M2：PDF 阅读器浮窗，id 形如 `reader/<sha256>`。 */
 export const READER_WINDOW_CONTENT = 'reader';
-
-export type WindowContentType = 'editor' | 'reader';

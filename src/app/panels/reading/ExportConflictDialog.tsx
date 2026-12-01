@@ -2,6 +2,8 @@
  * 重复导出三选一：目标笔记已被手改，不静默覆盖。
  * 默认焦点在「另存为新笔记」；覆盖必须由用户显式选择。
  */
+import { useRef } from 'react';
+import { useModalFocus } from '../../../ui/use-modal-focus.ts';
 import styles from './reader.module.css';
 
 export interface ExportConflictDialogProps {
@@ -11,9 +13,18 @@ export interface ExportConflictDialogProps {
 }
 
 export function ExportConflictDialog({ docPath, busy, onChoose }: ExportConflictDialogProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalFocus(true, panelRef);
   return (
     <div className={styles.exportScrim} role="presentation">
-      <div className={styles.exportDialog} role="alertdialog" aria-modal="true" aria-label="导出冲突">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={styles.exportDialog}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="导出冲突"
+      >
         <strong className={styles.exportTitle}>笔记已被修改</strong>
         <p className={styles.exportText}>
           <span className={styles.exportPath}>{docPath || '目标笔记'}</span>
@@ -41,6 +52,7 @@ export function ExportConflictDialog({ docPath, busy, onChoose }: ExportConflict
             className={styles.exportPrimary}
             disabled={busy}
             autoFocus
+            data-autofocus=""
             onClick={() => onChoose('save-as')}
           >
             另存为新笔记

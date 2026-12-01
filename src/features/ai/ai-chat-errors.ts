@@ -37,8 +37,3 @@ export function chatErrorFromUnknown(error: unknown): AiChatError {
     message: typeof error === 'string' ? error : String(error),
   });
 }
-
-/** 用户主动取消：UI 展示为 cancelled，不按错误处理。 */
-export function isCancelledChatError(error: AiChatError): boolean {
-  return error.code === 'E_AI_CANCELLED';
-}

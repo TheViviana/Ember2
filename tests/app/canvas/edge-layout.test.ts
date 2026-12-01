@@ -21,7 +21,6 @@ import {
   EDGE_HIT_TOLERANCE_MAX_PX,
   EDGE_HIT_TOLERANCE_PX,
   EDGE_VISIBLE_LIMIT,
-  extractEdges,
   hitTestEdges,
   nodePositions,
   nodeSizes,
@@ -32,7 +31,6 @@ import {
   type CanvasEdgeView,
   type ScreenEdge,
 } from '../../../src/app/canvas/edge-layout.ts';
-import { parseCanvasDocument } from '../../../src/app/canvas/format.ts';
 import {
   NODE_HEIGHT,
   NODE_WIDTH,
@@ -135,34 +133,6 @@ void test('buildScreenEdges：节点缺失时跳过该边，不抛错', () => {
   const nodes = [node('a', 0, 0)];
 
   assert.deepEqual(buildScreenEdges([edgeView('e1', 'a', 'ghost')], nodes, transform), []);
-});
-
-void test('extractEdges：坏边逐条跳过（缺 id / 缺端点 / 引用不存在 / 重复 id）', () => {
-  const document = parseCanvasDocument(
-    JSON.stringify({
-      schemaVersion: 4,
-      nodes: [
-        { id: 'a', x: 0, y: 0 },
-        { id: 'b', x: 200, y: 0 },
-      ],
-      edges: [
-        { id: 'ok', from: { nodeId: 'a', portId: 'out' }, to: { nodeId: 'b', portId: 'in' } },
-        { from: { nodeId: 'a' }, to: { nodeId: 'b' } },
-        { id: 'no-from', to: { nodeId: 'b' } },
-        { id: 'ghost', from: { nodeId: 'a' }, to: { nodeId: 'ghost' } },
-        { id: 'ok', from: { nodeId: 'b' }, to: { nodeId: 'a' } },
-        'bad',
-      ],
-    }),
-  );
-
-  assert.deepEqual(
-    extractEdges(document, [
-      { type: 'text', id: 'a', label: 'a', x: 0, y: 0 },
-      { type: 'text', id: 'b', label: 'b', x: 200, y: 0 },
-    ]),
-    [{ id: 'ok', from: 'a', to: 'b', style: DEFAULT_EDGE_STYLE }],
-  );
 });
 
 void test('readEdgeStyle：非法枚举/缺省键回退默认，合法值透传', () => {

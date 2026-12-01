@@ -18,6 +18,10 @@ import type { CanvasDocument } from './format.ts';
 import { mergeOutputKind } from './split-node-execution.ts';
 import type { Point, Rect, ViewportTransform } from './viewport.ts';
 import { PORT_HALF_HIT } from './consts.ts';
+import { isFixedSizeNodeKind, NODE_BOX_SIZE, type FixedSizeNodeKind } from './node-size-spec.ts';
+
+export { isFixedSizeNodeKind };
+export type { FixedSizeNodeKind };
 
 /**
  * 节点盒尺寸（世界单位，scale = 1 时即 CSS px）。
@@ -26,44 +30,32 @@ import { PORT_HALF_HIT } from './consts.ts';
  * 格式层允许显式 `w/h`，由 `nodeSizeOf` 校验后覆盖缺省值。CSS `.node` 的缺省
  * 尺寸与这两个常量由 `edge-layout.test.ts` 的源码断言钉死。
  */
-export const NODE_WIDTH = 160;
-export const NODE_HEIGHT = 96;
+export const NODE_WIDTH = NODE_BOX_SIZE.text.width;
+export const NODE_HEIGHT = NODE_BOX_SIZE.text.height;
 
 /**
- * 特殊节点（AI / 提示词 / 分块 / 汇总）固定盒尺寸：用户 2026-11-23 要求尺寸固定、不可拖拽改变。
+ * 特殊节点（AI / 提示词 / 分块 / 汇总 / 路由 / 抓取）固定盒尺寸：用户 2026-11-23 要求尺寸固定、
+ * 不可拖拽改变。尺寸本身来自 `node-size-spec.ts`（与注册表共用同一事实来源）。
  * 视图层与命中检测都以 kind 为准，不写盘；CSS 侧由 `.node[data-node-type]` 同步钉死。
  */
-export const AI_NODE_WIDTH = 360;
+export const AI_NODE_WIDTH = NODE_BOX_SIZE.ai.width;
 /** 提示词编辑区 + 底部操作行的固定宽扁卡片。 */
-export const AI_NODE_HEIGHT = 140;
+export const AI_NODE_HEIGHT = NODE_BOX_SIZE.ai.height;
 /** 未配置 AI 节点的紧凑落位方块（无提示词、无连线且本会话未展开时）。 */
 export const AI_COMPACT_SIZE = 64;
-export const PROMPT_NODE_WIDTH = 280;
-export const PROMPT_NODE_HEIGHT = 116;
+export const PROMPT_NODE_WIDTH = NODE_BOX_SIZE.prompt.width;
+export const PROMPT_NODE_HEIGHT = NODE_BOX_SIZE.prompt.height;
 /** 分块 / 汇总节点：模式与运行入口 + 说明的固定卡片。 */
-export const SPLIT_NODE_WIDTH = 264;
-export const SPLIT_NODE_HEIGHT = 124;
-export const MERGE_NODE_WIDTH = 264;
-export const MERGE_NODE_HEIGHT = 100;
+export const SPLIT_NODE_WIDTH = NODE_BOX_SIZE.split.width;
+export const SPLIT_NODE_HEIGHT = NODE_BOX_SIZE.split.height;
+export const MERGE_NODE_WIDTH = NODE_BOX_SIZE.merge.width;
+export const MERGE_NODE_HEIGHT = NODE_BOX_SIZE.merge.height;
 /** 路由节点：内联规则输入 + 状态行的固定卡片。 */
-export const ROUTE_NODE_WIDTH = 280;
-export const ROUTE_NODE_HEIGHT = 128;
+export const ROUTE_NODE_WIDTH = NODE_BOX_SIZE.route.width;
+export const ROUTE_NODE_HEIGHT = NODE_BOX_SIZE.route.height;
 /** 抓取节点：URL 输入 + 状态行。 */
-export const FETCH_NODE_WIDTH = 280;
-export const FETCH_NODE_HEIGHT = 128;
-
-export type FixedSizeNodeKind = 'ai' | 'prompt' | 'split' | 'merge' | 'route' | 'fetch';
-
-export function isFixedSizeNodeKind(kind: string | undefined): kind is FixedSizeNodeKind {
-  return (
-    kind === 'ai' ||
-    kind === 'prompt' ||
-    kind === 'split' ||
-    kind === 'merge' ||
-    kind === 'route' ||
-    kind === 'fetch'
-  );
-}
+export const FETCH_NODE_WIDTH = NODE_BOX_SIZE.fetch.width;
+export const FETCH_NODE_HEIGHT = NODE_BOX_SIZE.fetch.height;
 
 /**
  * CR-20261119-05：内容模式阈值——高度严格大于缺省 96px 即展开正文。
@@ -97,16 +89,13 @@ export function nodeSizeOf(node: {
   readonly kind?: FixedSizeNodeKind;
   readonly aiCompact?: boolean;
 }): NodeSize {
-  if (node.kind === 'ai') {
-    return node.aiCompact === true
-      ? { w: AI_COMPACT_SIZE, h: AI_COMPACT_SIZE }
-      : { w: AI_NODE_WIDTH, h: AI_NODE_HEIGHT };
+  if (isFixedSizeNodeKind(node.kind)) {
+    if (node.kind === 'ai' && node.aiCompact === true) {
+      return { w: AI_COMPACT_SIZE, h: AI_COMPACT_SIZE };
+    }
+    const box = NODE_BOX_SIZE[node.kind];
+    return { w: box.width, h: box.height };
   }
-  if (node.kind === 'prompt') return { w: PROMPT_NODE_WIDTH, h: PROMPT_NODE_HEIGHT };
-  if (node.kind === 'split') return { w: SPLIT_NODE_WIDTH, h: SPLIT_NODE_HEIGHT };
-  if (node.kind === 'merge') return { w: MERGE_NODE_WIDTH, h: MERGE_NODE_HEIGHT };
-  if (node.kind === 'route') return { w: ROUTE_NODE_WIDTH, h: ROUTE_NODE_HEIGHT };
-  if (node.kind === 'fetch') return { w: FETCH_NODE_WIDTH, h: FETCH_NODE_HEIGHT };
   return {
     w: validNodeDimension(node.w) ?? NODE_WIDTH,
     h: node.h !== undefined

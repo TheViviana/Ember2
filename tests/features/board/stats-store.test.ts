@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import { MAX_STAT_BYTES } from '../../../src/features/board/model.ts';
 import {
   buildBoardStats,
-  invalidateStatsCache,
   statsStorageKey,
   type BoardStatsReader,
   type BoardStatsTarget,
@@ -66,7 +65,7 @@ void test('并发受控且结果保持输入顺序', async () => {
   );
 });
 
-void test('缓存命中不重读；失效后只重读对应文档；sha 变化重读', async () => {
+void test('缓存命中不重读；sha 变化重读', async () => {
   const docs = [target(1), target(2), target(3)];
   const storage = memoryStorage();
   let calls = 0;
@@ -99,13 +98,9 @@ void test('缓存命中不重读；失效后只重读对应文档；sha 变化�
     first.stats.map((stat) => stat.wordCount),
   );
 
-  invalidateStatsCache(storage, 'v', ['d2.md']);
-  await buildBoardStats({ docs, read, storage, vaultId: 'v' });
-  assert.equal(calls, 4, '只重读失效的 d2');
-
   const changed = [target(1, { sha256: 'sha-new' }), target(2), target(3)];
   await buildBoardStats({ docs: changed, read, storage, vaultId: 'v' });
-  assert.equal(calls, 5, 'sha 变化必须重读');
+  assert.equal(calls, 4, 'sha 变化必须重读');
 });
 
 void test('缓存损坏或缺失时静默重读', async () => {

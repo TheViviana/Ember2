@@ -34,6 +34,29 @@
   letter-spacing: var(--tracking-caps);
 }
 
+/* H13：启动失败不是死胡同，给一个可点击的「重试」重新走启动流程。 */
+.boot-shell__retry {
+  margin-top: var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--ember-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--ember-bg-menu);
+  color: var(--ember-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-caps);
+  cursor: pointer;
+}
+
+.boot-shell__retry:hover {
+  border-color: var(--ember-border-focus);
+}
+
+.boot-shell__retry:focus-visible {
+  outline: var(--focus-ring-width) solid var(--ember-border-focus);
+  outline-offset: var(--space-2xs);
+}
+
 /* 关窗兜底提示与应用通知（CR-20261121-45 项7）：三态=基类（公共壳）+ --info/--warning/--error。
  * v2.0 彩色语义态：成功/错误使用同色系浅底深字，警告使用浅底 + 描边块；
  * 图标轮廓 + 前缀文字仍为主通道（ui-spec §10），颜色不作为唯一信息载体。 */

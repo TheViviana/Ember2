@@ -157,22 +157,6 @@ export function saveStatsCache(
   }
 }
 
-/** `vault://file-changed` 精确失效：只删对应 path，后续按需重读。 */
-export function invalidateStatsCache(
-  storage: StatsStorage,
-  vaultId: string,
-  paths: readonly string[],
-): void {
-  if (paths.length === 0) return;
-  const cache = loadStatsCache(storage, vaultId);
-  const next = new Map(cache);
-  let changed = false;
-  for (const path of paths) {
-    if (next.delete(path)) changed = true;
-  }
-  if (changed) saveStatsCache(storage, vaultId, next);
-}
-
 function statFromCache(target: BoardStatsTarget, entry: BoardStatsCacheEntry): BoardDocStat {
   return Object.freeze({
     path: target.path,

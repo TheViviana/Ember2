@@ -42,7 +42,8 @@ export function bridgeCoreEvents(
   return events.subscribe((event) => {
     switch (event.type) {
       case 'core:error':
-        push(`[core:error] ${event.error.code}: ${event.error.message}`, 'error');
+        // M14：通知面向用户，不再带内部事件名前缀。
+        push(`${event.error.code}: ${event.error.message}`, 'error');
         break;
       case 'core:ready':
       case 'core:disposed':

@@ -8,7 +8,6 @@ import {
   classificationNeedsReview,
   classifyStorageKey,
   loadClassifications,
-  removeBoardClassification,
   saveClassifications,
   setBoardClassification,
   toDimensionLookup,
@@ -50,13 +49,10 @@ void test('保存 → 读取往返；维度按固定顺序归一', () => {
   assert.deepEqual(reloaded.map.get('a.md')?.dimensions, ['conceptual']);
 });
 
-void test('空维度等于删除；remove 不存在的路径返回同一引用', () => {
+void test('空维度等于删除', () => {
   let map = setBoardClassification(new Map(), 'a.md', 'sha', ['tacit'], 1);
   map = setBoardClassification(map, 'a.md', 'sha', [], 2);
   assert.equal(map.has('a.md'), false);
-
-  const empty = new Map();
-  assert.equal(removeBoardClassification(empty, 'missing.md'), empty);
 });
 
 void test('sha 变化时保留维度但标记需复核', () => {

@@ -547,7 +547,3 @@ export function htmlToArticle(html: string): HtmlArticle {
   return convertArticle(html);
 }
 
-/** 便捷入口：只要最终 Markdown 文本时使用；正文空时仅返回标题块，两者都空返回空串。 */
-export function htmlToMarkdown(html: string): string {
-  return convertArticle(html).markdown;
-}

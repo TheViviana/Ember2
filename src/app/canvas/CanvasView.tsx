@@ -88,6 +88,7 @@ import type {
   ConnectionMenuState,
 } from './CanvasMenus.tsx';
 import { useCanvasAiRuns } from './use-canvas-ai-runs.ts';
+import { useAiRunAnnouncement } from './use-ai-run-announcement.ts';
 import { countAiInputs } from './ai-node-execution.ts';
 import type { MediaEntryDto } from '../../types/ipc.ts';
 import { docViewerFor } from '../../features/media/doc-viewer.ts';
@@ -649,6 +650,11 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
   useEffect(() => {
     sessionRef.current?.engine.setStepProgress(stepProgress);
   }, [stepProgress]);
+  // M26：AI 节点运行状态经 aria-live 播报（开始 / 结束），不改变任何执行语义。
+  const aiAnnouncement = useAiRunAnnouncement(
+    runningAi === null ? null : runningAi.nodeId,
+    sessionRef.current?.engine ?? null,
+  );
   useEffect(() => clearAiFlash, [clearAiFlash]);
 
   const closeMenu = useCallback((): void => {
@@ -1247,11 +1253,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
   );
 
   const {
-    chooseText: chooseConnectionText,
-    chooseAi: chooseConnectionAi,
-    chooseSplit: chooseConnectionSplit,
-    chooseMerge: chooseConnectionMerge, chooseRoute: chooseConnectionRoute,
-    chooseFetch: chooseConnectionFetch,
+    chooseNode: chooseConnectionNode,
     chooseDoc: chooseConnectionDoc,
   } = useConnectionNodeChoice(connectionMenu, commitConnectionNode);
 
@@ -1739,6 +1741,9 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       />
+      <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+        {aiAnnouncement}
+      </p>
       {fatalCanvas !== null ? (
         <section className={styles.fatalPanel} role="alert">
           <p className={styles.fatalTitle}>画布无法打开（{fatalCanvas.code}）</p>
@@ -1802,12 +1807,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         onMenuLeave={scheduleMenuClose}
         onMenuClose={closeMenu}
         connectionMenu={connectionMenu}
-        onChooseConnectionText={chooseConnectionText}
-        onChooseConnectionAi={chooseConnectionAi}
-        onChooseConnectionSplit={chooseConnectionSplit}
-        onChooseConnectionMerge={chooseConnectionMerge}
-        onChooseConnectionRoute={chooseConnectionRoute}
-        onChooseConnectionFetch={chooseConnectionFetch}
+        onChooseConnectionNode={chooseConnectionNode}
         onChooseConnectionArticle={chooseConnectionArticle}
         onPickConnectionDoc={chooseConnectionDoc}
         onConnectionMenuEnter={cancelMenuClose}

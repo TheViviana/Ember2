@@ -368,3 +368,30 @@ void test('list 透传 valid:false 条目，不做过滤', async () => {
   assert.equal(invalid?.reason, 'bad_id');
   assert.equal(invalid?.path, undefined);
 });
+
+void test('onSettled：每次结算实时回调（成功/失败），观察者抛错不影响 save', async () => {
+  const port = new FakeCanvasPort();
+  const clock = new FakeClock(1_700_000_000_000);
+  const results: Array<{ readonly id: string; readonly ok: boolean }> = [];
+  const store = createCanvasStore({
+    port,
+    clock,
+    onSettled: (result) => {
+      results.push({ id: result.id, ok: result.ok });
+      if (!result.ok) throw new Error('observer boom');
+    },
+  });
+  port.seed('c1', '{}');
+  await store.open('c1');
+
+  const success = await store.save('c1', '{"n":1}');
+  assert.equal(success.sha256, sha('{"n":1}'));
+
+  port.failNext('write', new EmberIpcError('canvas_write', 'E_IO', 'disk', 'E_IO'));
+  await assert.rejects(store.save('c1', '{"n":2}'));
+
+  assert.deepEqual(results, [
+    { id: 'c1', ok: true },
+    { id: 'c1', ok: false },
+  ]);
+});

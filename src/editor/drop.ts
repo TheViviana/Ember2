@@ -77,26 +77,6 @@ function readMediaRecord(record: DropRecord): EditorMediaReadResult {
   return { ok: true, path, kind: mediaKindFromLibraryPath(path) };
 }
 
-/**
- * 读取 `media` 载荷：自定义 MIME 优先，`text/plain` 降级。
- * editor 落点只接受 media，其余类型按注册表语义显式拒绝。
- */
-export function readMediaDropPayload(
-  getData: (format: string) => string,
-): EditorMediaReadResult {
-  const custom = getData(EDITOR_DND_MIME);
-  const raw = custom.length > 0 ? custom : getData(EDITOR_DND_FALLBACK_MIME);
-  if (raw.length === 0) {
-    return { ok: false, reason: '拖拽数据为空', tone: 'error' };
-  }
-
-  const record = parseDropRecord(raw);
-  if (record === null) {
-    return { ok: false, reason: '此处仅支持媒体插入', tone: 'warning' };
-  }
-  return readMediaRecord(record);
-}
-
 export type EditorDropCoordination =
   | { readonly kind: 'native' }
   | { readonly kind: 'intercept'; readonly read: EditorMediaReadResult };

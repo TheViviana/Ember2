@@ -91,6 +91,9 @@ export function App() {
       <div className="boot-shell">
         <p className="boot-shell__title">Ember 2.0</p>
         <p className="boot-shell__hint">启动失败 · {lastError?.message ?? '未知错误'}</p>
+        <button type="button" className="boot-shell__retry" onClick={() => void start()}>
+          重试
+        </button>
       </div>
     ) : status === 'ready' && identity ? (
       <>

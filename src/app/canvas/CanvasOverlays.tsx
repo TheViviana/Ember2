@@ -5,6 +5,7 @@
  * 所有状态与回调仍由 CanvasView 持有并注入。
  */
 import type { Dispatch, ReactNode } from 'react';
+import type { CanvasNodeType } from '#canvas-format';
 import type { AiPromptPreview } from './prompt-preview.ts';
 import type { CanvasEngine } from './engine.ts';
 import type { ChainPlan } from './chain-plan.ts';
@@ -90,12 +91,7 @@ export interface CanvasOverlaysProps {
   readonly onMenuClose: () => void;
   // 拉线落空菜单
   readonly connectionMenu: ConnectionMenuState | null;
-  readonly onChooseConnectionText: () => void;
-  readonly onChooseConnectionAi: () => void;
-  readonly onChooseConnectionSplit: () => void;
-  readonly onChooseConnectionMerge: () => void;
-  readonly onChooseConnectionRoute: () => void;
-  readonly onChooseConnectionFetch: () => void;
+  readonly onChooseConnectionNode: (type: CanvasNodeType) => void;
   readonly onChooseConnectionArticle: () => void;
   readonly onPickConnectionDoc: (path: string) => void;
   readonly onConnectionMenuEnter: () => void;
@@ -170,12 +166,7 @@ export function CanvasOverlays(props: CanvasOverlaysProps) {
     onMenuLeave,
     onMenuClose,
     connectionMenu,
-    onChooseConnectionText,
-    onChooseConnectionAi,
-    onChooseConnectionSplit,
-    onChooseConnectionMerge,
-    onChooseConnectionRoute,
-    onChooseConnectionFetch,
+    onChooseConnectionNode,
     onChooseConnectionArticle,
     onPickConnectionDoc,
     onConnectionMenuEnter,
@@ -239,12 +230,7 @@ export function CanvasOverlays(props: CanvasOverlaysProps) {
       {connectionMenu !== null ? (
         <CanvasConnectionMenu
           menu={connectionMenu}
-          onChooseText={onChooseConnectionText}
-          onChooseAi={onChooseConnectionAi}
-          onChooseSplit={onChooseConnectionSplit}
-          onChooseMerge={onChooseConnectionMerge}
-          onChooseRoute={onChooseConnectionRoute}
-          onChooseFetch={onChooseConnectionFetch}
+          onChooseNode={onChooseConnectionNode}
           onChooseArticle={onChooseConnectionArticle}
           docTree={docTree}
           onPickDoc={onPickConnectionDoc}

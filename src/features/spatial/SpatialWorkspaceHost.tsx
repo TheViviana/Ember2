@@ -4,7 +4,8 @@
  * 主应用对 3D 的全部了解止于本文件；场景始终通过动态 import 进入独立 chunk。
  * 能力检测、错误边界与返回标准视图都在这一层收口。
  */
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useModalFocus } from '../../ui/use-modal-focus.ts';
 import { detectSpatialCapability, type SpatialCapability } from './capability.ts';
 import { readSpatialEnabled } from './flag.ts';
 import { SpatialErrorBoundary } from './SpatialErrorBoundary.tsx';
@@ -18,6 +19,8 @@ export function SpatialWorkspaceHost() {
   const open = useSpatialStore((state) => state.open);
   const close = useSpatialStore((state) => state.closeWorkspace);
   const [capability, setCapability] = useState<SpatialCapability | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useModalFocus(open, overlayRef);
 
   // 开关被关掉时立即退出，避免留下一个无法从设置页再次关闭的覆盖层。
   useEffect(() => {
@@ -49,7 +52,7 @@ export function SpatialWorkspaceHost() {
   if (!open) return null;
 
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="空间工作区">
+    <div ref={overlayRef} className={styles.overlay} role="dialog" aria-modal="true" aria-label="空间工作区">
       <header className={styles.header}>
         <div className={styles.headerText}>
           <p className={styles.title}>空间工作区</p>

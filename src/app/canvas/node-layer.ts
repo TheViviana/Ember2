@@ -38,6 +38,7 @@ import { AI_KNIGHT_SVG } from './ai-knight-glyph.ts';
 import { createAiNodeCard, type AiNodeCard, type AiNodeCardClassNames } from './ai-node-card.ts';
 import { nextChunkChars } from './split-node-execution.ts';
 import { countVisibleChars } from './text-metrics.ts';
+import { nodeTypeSpec } from './node-registry.ts';
 import {
   createStepNodeCard,
   type StepNodeCard,
@@ -1091,8 +1092,12 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   };
 
   /** CR-20261121-59：文本/提示词/AI 卡片——小标题(图标) + 内容（+ 提示词右下角开始钮）。 */
-  const renderSimpleCard = (item: HTMLElement, node: CanvasNodeView): void => {
-    const kind = node.kind === 'prompt' ? 'prompt' : 'text';
+  const renderSimpleCard = (
+    item: HTMLElement,
+    node: CanvasNodeView,
+    variant: 'text' | 'prompt' = 'text',
+  ): void => {
+    const kind = variant;
     const isBlock =
       kind === 'text' && node.sourceNodeId !== undefined && node.chunkIndex !== undefined;
     const current = simpleParts.get(node.id);
@@ -1255,7 +1260,6 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     }
     // 端口染火焰的唯一条件：已连接 + （就绪：输入/提示词 > 0，或运行中）。
     const portActive =
-      node.kind === 'ai' &&
       (options.readAiConnected?.(node.id) ?? false) &&
       ((options.readAiInputCount?.(node.id) ?? 0) > 0 || aiRunning === node.id);
     if (portActive) item.dataset.aiPort = 'active';
@@ -1520,120 +1524,39 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             prev.transientKey !== transientKey;
         }
         if (shouldRender) {
-        if (node.media !== undefined) {
-          if (item.dataset.nodeType !== 'media') {
-            // 仅首次切换为媒体时清掉旧文本；后续轮次不能清，否则会连子元素一起清空。
+          // 全部类型由注册表分派；卡片渲染、过渡清理统一在此，不再有逐类型后备分支。
+          const spec = nodeTypeSpec(node.type);
+          if ((item.dataset.nodeType ?? null) !== spec.cardTag) {
             if (item.textContent !== '') item.textContent = '';
+            clearMedia(node.id);
             clearDoc(node.id);
             clearSimple(node.id);
             clearAi(node.id);
             clearStep(node.id);
             clearRoute(node.id);
             clearFetch(node.id);
-            item.dataset.nodeType = 'media';
-          }
-          renderMedia(item, node);
-        } else if (node.docPath !== undefined) {
-          if (item.dataset.nodeType !== 'document') {
-            if (item.textContent !== '') item.textContent = '';
-            clearMedia(node.id);
-            clearSimple(node.id);
-            clearAi(node.id);
-            clearStep(node.id);
-            clearRoute(node.id);
-            clearFetch(node.id);
-            item.dataset.nodeType = 'document';
-          }
-          renderDocument(item, node, transform, viewport);
-        } else if (node.kind === 'ai') {
-          if (item.dataset.nodeType !== 'ai') {
-            if (item.textContent !== '') item.textContent = '';
-            clearMedia(node.id);
-            clearDoc(node.id);
-            clearSimple(node.id);
-            clearStep(node.id);
-            clearRoute(node.id);
-            clearFetch(node.id);
-            item.dataset.nodeType = 'ai';
+            placeholderEls.get(node.id)?.remove();
+            placeholderEls.delete(node.id);
             delete item.dataset.empty;
             delete item.dataset.mediaKind;
-            placeholderEls.get(node.id)?.remove();
-            placeholderEls.delete(node.id);
+            if (spec.cardTag === null) delete item.dataset.nodeType;
+            else item.dataset.nodeType = spec.cardTag;
           }
-          renderAiCard(item, node);
-        } else if (node.kind === 'prompt') {
-          if (item.dataset.nodeType !== 'prompt') {
-            if (item.textContent !== '') item.textContent = '';
-            clearMedia(node.id);
-            clearDoc(node.id);
-            clearAi(node.id);
-            clearStep(node.id);
-            clearRoute(node.id);
-            clearFetch(node.id);
-            item.dataset.nodeType = 'prompt';
-            delete item.dataset.empty;
-            delete item.dataset.mediaKind;
-            placeholderEls.get(node.id)?.remove();
-            placeholderEls.delete(node.id);
-          }
-          renderSimpleCard(item, node);
-        } else if (node.kind === 'split' || node.kind === 'merge') {
-          const stepKind = node.kind;
-          if (item.dataset.nodeType !== stepKind) {
-            if (item.textContent !== '') item.textContent = '';
-            clearMedia(node.id);
-            clearDoc(node.id);
-            clearSimple(node.id);
-            clearAi(node.id);
-            clearStep(node.id);
-            clearRoute(node.id);
-            clearFetch(node.id);
-            item.dataset.nodeType = stepKind;
-            delete item.dataset.empty;
-            delete item.dataset.mediaKind;
-            placeholderEls.get(node.id)?.remove();
-            placeholderEls.delete(node.id);
-          }
-          renderStepCard(item, node, stepKind);
-        } else if (node.kind === 'route' || node.kind === 'fetch') {
-          const cardKind = node.kind;
-          if (item.dataset.nodeType !== cardKind) {
-            if (item.textContent !== '') item.textContent = '';
-            clearMedia(node.id);
-            clearDoc(node.id);
-            clearSimple(node.id);
-            clearAi(node.id);
-            clearStep(node.id);
-            clearRoute(node.id);
-            clearFetch(node.id);
-            item.dataset.nodeType = cardKind;
-            delete item.dataset.empty;
-            delete item.dataset.mediaKind;
-            placeholderEls.get(node.id)?.remove();
-            placeholderEls.delete(node.id);
-          }
-          if (node.kind === 'route') renderRouteCard(item, node);
-          else renderFetchCard(item, node);
-        } else {
-          if (item.dataset.nodeType === 'media') clearMedia(node.id);
-          if (item.dataset.nodeType === 'document') clearDoc(node.id);
-          if (item.dataset.nodeType === 'ai') clearAi(node.id);
-          clearStep(node.id);
-          clearRoute(node.id);
-          clearFetch(node.id);
-          delete item.dataset.nodeType;
-          delete item.dataset.mediaKind;
-          // CR-20261121-59：组节点保持纯标签渲染；自由文本走卡片结构（小标题+内容+渐隐）。
-          if (node.group === true) {
-            clearSimple(node.id);
-            placeholderEls.get(node.id)?.remove();
-            placeholderEls.delete(node.id);
-            delete item.dataset.empty;
-            if (item.textContent !== node.label) item.textContent = node.label;
-          } else {
-            renderSimpleCard(item, node);
-          }
-        }
+          spec.cardFactory({
+            item,
+            node,
+            transform,
+            viewport,
+            renderers: {
+              simple: renderSimpleCard,
+              document: renderDocument,
+              media: renderMedia,
+              ai: renderAiCard,
+              step: renderStepCard,
+              route: renderRouteCard,
+              fetch: renderFetchCard,
+            },
+          });
         }
         // 外标题：文档=文档名；媒体=自定义名（内容寻址文件名仍在卡内底部）；文本节点无
         const outsideLabel = hasOutsideNodeLabel(node) ? node.label : '';

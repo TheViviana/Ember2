@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { htmlToArticle, htmlToMarkdown } from '../../src/core/html-to-markdown.ts';
+import { htmlToArticle } from '../../src/core/html-to-markdown.ts';
+
+function htmlToMarkdown(html: string): string {
+  return htmlToArticle(html).markdown;
+}
 
 void test('空文档与纯空白返回空串', () => {
   assert.equal(htmlToMarkdown(''), '');

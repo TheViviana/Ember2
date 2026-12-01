@@ -95,23 +95,6 @@ function pushHistoryEntry(history: CanvasHistory, entry: CanvasHistoryEntry): Ca
   };
 }
 
-function moveInverse(entries: readonly CanvasMoveEntry[]): CanvasCommand {
-  return {
-    kind: 'move',
-    entries: entries.map(({ id, dx, dy }) => ({ id, dx: -dx, dy: -dy })),
-  };
-}
-
-/** 保留既有 move 入口：写入统一历史，inverse 由 delta 取反得到。 */
-export function pushCanvasHistory(history: CanvasHistory, command: CanvasMoveCommand): CanvasHistory {
-  return pushHistoryEntry(history, {
-    kind: 'move',
-    entries: command.entries,
-    commands: [command],
-    inverse: [moveInverse(command.entries)],
-  });
-}
-
 function pushCommandHistory(
   history: CanvasHistory,
   commands: readonly CanvasCommand[],

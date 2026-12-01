@@ -58,7 +58,8 @@ export function useModalFocus(
       );
     };
 
-    const first = focusables()[0];
+    const first =
+      panel?.querySelector<HTMLElement>('[data-autofocus]') ?? focusables()[0];
     (first ?? panel)?.focus({ preventScroll: true });
 
     const onKeyDown = (event: KeyboardEvent): void => {

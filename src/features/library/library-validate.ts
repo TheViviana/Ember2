@@ -65,8 +65,3 @@ export function validateLibraryPath(raw: string): PathValidationResult {
 
   return { ok: true };
 }
-
-/** 前端校验通过后再调 Rust；trim 前后空白。 */
-export function sanitizeLibraryPath(raw: string): string {
-  return raw.trim();
-}

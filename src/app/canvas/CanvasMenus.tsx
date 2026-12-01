@@ -5,10 +5,12 @@
  * 换算由 CanvasView 完成后以 rect 传入。
  */
 import { useEffect, useRef } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { CanvasNodeType } from '#canvas-format';
 import type { CanvasEngineEvent } from './engine.ts';
 import type { EdgeStyleView } from './edge-layout.ts';
 import type { TreeNode } from '../tree/build-tree.ts';
+import { CONNECTION_MENU_SPECS } from './node-registry.ts';
 import { DocSubmenu } from './DocSubmenu.tsx';
 import { docSubmenuRegistry } from './doc-submenu-model.ts';
 import { canvasTextEditKeyAction } from './canvas-interactions.ts';
@@ -117,6 +119,46 @@ function MenuNote({ reason }: { readonly reason: string | undefined }) {
   return reason === undefined ? null : <span className={styles.menuNote}>{reason}</span>;
 }
 
+/** 右键「新建」菜单的图标（纯装饰；条目、标题与动作 id 均来自注册表）。 */
+const CONTEXT_MENU_ICONS: Partial<Record<CanvasNodeType, ReactNode>> = {
+  text: (
+    <Icon size={12} viewBox="0 0 12 12">
+      <path d="M2 3h8M2 6h8M2 9h5" />
+    </Icon>
+  ),
+  ai: (
+    <Icon size={12}>
+      <path d="M10.5 3.5A2.3 2.3 0 0 0 8.2 5.6 2.3 2.3 0 0 0 6.3 8.7a2.3 2.3 0 0 0 .5 4.2A2.3 2.3 0 0 0 9 17h1.5v-13.5Z" />
+      <path d="M13.5 3.5A2.3 2.3 0 0 1 15.8 5.6 2.3 2.3 0 0 1 17.7 8.7a2.3 2.3 0 0 1-.5 4.2A2.3 2.3 0 0 1 15 17h-1.5v-13.5Z" />
+      <path d="M10.5 17v1.5a1.5 1.5 0 0 0 3 0V17" />
+    </Icon>
+  ),
+  split: (
+    <Icon size={12} viewBox="0 0 12 12">
+      <path d="M2 2.5h8M2 6h3M7 6h3M2 9.5h8" />
+    </Icon>
+  ),
+  merge: (
+    <Icon size={12} viewBox="0 0 12 12">
+      <path d="M2 2.5h3l2 3.5M2 9.5h3l2-3.5M10 6H7" />
+    </Icon>
+  ),
+  route: (
+    <Icon size={12} viewBox="0 0 12 12">
+      <path d="M1.5 3h3.5l2 3h3.5M1.5 9h3.5l2-3" />
+    </Icon>
+  ),
+  fetch: (
+    <Icon size={12} viewBox="0 0 12 12">
+      <path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM1.5 6h9M6 1.5c1.4 1.4 1.4 7.6 0 9M6 1.5c-1.4 1.4-1.4 7.6 0 9" />
+    </Icon>
+  ),
+};
+
+const ADD_MENU_SPECS = CONNECTION_MENU_SPECS.filter(
+  (spec) => spec.menu.action !== undefined,
+);
+
 export interface CanvasContextMenuProps {
   readonly menu: CanvasMenu;
   readonly onAction: (action: string) => void;
@@ -176,118 +218,32 @@ export function CanvasContextMenu({
     >
       {onBlank ? (
         <>
-          <li>
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.contextMenuItem}
-              onClick={() => onAction('addText')}
-              disabled={disabled}
-            >
-              <span className={styles.menuIcon} aria-hidden="true">
-                <Icon size={12} viewBox="0 0 12 12">
-                  <path d="M2 3h8M2 6h8M2 9h5" />
-                </Icon>
-              </span>
-              新建文本节点
-              {disabled ? (
-                <MenuNote reason={disabledReason} />
-              ) : (
-                <span className={styles.menuAccelerator}>{accelerators.addText ?? ''}</span>
-              )}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.contextMenuItem}
-              onClick={() => onAction('addAi')}
-              disabled={disabled}
-            >
-              <span className={styles.menuIcon} aria-hidden="true">
-                <Icon size={12}>
-                  <path d="M10.5 3.5A2.3 2.3 0 0 0 8.2 5.6 2.3 2.3 0 0 0 6.3 8.7a2.3 2.3 0 0 0 .5 4.2A2.3 2.3 0 0 0 9 17h1.5v-13.5Z" />
-                  <path d="M13.5 3.5A2.3 2.3 0 0 1 15.8 5.6 2.3 2.3 0 0 1 17.7 8.7a2.3 2.3 0 0 1-.5 4.2A2.3 2.3 0 0 1 15 17h-1.5v-13.5Z" />
-                  <path d="M10.5 17v1.5a1.5 1.5 0 0 0 3 0V17" />
-                </Icon>
-              </span>
-              新建 AI 节点
-              {disabled ? (
-                <MenuNote reason={disabledReason} />
-              ) : (
-                <span className={styles.menuAccelerator}>{accelerators.addAi ?? ''}</span>
-              )}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.contextMenuItem}
-              onClick={() => onAction('addSplit')}
-              disabled={disabled}
-            >
-              <span className={styles.menuIcon} aria-hidden="true">
-                <Icon size={12} viewBox="0 0 12 12">
-                  <path d="M2 2.5h8M2 6h3M7 6h3M2 9.5h8" />
-                </Icon>
-              </span>
-              新建分块节点
-              <MenuNote reason={disabledReason} />
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.contextMenuItem}
-              onClick={() => onAction('addMerge')}
-              disabled={disabled}
-            >
-              <span className={styles.menuIcon} aria-hidden="true">
-                <Icon size={12} viewBox="0 0 12 12">
-                  <path d="M2 2.5h3l2 3.5M2 9.5h3l2-3.5M10 6H7" />
-                </Icon>
-              </span>
-              新建汇总节点
-              <MenuNote reason={disabledReason} />
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.contextMenuItem}
-              onClick={() => onAction('addRoute')}
-              disabled={disabled}
-            >
-              <span className={styles.menuIcon} aria-hidden="true">
-                <Icon size={12} viewBox="0 0 12 12">
-                  <path d="M1.5 3h3.5l2 3h3.5M1.5 9h3.5l2-3" />
-                </Icon>
-              </span>
-              新建路由节点
-              <MenuNote reason={disabledReason} />
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.contextMenuItem}
-              onClick={() => onAction('addFetch')}
-              disabled={disabled}
-            >
-              <span className={styles.menuIcon} aria-hidden="true">
-                <Icon size={12} viewBox="0 0 12 12">
-                  <path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM1.5 6h9M6 1.5c1.4 1.4 1.4 7.6 0 9M6 1.5c-1.4 1.4-1.4 7.6 0 9" />
-                </Icon>
-              </span>
-              新建抓取节点
-              <MenuNote reason={disabledReason} />
-            </button>
-          </li>
+          {ADD_MENU_SPECS.map((spec) => {
+            const action = spec.menu.action;
+            if (action === undefined) return null;
+            const accelerator = accelerators[action];
+            return (
+              <li key={spec.type}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.contextMenuItem}
+                  onClick={() => onAction(action)}
+                  disabled={disabled}
+                >
+                  <span className={styles.menuIcon} aria-hidden="true">
+                    {CONTEXT_MENU_ICONS[spec.type]}
+                  </span>
+                  {spec.connection?.label ?? spec.menu.label}
+                  {disabled ? (
+                    <MenuNote reason={disabledReason} />
+                  ) : accelerator !== undefined ? (
+                    <span className={styles.menuAccelerator}>{accelerator}</span>
+                  ) : null}
+                </button>
+              </li>
+            );
+          })}
           <li>
             <button
               type="button"
@@ -601,12 +557,8 @@ export function CanvasContextMenu({
 
 export interface CanvasConnectionMenuProps {
   readonly menu: ConnectionMenuState;
-  readonly onChooseText: () => void;
-  readonly onChooseAi: () => void;
-  readonly onChooseSplit: () => void;
-  readonly onChooseMerge: () => void;
-  readonly onChooseRoute: () => void;
-  readonly onChooseFetch: () => void;
+  /** 注册表里登记了 `connection` 的节点类型统一走这里。 */
+  readonly onChooseNode: (type: CanvasNodeType) => void;
   /** 用户 2026-11-23：直接新建空文章（库根）并连边。 */
   readonly onChooseArticle: () => void;
   readonly docTree: readonly TreeNode[];
@@ -617,15 +569,20 @@ export interface CanvasConnectionMenuProps {
   readonly onClose: () => void;
 }
 
+/** 文章条目插在文本与 AI 之间的固定位置（不是画布节点类型，故不进注册表）。 */
+const ARTICLE_CONNECTION_ORDER = 20;
+
+interface ConnectionMenuItem {
+  readonly key: string;
+  readonly order: number;
+  readonly label: string;
+  readonly onSelect: () => void;
+}
+
 /** N4：拉线落空菜单。选择后一次提交 addNode + addEdge，取消只清草稿。 */
 export function CanvasConnectionMenu({
   menu,
-  onChooseText,
-  onChooseAi,
-  onChooseSplit,
-  onChooseMerge,
-  onChooseRoute,
-  onChooseFetch,
+  onChooseNode,
   onChooseArticle,
   docTree,
   onPickDoc,
@@ -637,6 +594,20 @@ export function CanvasConnectionMenu({
   const style = { left: `${menu.x}px`, top: `${menu.y}px` };
   const disabledReason = readOnly ? '只读' : undefined;
   const { ref: menuRef, onKeyDown } = useMenuKeyboard(onClose);
+  const items: ConnectionMenuItem[] = [
+    ...CONNECTION_MENU_SPECS.map((spec) => ({
+      key: spec.type,
+      order: spec.connection?.order ?? 0,
+      label: spec.connection?.label ?? spec.label,
+      onSelect: () => onChooseNode(spec.type),
+    })),
+    {
+      key: 'article',
+      order: ARTICLE_CONNECTION_ORDER,
+      label: '创建新文章',
+      onSelect: onChooseArticle,
+    },
+  ].sort((a, b) => a.order - b.order);
   return (
     <ul
       ref={menuRef}
@@ -652,90 +623,20 @@ export function CanvasConnectionMenu({
         onMenuLeave();
       }}
     >
-      <li>
-        <button
-          type="button"
-          role="menuitem"
-          className={styles.contextMenuItem}
-          onClick={onChooseText}
-          disabled={readOnly}
-        >
-          新建文本节点
-          <MenuNote reason={disabledReason} />
-        </button>
-      </li>
-      <li>
-        <button
-          type="button"
-          role="menuitem"
-          className={styles.contextMenuItem}
-          onClick={onChooseArticle}
-          disabled={readOnly}
-        >
-          创建新文章
-          <MenuNote reason={disabledReason} />
-        </button>
-      </li>
-      <li>
-        <button
-          type="button"
-          role="menuitem"
-          className={styles.contextMenuItem}
-          onClick={onChooseAi}
-          disabled={readOnly}
-        >
-          新建 AI 节点
-          <MenuNote reason={disabledReason} />
-        </button>
-      </li>
-      <li>
-        <button
-          type="button"
-          role="menuitem"
-          className={styles.contextMenuItem}
-          onClick={onChooseSplit}
-          disabled={readOnly}
-        >
-          新建分块节点
-          <MenuNote reason={disabledReason} />
-        </button>
-      </li>
-      <li>
-        <button
-          type="button"
-          role="menuitem"
-          className={styles.contextMenuItem}
-          onClick={onChooseMerge}
-          disabled={readOnly}
-        >
-          新建汇总节点
-          <MenuNote reason={disabledReason} />
-        </button>
-      </li>
-      <li>
-        <button
-          type="button"
-          role="menuitem"
-          className={styles.contextMenuItem}
-          onClick={onChooseRoute}
-          disabled={readOnly}
-        >
-          新建路由节点
-          <MenuNote reason={disabledReason} />
-        </button>
-      </li>
-      <li>
-        <button
-          type="button"
-          role="menuitem"
-          className={styles.contextMenuItem}
-          onClick={onChooseFetch}
-          disabled={readOnly}
-        >
-          新建抓取节点
-          <MenuNote reason={disabledReason} />
-        </button>
-      </li>
+      {items.map((item) => (
+        <li key={item.key}>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.contextMenuItem}
+            onClick={item.onSelect}
+            disabled={readOnly}
+          >
+            {item.label}
+            <MenuNote reason={disabledReason} />
+          </button>
+        </li>
+      ))}
       <DocSubmenu
         label="新建文档节点…"
         tree={docTree}

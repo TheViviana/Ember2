@@ -70,7 +70,7 @@ void test('core:error 桥接：只推送一次常驻 error，格式为错误码�
   });
 
   assert.deepEqual(records, [
-    { message: '[core:error] E_IO: watcher failed', tone: 'error' },
+    { message: 'E_IO: watcher failed', tone: 'error' },
   ]);
 });
 

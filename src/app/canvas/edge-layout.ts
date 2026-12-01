@@ -16,7 +16,6 @@ import type {
   CanvasEdgeLine,
   CanvasEdgeRoute,
 } from '#canvas-format';
-import type { CanvasDocument } from './format.ts';
 import {
   composeScreenPosition,
   nodeLocalPosition,
@@ -181,14 +180,6 @@ export function extractEdgeViews(
     edges.push({ id, from, to, style, ...(label === undefined ? {} : { label }) });
   }
   return edges;
-}
-
-/** 从原始文档取连线视图（兼容入口；投影边走 `extractEdgeViews`）。 */
-export function extractEdges(
-  document: CanvasDocument,
-  nodes: readonly CanvasNodeView[],
-): readonly CanvasEdgeView[] {
-  return extractEdgeViews(document.edges, nodes);
 }
 
 /**

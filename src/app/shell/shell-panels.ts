@@ -23,10 +23,6 @@ export const INITIAL_SHELL_PANELS: ShellPanelsState = Object.freeze({
   }),
 });
 
-export function selectPanelOpen(state: ShellPanelsState, panel: ShellPanelId): boolean {
-  return state.open[panel];
-}
-
 function setPanel(state: ShellPanelsState, panel: ShellPanelId, open: boolean): ShellPanelsState {
   if (state.open[panel] === open) return state;
   return Object.freeze({ open: Object.freeze({ ...state.open, [panel]: open }) });

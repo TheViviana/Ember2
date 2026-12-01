@@ -10,7 +10,6 @@ import {
   createAddAiNodeCommand,
   createAddDocumentNodeCommand,
   createAddMediaNodeCommand,
-  createAddPromptNodeCommand,
   createAddTextNodeCommand,
   createRemoveNodeCommands,
   createUpdateAiModelCommand,
@@ -200,11 +199,6 @@ void test('CR-20261121-53：AI/提示词节点创建命令与 text/model 更新�
   if (ai.kind !== 'addNode') throw new Error('预期 addNode');
   assert.equal(ai.node.type, 'ai');
   assert.equal(ai.node.label, 'AI 节点');
-
-  const prompt = createAddPromptNodeCommand(7, 8);
-  if (prompt.kind !== 'addNode') throw new Error('预期 addNode');
-  assert.equal(prompt.node.type, 'prompt');
-  assert.equal(prompt.node.text, '');
 
   assert.deepEqual(createUpdatePromptTextCommand('p', 'a\nb'), {
     kind: 'updateNode',

@@ -1,6 +1,8 @@
 /**
  * 删除媒体确认框（受控）：不用 window.confirm（WKWebView 教训）。
  */
+import { useRef } from 'react';
+import { useModalFocus } from '../../../ui/use-modal-focus.ts';
 import styles from '../media-library.module.css';
 
 export interface DeleteConfirmDialogProps {
@@ -27,9 +29,13 @@ export function DeleteConfirmDialog({
   cleanupChecked = false,
   onCleanupChange,
 }: DeleteConfirmDialogProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalFocus(true, panelRef);
   return (
     <div className={styles.confirmScrim} role="presentation">
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={styles.confirmBox}
         role="alertdialog"
         aria-modal="true"

@@ -93,6 +93,16 @@
   color: var(--ember-text-muted);
 }
 
+/* M26：仅供读屏的实时播报区域（视觉隐藏但保留在无障碍树中）。 */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .readonlyBanner {
   position: absolute;
   top: var(--space-md);
