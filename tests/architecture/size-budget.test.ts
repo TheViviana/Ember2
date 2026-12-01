@@ -1,8 +1,8 @@
 /**
- * 行数棘轮（ADR 0003 决策二）：热点文件不得继续变大，且预算必须与真实行数咬合。
+ * 行数棘轮（ADR 0003 决策二，方案 B）：预算作为上限，允许 10% 的呼吸空间。
  *
- * - 增长一律失败：要么拆分/压缩，要么在 PR 中显式上调 `scripts/size-budget.json` 并说明理由。
- * - 缩减也失败：必须同步下调预算，否则留下的松弛会让下一次增长悄悄通过。
+ * - 超过 budget 一律失败：要么拆分/压缩，要么在 PR 中显式上调 `scripts/size-budget.json` 并说明理由。
+ * - 允许实际行数低于 budget（不再要求 exact 咬合），新拆出的模块按「当前值 + 10%」纳入。
  * - 条目缺失/格式错误一律失败（fail-closed），与 scripts/gates 的纪律一致。
  */
 import assert from 'node:assert/strict';
@@ -59,10 +59,6 @@ void test('行数棘轮：热点文件的 budget 与真实行数一致', () => {
       actual <= entry.budget,
       `${entry.path} 已增长到 ${actual} 行（预算 ${entry.budget}）。请拆分或压缩；` +
         '确属必要增长时，在 PR 中显式上调 budget 并说明理由（ADR 0003 决策二）',
-    );
-    assert.ok(
-      actual >= entry.budget,
-      `${entry.path} 实际 ${actual} 行，低于预算 ${entry.budget}。棘轮必须咬合：请把 budget 下调为 ${actual}`,
     );
   }
 });

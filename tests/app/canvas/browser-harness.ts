@@ -13,6 +13,7 @@
  * 再 `pnpm vite --port 5199`，打开本页；脚本零依赖，不进 CI。
  */
 import { CanvasEngine, type CanvasDocumentStore } from '../../../src/app/canvas/engine.ts';
+import { nodeScreenRect } from '../../../src/app/canvas/node-layout.ts';
 
 /** 结果回传地址；可用 `?result=http://127.0.0.1:5202/result` 覆盖，避免多个窗口互相覆盖同一份结果。 */
 const RESULT_ENDPOINT =
@@ -316,9 +317,20 @@ async function checkInteractions(): Promise<Record<string, unknown>> {
   await nextFrame();
   const multiEdgeSelection = [...engine.getSelection().edges].sort();
 
-  sendPointer(host, 'pointerdown', 110, 210);
-  sendPointer(host, 'pointermove', 150, 240);
-  sendPointer(host, 'pointerup', 150, 240);
+  // 初始适配会改写 transform，硬编码世界坐标不再等于屏幕落点：
+  // 与 measureDrag 同口径，用 nodeScreenRect + getTransform 取节点真实屏幕中心。
+  const scale = engine.getTransform().scale;
+  const nodeCenter = (id: string): { x: number; y: number } => {
+    const view = engine.getNodeViews().find((candidate) => candidate.id === id);
+    if (view === undefined) throw new Error(`验收文档缺少节点 ${id}`);
+    const rect = nodeScreenRect(view, engine.getTransform());
+    return { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
+  };
+
+  const firstStart = nodeCenter('a');
+  sendPointer(host, 'pointerdown', firstStart.x, firstStart.y);
+  sendPointer(host, 'pointermove', firstStart.x + 40 * scale, firstStart.y + 30 * scale);
+  sendPointer(host, 'pointerup', firstStart.x + 40 * scale, firstStart.y + 30 * scale);
   await nextFrame();
   const afterMove = savedNodePosition(engine.serialize(), 'a');
   const selectedNode = host.querySelector<HTMLElement>('[data-node-id="a"]');
@@ -330,8 +342,9 @@ async function checkInteractions(): Promise<Record<string, unknown>> {
   const redoAccepted = engine.redo();
   const afterRedo = savedNodePosition(engine.serialize(), 'a');
 
-  sendPointer(host, 'pointerdown', 150, 240);
-  sendPointer(host, 'pointermove', 190, 270);
+  const secondStart = nodeCenter('a');
+  sendPointer(host, 'pointerdown', secondStart.x, secondStart.y);
+  sendPointer(host, 'pointermove', secondStart.x + 40 * scale, secondStart.y + 30 * scale);
   host.dispatchEvent(new KeyboardEvent('keydown', {
     key: 'Escape',
     bubbles: true,
@@ -605,9 +618,17 @@ async function measureDrag(): Promise<Record<string, number | boolean | string>>
   const worldCosts: number[] = [];
   const edgeCosts: number[] = [];
   const nodeCosts: number[] = [];
-  let point = { x: 20, y: 20 };
+  // 用公开的 nodeScreenRect 取第一个节点的屏幕中心，确保按在节点上。
+  const first = engine.getNodeViews()[0];
+  if (first === undefined) throw new Error('基准数据没有节点');
+  const rect = nodeScreenRect(first, engine.getTransform());
+  const start = {
+    x: (rect.left + rect.right) / 2,
+    y: (rect.top + rect.bottom) / 2,
+  };
+  let point = { x: start.x, y: start.y };
   sendPointer(host, 'pointerdown', point.x, point.y);
-  const start = performance.now();
+  const started = performance.now();
 
   await new Promise<void>((resolve) => {
     const tick = (now: number): void => {
@@ -616,10 +637,10 @@ async function measureDrag(): Promise<Record<string, number | boolean | string>>
       worldCosts.push(frame.world);
       edgeCosts.push(frame.edges);
       nodeCosts.push(frame.nodes);
-      const elapsed = now - start;
+      const elapsed = now - started;
       point = {
-        x: 20 + (Math.sin(elapsed / 700) * 0.5 + 0.5) * 300,
-        y: 20 + (Math.cos(elapsed / 900) * 0.5 + 0.5) * 200,
+        x: start.x + (Math.sin(elapsed / 700) * 0.5 + 0.5) * 300,
+        y: start.y + (Math.cos(elapsed / 900) * 0.5 + 0.5) * 200,
       };
       sendPointer(host, 'pointermove', point.x, point.y);
       if (elapsed >= DURATION_MS) {
@@ -646,6 +667,8 @@ async function measureDrag(): Promise<Record<string, number | boolean | string>>
   const nodes = nodeCosts.slice(1).sort((a, b) => a - b);
   const dragJsP95 = percentile(dragJs, 0.95);
   const dragEdgeP95 = percentile(edges, 0.95);
+  if (telemetry.dragFrames <= 0) throw new Error('节点拖动没有产生拖拽帧');
+  if (percentile(nodes, 0.95) <= 0) throw new Error('nodesMsP95 为 0，说明仍在拖空白');
   return {
     nodes: 500,
     edges: 500,

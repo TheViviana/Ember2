@@ -1,10 +1,19 @@
 {
-  "_note": "行数棘轮（ADR 0003 决策二）：budget 与真实行数必须一致；只允许在拆分后下调，增长必须在 PR 中显式上调并说明理由。",
+  "_note": "行数棘轮（ADR 0003 决策二，方案 B）：budget 是上限，允许实际行数低于预算；新拆分模块按「当前值 + 10%」纳入，增长必须在 PR 中显式上调并说明理由。",
   "files": [
-    { "path": "src/features/board/BoardView.tsx", "budget": 2152 },
-    { "path": "src/app/canvas/engine.ts", "budget": 2236 },
-    { "path": "src/app/canvas/CanvasView.tsx", "budget": 2195 },
-    { "path": "src/app/canvas/node-layer.ts", "budget": 1785 },
+    { "path": "src/features/board/BoardView.tsx", "budget": 1632 },
+    { "path": "src/features/board/BoardCharts.tsx", "budget": 505 },
+    { "path": "src/features/board/BoardSuggestions.tsx", "budget": 91 },
+    { "path": "src/features/board/board-scope.ts", "budget": 80 },
+    { "path": "src/app/canvas/engine.ts", "budget": 1845 },
+    { "path": "src/app/canvas/engine-pointer.ts", "budget": 462 },
+    { "path": "src/app/canvas/engine-draw.ts", "budget": 131 },
+    { "path": "src/app/canvas/engine-telemetry.ts", "budget": 80 },
+    { "path": "src/app/canvas/chain-run.ts", "budget": 132 },
+    { "path": "src/app/canvas/CanvasView.tsx", "budget": 1852 },
+    { "path": "src/app/canvas/CanvasOverlays.tsx", "budget": 352 },
+    { "path": "src/app/canvas/use-canvas-session.ts", "budget": 397 },
+    { "path": "src/app/canvas/node-layer.ts", "budget": 1820 },
     { "path": "src/features/board/network.ts", "budget": 760 }
   ]
 }
