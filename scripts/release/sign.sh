@@ -22,6 +22,11 @@ if [[ -z "$IDENTITY" ]]; then
 fi
 
 echo "签名身份：$IDENTITY"
-codesign --force --deep --options runtime --timestamp --sign "$IDENTITY" "$APP"
+# 先签嵌套动态库/可执行文件，再签外层 .app；不再使用 --deep。
+if [[ -d "$APP/Contents/Frameworks" ]]; then
+  find "$APP/Contents/Frameworks" -type f \( -name '*.dylib' -o -perm -111 \) -print0 \
+    | xargs -0 -I{} codesign --force --options runtime --timestamp --sign "$IDENTITY" "{}"
+fi
+codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 echo "签名完成：$APP"

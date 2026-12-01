@@ -20,7 +20,7 @@ if [[ "$TARGET" == "universal-apple-darwin" ]]; then
   fi
 fi
 
-ARGS=(build --target "$TARGET")
+ARGS=(build --target "$TARGET" --bundles app)
 
 if [[ "${EMBER_WITH_UPDATER:-0}" == "1" ]]; then
   if [[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then

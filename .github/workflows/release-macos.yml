@@ -1,0 +1,65 @@
+name: release-macos
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 目标 tag（留空只上传 artifact）
+        required: false
+        default: ''
+permissions:
+  contents: write
+concurrency:
+  group: release-macos-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: pnpm install --frozen-lockfile
+      - name: Import Developer ID certificate
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          echo "$CERT_P12" | base64 -d > /tmp/ember.p12
+          security create-keychain -p "$CERT_PASSWORD" build.keychain
+          security import /tmp/ember.p12 -k build.keychain -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$CERT_PASSWORD" build.keychain
+          security list-keychains -d user -s build.keychain
+      - name: Build signed app
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: ./scripts/release/build-macos.sh
+      - name: Notarize
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: ./scripts/release/notarize.sh "src-tauri/target/universal-apple-darwin/release/bundle/macos/Ember.app"
+      - name: Create and sign DMG
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: ./scripts/release/make-dmg.sh
+      - name: Verify artifact
+        run: ./scripts/release/verify-artifact.sh "src-tauri/target/universal-apple-darwin/release/bundle/dmg/Ember.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ember-macos
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
