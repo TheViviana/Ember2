@@ -122,8 +122,10 @@ function loadAliasMap() {
 }
 
 function currentPackage(file) {
-  const m = file.match(new RegExp(`^packages${sep}([^${sep.replace('\\', '\\\\')}]+)`));
-  return m?.[1] ?? null;
+  // 不能用 `new RegExp` 拼路径分隔符：Windows 下 `\` 会把 `(` 转义成字面括号，
+  // 导致正则损坏。直接按两种分隔符切分，平台无关。
+  const [root, pkg] = file.split(/[\\/]/);
+  return root === 'packages' && pkg ? pkg : null;
 }
 
 function* walk(dir) {
