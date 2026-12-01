@@ -75,6 +75,11 @@ impl AiEndpoint {
         &self.origin
     }
 
+    /// 日志用地址：只含 scheme + host + port，不含 path/query/凭据。
+    pub fn redacted_host(&self) -> &str {
+        &self.origin
+    }
+
     pub fn base_url(&self) -> &Url {
         &self.base_url
     }

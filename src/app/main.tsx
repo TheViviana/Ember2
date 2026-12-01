@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ErrorBoundary } from '../windows/ErrorBoundary';
+import { logFrontend } from '../data/frontend-log.ts';
 import { applyArticleFontSize, readArticleFontSize } from '../core/article-font';
 import '../styles/global.css'; // tokens.css 由 global.css @import 单次引入，禁止重复加载
 import './app.css';
@@ -52,10 +53,14 @@ function showGlobalError(message: string): void {
 
 window.addEventListener('error', (event) => {
   console.error('[global] 未捕获异常', event.error ?? event.message);
+  const error = event.error instanceof Error ? event.error : null;
+  logFrontend('error', `[global] ${error?.message ?? event.message}`, error?.stack);
   showGlobalError(`未捕获异常：${String(event.error instanceof Error ? event.error.message : event.message)}`);
 });
 window.addEventListener('unhandledrejection', (event) => {
   console.error('[global] 未处理的 Promise 拒绝', event.reason);
+  const error = event.reason instanceof Error ? event.reason : null;
+  logFrontend('error', `[global] unhandledrejection: ${String(event.reason)}`, error?.stack);
   showGlobalError(`未处理的 Promise 拒绝：${String(event.reason)}`);
 });
 

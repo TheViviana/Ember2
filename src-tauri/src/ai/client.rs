@@ -217,11 +217,20 @@ impl HttpTransport {
         cancel: &CancelToken,
         limit: u64,
     ) -> AiResult<Value> {
-        let request = self.build(Method::POST, url, bearer)?.json(body);
-        let response = self.send(request, cancel).await?;
-        let mut response = ensure_success(response, cancel).await?;
-        let bytes = read_body_limited(&mut response, limit, cancel).await?;
-        serde_json::from_slice(&bytes).map_err(|_| AiError::InvalidResponse)
+        let started = Instant::now();
+        let (model, endpoint) = request_log_fields(&url, body);
+        tracing::info!(target: "ai", model = %model, endpoint = %endpoint, "ai.request.start");
+        let result = async {
+            let request = self.build(Method::POST, url, bearer)?.json(body);
+            let response = self.send(request, cancel).await?;
+            let mut response = ensure_success(response, cancel).await?;
+            tracing::debug!(target: "ai", model = %model, endpoint = %endpoint, "ai.response.first_byte");
+            let bytes = read_body_limited(&mut response, limit, cancel).await?;
+            serde_json::from_slice(&bytes).map_err(|_| AiError::InvalidResponse)
+        }
+        .await;
+        log_request_end(&model, &endpoint, started, &result);
+        result
     }
 
     async fn post_sse_limited<F>(
@@ -236,20 +245,29 @@ impl HttpTransport {
     where
         F: FnMut(SseEvent) -> AiResult<()>,
     {
-        let request = self.build(Method::POST, url, bearer)?.json(body);
-        let response = self.send(request, cancel).await?;
-        let mut response = ensure_success(response, cancel).await?;
-        let mut parser = SseParser::new();
-        stream_body(&mut response, limit, cancel, |chunk| {
-            for event in parser.push(chunk)? {
-                on_event(event)?;
-            }
+        let started = Instant::now();
+        let (model, endpoint) = request_log_fields(&url, body);
+        tracing::info!(target: "ai", model = %model, endpoint = %endpoint, stream = "sse", "ai.request.start");
+        let result = async {
+            let request = self.build(Method::POST, url, bearer)?.json(body);
+            let response = self.send(request, cancel).await?;
+            let mut response = ensure_success(response, cancel).await?;
+            tracing::debug!(target: "ai", model = %model, endpoint = %endpoint, "ai.response.first_byte");
+            let mut parser = SseParser::new();
+            stream_body(&mut response, limit, cancel, |chunk| {
+                for event in parser.push(chunk)? {
+                    on_event(event)?;
+                }
+                Ok(())
+            })
+            .await?;
+            // 规范：没有空行结尾的未完成事件丢弃。
+            parser.finish();
             Ok(())
-        })
-        .await?;
-        // 规范：没有空行结尾的未完成事件丢弃。
-        parser.finish();
-        Ok(())
+        }
+        .await;
+        log_request_end(&model, &endpoint, started, &result);
+        result
     }
 
     async fn post_ndjson_limited<F>(
@@ -264,22 +282,31 @@ impl HttpTransport {
     where
         F: FnMut(Value) -> AiResult<()>,
     {
-        let request = self.build(Method::POST, url, bearer)?.json(body);
-        let response = self.send(request, cancel).await?;
-        let mut response = ensure_success(response, cancel).await?;
-        let mut parser = NdjsonParser::new();
-        stream_body(&mut response, limit, cancel, |chunk| {
-            for value in parser.push(chunk)? {
+        let started = Instant::now();
+        let (model, endpoint) = request_log_fields(&url, body);
+        tracing::info!(target: "ai", model = %model, endpoint = %endpoint, stream = "ndjson", "ai.request.start");
+        let result = async {
+            let request = self.build(Method::POST, url, bearer)?.json(body);
+            let response = self.send(request, cancel).await?;
+            let mut response = ensure_success(response, cancel).await?;
+            tracing::debug!(target: "ai", model = %model, endpoint = %endpoint, "ai.response.first_byte");
+            let mut parser = NdjsonParser::new();
+            stream_body(&mut response, limit, cancel, |chunk| {
+                for value in parser.push(chunk)? {
+                    on_value(value)?;
+                }
+                Ok(())
+            })
+            .await?;
+            // 最后一行可能没有换行符。
+            for value in parser.finish()? {
                 on_value(value)?;
             }
             Ok(())
-        })
-        .await?;
-        // 最后一行可能没有换行符。
-        for value in parser.finish()? {
-            on_value(value)?;
         }
-        Ok(())
+        .await;
+        log_request_end(&model, &endpoint, started, &result);
+        result
     }
 
     fn build(
@@ -305,6 +332,42 @@ impl HttpTransport {
         await_cancellable(request.send(), cancel, self.header_timeout)
             .await?
             .map_err(map_reqwest)
+    }
+}
+
+/// 日志字段：只取 model 与 scheme+host+port；绝不记录 key、prompt 或正文。
+fn request_log_fields(url: &Url, body: &Value) -> (String, String) {
+    let model = body
+        .get("model")
+        .and_then(Value::as_str)
+        .unwrap_or("-")
+        .to_string();
+    let host = url.host_str().unwrap_or("-");
+    let endpoint = match url.port() {
+        Some(port) => format!("{}://{}:{}", url.scheme(), host, port),
+        None => format!("{}://{}", url.scheme(), host),
+    };
+    (model, endpoint)
+}
+
+fn log_request_end<T>(model: &str, endpoint: &str, started: Instant, result: &AiResult<T>) {
+    let elapsed_ms = started.elapsed().as_millis() as u64;
+    match result {
+        Ok(_) => tracing::info!(
+            target: "ai",
+            model = %model,
+            endpoint = %endpoint,
+            elapsed_ms,
+            "ai.request.finished"
+        ),
+        Err(error) => tracing::warn!(
+            target: "ai",
+            model = %model,
+            endpoint = %endpoint,
+            elapsed_ms,
+            error = %error,
+            "ai.request.failed"
+        ),
     }
 }
 

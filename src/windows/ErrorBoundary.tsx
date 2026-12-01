@@ -6,6 +6,7 @@
  * 样式全部走 --ember-* tokens（global.css 已加载）。
  */
 import { Component, type CSSProperties, type ErrorInfo, type ReactNode } from 'react';
+import { logFrontend } from '../data/frontend-log.ts';
 
 export type ErrorBoundaryScope = 'app' | 'window';
 
@@ -107,6 +108,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('[ErrorBoundary] 渲染异常', error, info.componentStack);
+    logFrontend(
+      'error',
+      `[ErrorBoundary] ${error.message}`,
+      `${error.stack ?? ''}\ncomponentStack:${info.componentStack ?? ''}`,
+    );
   }
 
   private handleCopy = (): void => {
