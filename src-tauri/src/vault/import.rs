@@ -241,7 +241,6 @@ mod tests {
     fn rejects_target_escape_reserved_paths_and_symlinked_directory() {
         let vault = tempdir().expect("vault");
         let external = tempdir().expect("external");
-        let outside = tempdir().expect("outside");
         let source = source(external.path(), "note.md", b"note");
         let gate = WriteGate::new(None);
 
@@ -259,6 +258,7 @@ mod tests {
 
         #[cfg(unix)]
         {
+            let outside = tempdir().expect("outside");
             std::os::unix::fs::symlink(outside.path(), vault.path().join("linked"))
                 .expect("symlink");
             let error = import(&gate, vault.path(), &source, "linked", Conflict::Rename)

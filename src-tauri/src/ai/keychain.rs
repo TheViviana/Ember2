@@ -413,6 +413,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn key_file_is_owner_only() {
         let dir = tempdir().expect("tempdir");

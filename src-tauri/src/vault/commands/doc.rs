@@ -432,6 +432,7 @@ impl From<scan::ScanDoc> for ScanDocDto {
 
 #[cfg(test)]
 mod reveal_tests {
+    #[cfg(target_os = "macos")]
     use std::ffi::OsStr;
     use std::fs;
 

@@ -817,6 +817,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     fn image_bytes_path(root: &Path, hash: &str) -> PathBuf {
         root.join(format!("media/image/{}/{hash}.png", &hash[..2]))
     }
