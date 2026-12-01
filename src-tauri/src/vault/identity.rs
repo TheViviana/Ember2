@@ -201,6 +201,39 @@ mod tests {
         );
     }
 
+    /// H13：库目录不可读时必须报错，绝不能把 EACCES 当成“没有 settings”去重建身份。
+    /// 否则启动失败会被静默吞成空库，前端永远到不了 failed 态。
+    #[cfg(unix)]
+    #[test]
+    fn unreadable_settings_dir_returns_error_instead_of_rebuilding() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let workbench = paths::workbench(root);
+        fs::create_dir_all(&workbench).expect("workbench");
+        let original = br#"{"schemaVersion":1,"vault":{"id":"01ARZ3NDEKTSV4RRFFQ69G5FAV"}}"#;
+        let settings = paths::settings_file(root);
+        fs::write(&settings, original).expect("write");
+
+        fs::set_permissions(&workbench, fs::Permissions::from_mode(0o000)).expect("chmod 000");
+        let result = ensure_identity(root);
+        // 先恢复权限再断言，保证 tempdir 能正常清理。
+        fs::set_permissions(&workbench, fs::Permissions::from_mode(0o700)).expect("chmod 700");
+
+        match result {
+            Err(VaultError::Io(error)) => {
+                assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+            }
+            other => panic!("不可读的 .workbench 必须报错而不是重建身份，实际：{other:?}"),
+        }
+        assert_eq!(
+            fs::read(&settings).expect("read back"),
+            original,
+            "不得静默重建 settings.json"
+        );
+    }
+
     #[test]
     fn iso8601_epoch_and_known_instant() {
         assert_eq!(iso8601_from_unix(0), "1970-01-01T00:00:00Z");

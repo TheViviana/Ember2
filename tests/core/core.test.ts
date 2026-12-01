@@ -90,6 +90,26 @@ void test('start：identity 失败 → failed + lastError，且不再请求 cons
   assert.equal(events.some((event) => event.type === 'core:ready'), false);
 });
 
+void test('H13：identity 失败后再次 start 会重跑并进入 ready', async () => {
+  const { core, vault } = makeHarness();
+  vault.failures.set(
+    'identity',
+    new EmberIpcError('vault_identity', 'E_IO', 'Permission denied', 'E_IO'),
+  );
+  await core.start();
+  assert.equal(core.getSnapshot().status, 'failed');
+  assert.equal(vault.constantsCalls, 0, '失败后不得继续请求 constants');
+
+  vault.failures.delete('identity');
+  await core.start();
+
+  assert.equal(core.getSnapshot().status, 'ready', '重试必须重新走完整启动流程');
+  assert.equal(core.getSnapshot().identity?.vaultId, 'vault-test');
+  assert.equal(core.getSnapshot().lastError, null, '重试成功必须清掉旧错误');
+  assert.equal(vault.identityCalls, 2, '重试应再调用一次 identity');
+  assert.equal(vault.constantsCalls, 1);
+});
+
 void test('start：非 EmberIpcError 的 rejection 也归一到 EmberIpcError', async () => {
   const { core, vault } = makeHarness();
   // FakeVaultPort 只按 EmberIpcError 注入；这里直接替换方法模拟序列化层的裸 Error 拒绝。
