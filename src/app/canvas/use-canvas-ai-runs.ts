@@ -19,6 +19,7 @@ import {
 import { nodeSizeOf } from './node-layout.ts';
 import type { CanvasEngine } from './engine.ts';
 import { applyAiRunOutput } from './ai-result-apply.ts';
+import { createAiAnswerArticle } from './use-create-empty-article.ts';
 import {
   buildSplitRerunConfirmMessage,
   retryConfirmForBlock,
@@ -155,6 +156,11 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
           getNodeViews: () => engine.getNodeViews(),
           isReadOnly: () => engine.isReadOnly(),
           executeCommands: (commands) => engine.executeCommands(commands),
+          // H3：AI 回答先落成真实 Markdown，画布上挂 document 节点而不是把全文塞进 label。
+          createResultDoc: async (text) => {
+            const rel = await createAiAnswerArticle(text);
+            return rel === null ? { ok: false, reason: 'failed' } : { ok: true, docPath: rel };
+          },
           writeDocText: (path, text, expectedSha) =>
             useEmberStore.getState().writeDocText(path, text, expectedSha),
           invalidateDocPreview: (path) => engine.invalidateDocPreview(path),

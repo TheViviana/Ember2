@@ -1,8 +1,8 @@
 /**
  * AI / 汇总结果落地（依赖注入，零 React）。
  *
- * - append：结果写入新建文本节点，并以 AI 节点 out → 新节点 in 连线接上；
- *   addNode + addEdge 作为同一批命令原子提交，连线失败则整批不应用，不留半成品。
+ * - append：结果写入新建的真实 Markdown 文档（复用 AI 回答建文档链路），
+ *   再以 AI 节点 out → 文档节点 in 连线接上；文档创建失败则整批不应用。
  * - label / document：merge 等既有输出路径沿用条件写与预览失效。
  */
 import type { CanvasCommand } from '#canvas-format';
@@ -16,10 +16,16 @@ export type AiDocWriteResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: 'dirty' | 'conflict' | 'io'; readonly error?: unknown };
 
+export type AiResultDocResult =
+  | { readonly ok: true; readonly docPath: string }
+  | { readonly ok: false; readonly reason: 'failed'; readonly error?: unknown };
+
 export interface AiResultApplyDeps {
   readonly getNodeViews: () => readonly CanvasNodeView[];
   readonly isReadOnly: () => boolean;
   readonly executeCommands: (commands: readonly CanvasCommand[]) => boolean;
+  /** 把 AI 回答写成真实 Markdown 文章并返回相对路径（复用 createAiAnswerArticle）。 */
+  readonly createResultDoc: (text: string) => Promise<AiResultDocResult>;
   readonly writeDocText: (
     path: string,
     text: string,
@@ -41,6 +47,12 @@ export async function applyAiRunOutput(
     });
     const placement = planAiResultPlacement(rects, output.sourceNodeId);
     if (!placement.ok) return { ok: false, reason: 'space' };
+    const created = await deps.createResultDoc(output.text);
+    if (!created.ok) {
+      return created.error === undefined
+        ? { ok: false, reason: 'failed' }
+        : { ok: false, reason: 'failed', error: created.error };
+    }
     const nodeId = makeNodeId();
     const commands: CanvasCommand[] = [
       {
@@ -49,9 +61,10 @@ export async function applyAiRunOutput(
           id: nodeId,
           x: placement.x,
           y: placement.y,
-          type: 'text',
-          label: output.text,
-          // 来源标记：链识别据此穿透「A → 结果文本 → B」，人可改正文但来源不变。
+          type: 'document',
+          docPath: created.docPath,
+          label: 'AI 回答',
+          // 来源标记：链识别据此穿透「A → 结果文档 → B」，人可改正文但来源不变。
           meta: { generatedBy: output.sourceNodeId, generatedAt: new Date().toISOString() },
         },
       },

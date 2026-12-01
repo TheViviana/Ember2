@@ -14,6 +14,7 @@ import {
   applyAiRunOutput,
   type AiDocWriteResult,
   type AiResultApplyDeps,
+  type AiResultDocResult,
 } from '../../../src/app/canvas/ai-result-apply.ts';
 
 interface ShapeNode {
@@ -22,6 +23,7 @@ interface ShapeNode {
   readonly label: string;
   readonly x: number;
   readonly y: number;
+  readonly docPath?: string;
 }
 
 interface ShapeEdge {
@@ -44,6 +46,7 @@ interface Harness {
   readonly batches: (readonly CanvasCommand[])[];
   readonly writes: { readonly path: string; readonly text: string; readonly expectedSha: string }[];
   readonly previews: string[];
+  readonly docs: string[];
   state(): CanvasDocument;
 }
 
@@ -52,6 +55,7 @@ function harness(
   options: {
     readonly readOnly?: boolean;
     readonly writeResult?: AiDocWriteResult;
+    readonly resultDoc?: AiResultDocResult;
     readonly views?: ReturnType<typeof extractNodeViews>;
   } = {},
 ): Harness {
@@ -59,6 +63,7 @@ function harness(
   const batches: (readonly CanvasCommand[])[] = [];
   const writes: { readonly path: string; readonly text: string; readonly expectedSha: string }[] = [];
   const previews: string[] = [];
+  const docs: string[] = [];
   const deps: AiResultApplyDeps = {
     getNodeViews: () => options.views ?? extractNodeViews(document.nodes),
     isReadOnly: () => options.readOnly === true,
@@ -69,6 +74,10 @@ function harness(
       document = result.document;
       return true;
     },
+    createResultDoc: (text) => {
+      docs.push(text);
+      return Promise.resolve(options.resultDoc ?? { ok: true, docPath: 'AI 回答.md' });
+    },
     writeDocText: (path, text, expectedSha) => {
       writes.push({ path, text, expectedSha });
       return Promise.resolve(options.writeResult ?? { ok: true });
@@ -76,10 +85,10 @@ function harness(
     invalidateDocPreview: (path) => previews.push(path),
     refreshViews: () => undefined,
   };
-  return { deps, batches, writes, previews, state: () => document };
+  return { deps, batches, writes, previews, docs, state: () => document };
 }
 
-void test('追加成功：只在 AI 右侧新建文本节点并以 out → in 接上，原节点不变', async () => {
+void test('追加成功：先写真实 Markdown，再新建文档节点并以 out → in 接上，原节点不变', async () => {
   const h = harness(documentOf([AI_NODE]));
   const result = await applyAiRunOutput(h.deps, {
     kind: 'append',
@@ -89,14 +98,16 @@ void test('追加成功：只在 AI 右侧新建文本节点并以 out → in �
   assert.equal(result.ok, true);
   if (!result.ok) return;
   assert.ok(result.nodeId !== undefined, 'append 成功必须回传新节点 id');
+  assert.deepEqual(h.docs, ['结果'], 'AI 全文写入真实 Markdown 文档');
 
   const doc = h.state();
   assert.equal(doc.nodes.length, 2, '只新增一个节点');
   const added = doc.nodes[1] as ShapeNode | undefined;
   assert.ok(added !== undefined);
   assert.equal(result.nodeId, added.id);
-  assert.equal(added.type, 'text');
-  assert.equal(added.label, '结果');
+  assert.equal(added.type, 'document');
+  assert.equal(added.docPath, 'AI 回答.md');
+  assert.equal(added.label, 'AI 回答', 'label 只承载短标题，不进正文');
   const meta = (added as unknown as { readonly meta?: Record<string, unknown> }).meta;
   assert.equal(meta?.generatedBy, 'ai1', '结果节点必须带来源标记');
   assert.equal(typeof meta?.generatedAt, 'string', '结果节点必须带生成时间戳');
@@ -156,6 +167,18 @@ void test('无空位：显式失败且不提交任何命令，画布保持原样
   assert.equal(h.state().nodes.length, initial.nodes.length);
 });
 
+void test('文档创建失败：整批不应用，画布保持原样', async () => {
+  const h = harness(documentOf([AI_NODE]), { resultDoc: { ok: false, reason: 'failed' } });
+  const result = await applyAiRunOutput(h.deps, {
+    kind: 'append',
+    sourceNodeId: 'ai1',
+    text: '结果',
+  });
+  assert.deepEqual(result, { ok: false, reason: 'failed' });
+  assert.equal(h.batches.length, 0, '未提交任何命令');
+  assert.equal(h.state().nodes.length, 1);
+});
+
 void test('连线失败：节点与连线整批回滚，不留下半成品', async () => {
   // 模拟运行期间源节点已从文档消失：落位仍可见，但 addEdge 引用失效。
   const h = harness(documentOf([]), {
@@ -167,6 +190,7 @@ void test('连线失败：节点与连线整批回滚，不留下半成品', asy
     text: '结果',
   });
   assert.deepEqual(result, { ok: false, reason: 'command' });
+  assert.deepEqual(h.docs, ['结果'], '文档已创建（文件不回滚），但节点/连线必须回滚');
   assert.equal(h.state().nodes.length, 0, 'addNode 未残留');
   assert.equal(h.state().edges.length, 0);
 });
