@@ -11,6 +11,8 @@
 
 use std::collections::HashMap;
 use std::io::Write;
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -103,6 +105,19 @@ impl KeyStore {
             Ok(()) => {
                 // 先加载已有内容，再把路径移入结构体（PathBuf 不可 Copy）。
                 let cache = load_file(&file_path).unwrap_or_default();
+                // 旧版本用 File::create 落盘（受 umask 影响），这里把存量文件补成 0600。
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    if let Ok(metadata) = std::fs::metadata(&file_path) {
+                        if metadata.permissions().mode() & 0o777 != 0o600 {
+                            let _ = std::fs::set_permissions(
+                                &file_path,
+                                std::fs::Permissions::from_mode(0o600),
+                            );
+                        }
+                    }
+                }
                 Self {
                     file_path: Some(file_path),
                     cache: Mutex::new(cache),
@@ -298,7 +313,12 @@ fn write_file(path: &Path, cache: &HashMap<String, Entry>) -> std::io::Result<()
         std::process::id(),
         nonce()
     ));
-    let mut file = std::fs::File::create(&temp)?;
+    // 密钥文件只允许属主读写（0600），不依赖进程 umask。
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file = options.open(&temp)?;
     file.write_all(&json)?;
     file.sync_all()?;
     drop(file);
@@ -390,6 +410,24 @@ mod tests {
                 .expect_err("空 key 应失败");
             assert_eq!(error.code(), "E_AI_KEY_MISSING");
         }
+    }
+
+    #[test]
+    fn key_file_is_owner_only() {
+        let dir = tempdir().expect("tempdir");
+        let keys = store(&dir);
+        keys.save(
+            "openai-compatible",
+            &endpoint("https://api.test/v1"),
+            "sk-test",
+        )
+        .expect("保存");
+        let mode = std::fs::metadata(dir.path().join(KEYS_FILE_NAME))
+            .expect("metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600, "密钥文件必须是 0600");
     }
 
     #[test]
