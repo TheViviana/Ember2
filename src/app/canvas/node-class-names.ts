@@ -54,6 +54,7 @@ export function createCanvasNodeClassNames(
       model: classOf('aiModel'), output: classOf('aiOutput'), prompt: classOf('aiPrompt'), footer: classOf('aiFooter'),
       run: classOf('aiRun'),
       runner: classOf('aiRunner'), runnerGlow: classOf('aiRunnerGlow'), runnerCore: classOf('aiRunnerCore'),
+      refBadge: classOf('aiRefBadge'),
     },
     step: {
       root: classOf('stepCard'), header: classOf('stepHeader'), title: classOf('stepTitle'),

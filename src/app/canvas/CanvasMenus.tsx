@@ -707,6 +707,7 @@ export function CanvasEditOverlay({
       <textarea
         autoFocus
         className={styles.editTextarea}
+        data-node-scroll="true"
         defaultValue={editing.text ?? ''}
         style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
         onBlur={(e) => onCommitPrompt(e.target.value)}
@@ -730,6 +731,7 @@ export function CanvasEditOverlay({
         autoFocus
         aria-label="编辑文本节点"
         className={`${styles.editTextarea} ${styles.editNodeText}`}
+        data-node-scroll="true"
         defaultValue={editing.label}
         style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
         onFocus={(event) => event.currentTarget.setSelectionRange(0, 0)}

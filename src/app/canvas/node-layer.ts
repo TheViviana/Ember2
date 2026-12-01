@@ -331,6 +331,14 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   /** 选中唯一节点时把光斑移到它中心；多选/无选中淡出。坐标与节点同为屏幕空间。 */
   const updateGlow = (): void => {
     if (glow === null) return;
+    /* 2026-12-02：原位编辑时必须完全无框——连同选中环境光斑一起隐藏。 */
+    if (editing !== null) {
+      if (glowShown) {
+        glow.style.opacity = '0';
+        glowShown = false;
+      }
+      return;
+    }
     const id = selected.size === 1 ? selected.values().next().value : undefined;
     const center = id === undefined ? undefined : nodeCenters.get(id);
     if (center === undefined) {
@@ -1175,11 +1183,9 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       const content = createChild('div');
       content.className = simpleClassNames.content;
       content.dataset.simpleKind = kind;
-      if (kind === 'prompt') {
-        // 固定尺寸后长提示词需要内部滚动；data-node-scroll 让画布滚轮让给文本框。
-        content.dataset.nodeScroll = 'true';
-        content.tabIndex = 0;
-      }
+      // 2026-12-02：文本与提示词都需要内部滚动；data-node-scroll 让画布滚轮让给内容。
+      content.dataset.nodeScroll = 'true';
+      content.tabIndex = 0;
       let run: HTMLElement | null = null;
       let footer: HTMLElement | null = null;
       let footerText: HTMLElement | null = null;
@@ -1339,6 +1345,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         model: node.aiModel,
         output: node.aiOutput ?? 'text',
         hasInput: (options.readAiInputCount?.(node.id) ?? 0) > 0,
+        refCount: node.aiRefCount,
         classNames: aiClassNames,
         createElement: createChild,
         onCommit: (id, text) => options.onUpdateAiText?.(id, text) ?? false,
@@ -1353,6 +1360,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     card.setModel(node.aiModel);
     card.setOutput(node.aiOutput ?? 'text');
     card.setInputAvailable((options.readAiInputCount?.(node.id) ?? 0) > 0);
+    card.setRefCount(node.aiRefCount);
     card.setRunning(aiRunning === node.id);
   };
 
@@ -1754,6 +1762,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       for (const [nodeId, item] of elements) {
         if (editing === nodeId || item.dataset.editing !== undefined) applyFlags(item, nodeId);
       }
+      updateGlow();
     },
     setHoverNode(id): void {
       hovered = id === null ? new Set<string>() : new Set([id]);

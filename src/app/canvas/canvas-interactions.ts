@@ -260,6 +260,20 @@ export function createUpdateAiOutputCommand(id: string, output: CanvasAiOutput):
   return { kind: 'updateNode', id, changes: { output } };
 }
 
+/** 2026-12-02：检索证据作为隐藏参考上下文写入 AI 节点 meta；保留已有 meta 字段。 */
+export function createUpdateAiRefContextCommand(
+  id: string,
+  context: string,
+  count: number,
+  previousMeta?: Readonly<Record<string, unknown>>,
+): CanvasCommand {
+  return {
+    kind: 'updateNode',
+    id,
+    changes: { meta: { ...previousMeta, aiRefContext: context, aiRefCount: count } },
+  };
+}
+
 /** M2-c：路由节点模式切换（关键词 ↔ AI 判定）；可撤销。 */
 export function createUpdateRouteMatchCommand(
   id: string,

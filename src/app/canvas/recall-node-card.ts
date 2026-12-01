@@ -368,6 +368,8 @@ export function createRecallNodeCard(options: RecallNodeCardOptions): RecallNode
     ) ?? 0;
     count.textContent = `命中 ${total} · 已选 ${selected} / ${RECALL_MAX_SELECTED}`;
     sendAi.disabled = total === 0 || selected === 0;
+    // 2026-12-02：勾选证据后才出现「送入 AI」，避免未选时空按钮占位。
+    sendAi.hidden = selected === 0;
     sendAi.setAttribute('aria-disabled', String(sendAi.disabled));
 
     let showAction = false;

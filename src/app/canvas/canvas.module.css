@@ -216,13 +216,12 @@
 }
 
 /* CR-20261122-63：编辑浮层自身已有边框；底层保留状态数据，但不叠加视觉装饰。 */
+/* 2026-12-02：只在编辑态去掉焦点环/动画，保留文本节点原本的圆角卡片外框。 */
 .node[data-editing='true'],
 .node[data-editing='true'].selected,
 .node[data-node-type='ai'][data-editing='true'][data-ai-running='true'],
 .node[data-node-type='ai'][data-editing='true'][data-ai-flash] {
-  border-color: transparent;
   outline: none;
-  box-shadow: none;
   animation: none;
 }
 
@@ -1356,6 +1355,25 @@
   gap: var(--space-sm);
 }
 
+/* 2026-12-02：全局检索送入的隐藏上下文徽章。 */
+.aiRefBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--ember-border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--ember-primary-tint-soft);
+  color: var(--ember-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.aiRefBadge[hidden] {
+  display: none;
+}
+
 .aiRunner {
   position: absolute;
   inset: 0;
@@ -2114,9 +2132,14 @@
 .nodeCardContent[data-simple-kind='text'] {
   color: var(--ember-text-primary);
   white-space: pre-wrap;
-  /* 多行渐隐 */
-  -webkit-mask-image: linear-gradient(to bottom, black 65%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 65%, transparent 100%);
+  /* 2026-12-02：长文本在节点内滚动阅读，滚轮不再缩放画布。 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  -webkit-mask-image: none;
+  mask-image: none;
+  /* node/nodeLayer 都是 pointer-events:none；内容区必须放开，滚轮才会命中它。 */
+  pointer-events: auto;
 }
 
 /* 空文本节点：占位块居中，并关闭多行渐隐（否则占位会被底部淡出）。 */
@@ -2175,13 +2198,22 @@
   background: transparent;
   box-shadow: none;
   opacity: 0.82;
+  /* 2026-12-02：说明条只显示正文，去掉标题/页脚并垂直居中，避免 44px 高度内被裁切。 */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding: 0 var(--space-md);
 }
 
-.node[data-tutorial='true'] .nodeCardTitle {
+.node[data-tutorial='true'] .nodeCardTitle,
+.node[data-tutorial='true'] .nodeCardFooter {
   display: none;
 }
 
 .node[data-tutorial='true'] .nodeCardContent {
+  flex: 0 0 auto;
+  overflow: hidden;
   color: var(--ember-text-secondary);
   font-family: var(--font-body);
   font-size: var(--text-sm);

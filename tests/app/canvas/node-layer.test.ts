@@ -85,6 +85,7 @@ function createLayer(
     readStepProgress?: (id: string) => StepProgressView | null;
     readStepFailed?: (id: string) => boolean;
     readRunOutcome?: (id: string) => RouteOutcomeUpdate | null;
+    glowClassName?: string;
   } = {},
 ) {
   const parent = world.getWorldElement() as unknown as NodeLayerParent;
@@ -264,6 +265,26 @@ void test('编辑态只切换 data-editing，切换与清除后保留 selected/A
   assert.equal(second?.dataset.editing, undefined);
   assert.equal(first?.dataset.selected, 'true');
   assert.equal(first?.dataset.aiFlash, 'ok');
+});
+
+void test('编辑节点时隐藏选中环境光斑（原位编辑无框）', () => {
+  const world = fakeWorld();
+  const layer = createLayer(world, { glowClassName: 'ambient-glow' });
+  const glow = world.element.children[0]?.children[0] as unknown as {
+    className: string;
+    style: { opacity?: string };
+  };
+  assert.equal(glow.className, 'ambient-glow', '环境光层应是节点层第一个子元素');
+
+  layer.setNodes(nodes, createViewportTransform());
+  layer.setSelectedNodes(new Set(['a']));
+  assert.equal(glow.style.opacity, '1', '单选时应显示环境光');
+
+  layer.setEditingNode('a');
+  assert.equal(glow.style.opacity, '0', '原位编辑必须隐藏橙色光斑');
+
+  layer.setEditingNode(null);
+  assert.equal(glow.style.opacity, '1', '退出编辑后恢复环境光');
 });
 
 void test('dispose 只摘除自身容器，不触碰挂载点本身', () => {
@@ -452,7 +473,9 @@ void test('2026-11-28：AI 卡片 = 模型头 + 运行圆钮 + 内联提示词',
   const prompt = card?.children[1];
   assert.equal(prompt?.attributes['aria-label'], 'AI 节点指令');
   assert.equal(prompt?.attributes['data-node-control'], 'true');
-  assert.equal(card?.children[2]?.children.length, 0, '底部状态区保留为空');
+  const footer = card?.children[2];
+  assert.equal(footer?.children.length, 1, '底部状态区只保留隐藏的检索徽章');
+  assert.equal(footer?.children[0]?.textContent, '');
 });
 
 void test('AI 卡片：aiOutput 投影到输出 chip，缺省为文本', () => {

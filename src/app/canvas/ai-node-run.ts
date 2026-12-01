@@ -121,6 +121,7 @@ export function createAiNodeRunner(deps: AiNodeRunDeps): AiNodeRunner {
       docs: sections,
       prompts: collected.prompts,
       context: deps.systemContext,
+      refContext: collected.refContext,
       output: collected.output,
     });
     if (!messages.ok) {

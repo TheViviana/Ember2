@@ -14,6 +14,8 @@ export interface AiNodeCardClassNames {
   readonly runner: string;
   readonly runnerGlow: string;
   readonly runnerCore: string;
+  /** 2026-12-02：检索上下文徽章「基于 N 篇笔记」。 */
+  readonly refBadge?: string;
 }
 
 export interface AiNodeCard {
@@ -24,6 +26,8 @@ export interface AiNodeCard {
   setRunning(running: boolean): void;
   /** 上游是否已有素材文档或提示词；与本地输入共同决定运行钮可用性。 */
   setInputAvailable(hasInput: boolean): void;
+  /** 2026-12-02：显示/隐藏「基于 N 篇笔记」徽章。 */
+  setRefCount(count: number | undefined): void;
 }
 
 interface AiNodeCardOptions {
@@ -33,6 +37,8 @@ interface AiNodeCardOptions {
   readonly output?: CanvasAiOutput;
   /** 节点当前是否已有上游素材/提示词（决定运行钮初值）。 */
   readonly hasInput?: boolean;
+  /** 2026-12-02：已接入的检索笔记数。 */
+  readonly refCount?: number;
   readonly classNames: AiNodeCardClassNames;
   readonly createElement: (tag: 'div' | 'span' | 'textarea' | 'button') => HTMLElement;
   readonly createSvgElement?: (tag: 'svg' | 'path') => SVGElement;
@@ -105,6 +111,10 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
 
   const footer = createElement('div');
   footer.className = classes.footer;
+  const refBadge = createElement('span');
+  if (classes.refBadge !== undefined) refBadge.className = classes.refBadge;
+  refBadge.hidden = true;
+  footer.append(refBadge);
 
   let runner: SVGElement | null = null;
   try {
@@ -219,6 +229,12 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
       inputAvailable = hasInput;
       updateRunState();
     },
+    setRefCount(count): void {
+      const visible = count !== undefined && count > 0;
+      refBadge.hidden = !visible;
+      refBadge.textContent = visible ? `基于 ${count} 篇笔记` : '';
+      refBadge.title = visible ? `已接入 ${count} 篇检索笔记作为隐藏上下文` : '';
+    },
     setModel(value): void {
       const display = value ?? '未选择模型';
       if (model.textContent !== display) model.textContent = display;
@@ -247,6 +263,7 @@ export function createAiNodeCard(options: AiNodeCardOptions): AiNodeCard {
   };
   card.setModel(options.model);
   card.setOutput(outputMode);
+  card.setRefCount(options.refCount);
   updateRunState();
   return card;
 }

@@ -90,6 +90,7 @@ void test('重复素材文档去重；AI → 文档的出边不参与收集', ()
     texts: [],
     model: null,
     output: 'text',
+    refContext: null,
   });
 });
 
@@ -231,4 +232,34 @@ void test('buildAiRunMessages：json/table 追加输出契约，text 不追加',
   assert.equal(text.system, '任务');
   assert.match(json.system, /^任务\n\n【输出格式】只输出一个 JSON 对象或数组/);
   assert.match(table.system, /^任务\n\n【输出格式】只输出一个 Markdown 表格/);
+});
+
+void test('检索上下文：meta.aiRefContext 进入 system，且计入可运行输入', () => {
+  const nodes = [
+    {
+      id: 'ai',
+      type: 'ai',
+      text: '回答这个问题',
+      meta: { aiRefContext: '【参考上下文 1】甲\n片段', aiRefCount: 1 },
+    },
+  ];
+  const collected = collectAiNeighbors(nodes, [], 'ai');
+  assert.equal(collected.refContext, '【参考上下文 1】甲\n片段');
+  assert.equal(countAiInputs(nodes, [], 'ai'), 2);
+
+  // 只有隐藏上下文、没有提示词时也必须可运行。
+  const onlyContext = collectAiNeighbors(
+    [{ id: 'ai2', type: 'ai', meta: { aiRefContext: '【参考上下文 1】乙' } }],
+    [],
+    'ai2',
+  );
+  assert.equal(countAiInputs([{ id: 'ai2', type: 'ai', meta: { aiRefContext: '【参考上下文 1】乙' } }], [], 'ai2'), 1);
+  const built = buildAiRunMessages({
+    docs: [],
+    prompts: onlyContext.prompts,
+    refContext: onlyContext.refContext,
+  });
+  assert.ok(built.ok);
+  assert.match(built.system, /【参考上下文 1】乙/);
+  assert.doesNotMatch(built.user, /【参考上下文 1】乙/);
 });

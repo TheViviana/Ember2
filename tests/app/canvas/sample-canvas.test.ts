@@ -61,6 +61,8 @@ void test('示例节点两两不重叠，说明文字高度足够单行显示', 
       const first = nodes[i];
       const second = nodes[j];
       if (first === undefined || second === undefined) continue;
+      // 2026-12-02：新示例用分组框承载说明文字，分组框本来就包住内部节点。
+      if (first.type === 'group' || second.type === 'group') continue;
       const a = rectOf(first);
       const b = rectOf(second);
       const overlap =
@@ -71,17 +73,18 @@ void test('示例节点两两不重叠，说明文字高度足够单行显示', 
       assert.equal(overlap, false, `${first.id} 与 ${second.id} 不得重叠`);
     }
   }
-  for (const node of nodes) {
-    if (node.meta?.tutorial !== true) continue;
-    assert.equal(node.h, 44, `${node.id} 说明文字固定单行高度`);
-  }
+  assert.equal(
+    nodes.filter((node) => node.type === 'group').length,
+    6,
+    '六组示例各有一个分组框',
+  );
 });
 
 void test('示例含串行线与并联线：1 份文本素材分发到 2 个独立 AI，没有 AI→AI 边', () => {
   const { nodes, edges } = sample();
   assert.equal(buildSampleCanvasDocument().schemaVersion, 4);
   const aiNodes = nodes.filter((node) => node.type === 'ai');
-  assert.equal(aiNodes.length, 5, '串行 1 + 并联 2 + 串联多段 2');
+  assert.equal(aiNodes.length, 8, '串行 1 + 并联 2 + 多输入 1 + 抓取 1 + 串联多段 2 + 检索 1');
   const aiIds = new Set(aiNodes.map((node) => node.id));
   assert.equal(
     edges.filter((edge) => aiIds.has(edge.from.nodeId) && aiIds.has(edge.to.nodeId)).length,
@@ -173,7 +176,7 @@ void test('创建示例画布：已存在只返回 exists 且绝不写盘', asyn
   assert.equal(saves, 0);
 });
 
-void test('创建示例画布：缺失时写入带 tutorial 标记的 v4 文档', async () => {
+void test('创建示例画布：缺失时写入用户调整后的最终版本', async () => {
   let written = '';
   const created = await ensureSampleCanvas({
     open: (): Promise<CanvasOpenResult> =>
@@ -184,9 +187,14 @@ void test('创建示例画布：缺失时写入带 tutorial 标记的 v4 文档'
     },
   });
   assert.equal(created, 'created');
-  const parsed = JSON.parse(written) as { schemaVersion: number; nodes: readonly ShapeNode[] };
+  const parsed = JSON.parse(written) as {
+    schemaVersion: number;
+    meta: { sampleVersion?: number };
+    nodes: readonly ShapeNode[];
+  };
   assert.equal(parsed.schemaVersion, 4);
-  assert.equal(parsed.nodes.some((node) => node.meta?.tutorial === true), true);
+  assert.equal(parsed.meta.sampleVersion, 2);
+  assert.equal(parsed.nodes.length, 30);
   assert.equal(written, sampleCanvasText());
 });
 

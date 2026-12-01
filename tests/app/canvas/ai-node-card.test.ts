@@ -16,6 +16,7 @@ interface FakeElement {
   value: string;
   placeholder: string;
   title: string;
+  hidden: boolean;
   disabled: boolean;
   spellcheck: boolean;
   readonly dataset: Record<string, string>;
@@ -37,6 +38,7 @@ function fakeElement(tag: string): FakeElement {
     value: '',
     placeholder: '',
     title: '',
+    hidden: false,
     disabled: false,
     spellcheck: true,
     dataset: {},
@@ -73,13 +75,14 @@ function fire(element: FakeElement, type: string, init: FakeEventInit = {}): voi
 const classNames = {
   root: 'root', header: 'header', title: 'title', model: 'model', output: 'output', prompt: 'prompt',
   footer: 'footer', run: 'run', runner: 'runner',
-  runnerGlow: 'runner-glow', runnerCore: 'runner-core',
+  runnerGlow: 'runner-glow', runnerCore: 'runner-core', refBadge: 'ref-badge',
 } as const;
 
 function fixture(overrides: {
   readonly text?: string;
   readonly hasInput?: boolean;
   readonly output?: 'text' | 'json' | 'table';
+  readonly refCount?: number;
   readonly onCommit?: (id: string, text: string) => boolean;
   readonly onRun?: (id: string) => void;
   readonly onCancel?: () => void;
@@ -93,6 +96,7 @@ function fixture(overrides: {
     model: 'qwen3:8b',
     output: overrides.output,
     hasInput: overrides.hasInput,
+    refCount: overrides.refCount,
     classNames,
     createElement: (tag) => {
       const element = fakeElement(tag);
@@ -137,6 +141,18 @@ void test('AI 卡片只保留执行钮与左中点向下的逆时针路径；旧
   assert.equal(paths.length, 2);
   assert.match(paths[0]?.attributes.d ?? '', /^M1 95V177.*H13Q1 1 1 13V95Z$/);
   assert.equal(paths[0]?.attributes.pathLength, '100');
+});
+
+void test('2026-12-02：检索上下文徽章显示「基于 N 篇笔记」并可清除', () => {
+  const { card, all } = fixture({ refCount: 3 });
+  const badge = all.find((element) => element.className === 'ref-badge');
+  assert.ok(badge !== undefined);
+  assert.equal(badge.hidden, false);
+  assert.equal(badge.textContent, '基于 3 篇笔记');
+
+  card.setRefCount(undefined);
+  assert.equal(badge.hidden, true);
+  assert.equal(badge.textContent, '');
 });
 
 void test('input 只改草稿，blur 规范化换行并提交一次；外部更新刷新非聚焦值', () => {

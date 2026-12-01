@@ -140,6 +140,8 @@ export interface CanvasNodeView {
   readonly aiModel?: string;
   /** ai 节点输出形态；缺省 text（投影层不补值）。 */
   readonly aiOutput?: CanvasAiOutput;
+  /** 2026-12-02：AI 节点拥有的检索上下文篇数（卡片徽章）。 */
+  readonly aiRefCount?: number;
   /** ai/prompt/split/merge 节点提示词正文（可为空串）；其他节点缺省。 */
   readonly promptText?: string;
   /** split 节点分块方式；缺省视为 'split'。 */
@@ -371,6 +373,14 @@ export function extractNodeViews(
         : null;
     const historical =
       isRecord(raw.meta) && raw.meta.historical === true ? true : null;
+    const aiRefCount =
+      raw.type === 'ai' &&
+      isRecord(raw.meta) &&
+      typeof raw.meta.aiRefCount === 'number' &&
+      Number.isInteger(raw.meta.aiRefCount) &&
+      raw.meta.aiRefCount > 0
+        ? raw.meta.aiRefCount
+        : null;
     const tutorial = isRecord(raw.meta) && raw.meta.tutorial === true ? true : null;
     const extras: Partial<CanvasNodeView> = {
       ...(media === undefined ? {} : { media }),
@@ -380,6 +390,7 @@ export function extractNodeViews(
       ...(group === null ? {} : { group }),
       ...(aiModel === null ? {} : { aiModel }),
       ...(aiOutput === null ? {} : { aiOutput }),
+      ...(aiRefCount === null ? {} : { aiRefCount }),
       ...(promptText === null ? {} : { promptText }),
       ...(splitMode === null ? {} : { splitMode }),
       ...(chunkChars === null ? {} : { chunkChars }),

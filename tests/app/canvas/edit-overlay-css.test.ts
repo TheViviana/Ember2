@@ -28,6 +28,11 @@ void test('自由文本编辑区从左上开始并保留多行', () => {
   const canvasCss = readFileSync(join(ROOT, 'src/app/canvas/canvas.module.css'), 'utf8');
   const displayRule = canvasCss.match(/\.nodeCardContent\[data-simple-kind='text'\]\s*\{[^}]*\}/)?.[0] ?? '';
   assert.match(displayRule, /white-space:\s*pre-wrap/, '提交后的文本节点也必须保留换行');
+  // 2026-12-02：节点内滚轮滚动上下文，不把滚轮冒泡成画布缩放。
+  assert.match(displayRule, /overflow-y:\s*auto/);
+  assert.match(displayRule, /overscroll-behavior:\s*contain/);
+  // node/nodeLayer 都是 pointer-events:none；内容区必须自己接收滚轮。
+  assert.match(displayRule, /pointer-events:\s*auto/);
 });
 
 void test('独立标题改名在原文字位置编辑，不画框也不铺底', () => {
@@ -54,30 +59,41 @@ void test('未被 TSX 使用的 .editOverlay 包装死类不得回潮', () => {
   assert.doesNotMatch(css, /\.editOverlay\s*\{/);
 });
 
-void test('编辑中的底层节点不得叠加边框、选中环或 AI 轮廓动画', () => {
+void test('编辑中的底层节点保留圆角卡片外框，只去掉焦点环', () => {
   const css = readFileSync(join(ROOT, 'src/app/canvas/canvas.module.css'), 'utf8');
   const rule = css.match(/\.node\[data-editing='true'\][\s\S]*?\{[^}]*\}/);
-  assert.ok(rule !== null, 'canvas.module.css 应包含编辑态抑制规则');
-  assert.match(rule[0], /border-color:\s*transparent/);
+  assert.ok(rule !== null, 'canvas.module.css 应包含编辑态规则');
   assert.match(rule[0], /outline:\s*none/);
-  assert.match(rule[0], /box-shadow:\s*none/);
   assert.match(rule[0], /animation:\s*none/);
+  // 2026-12-02：编辑时保留原本的圆角卡片外框，不能再把边框/底色/阴影抹掉。
+  assert.doesNotMatch(rule[0], /border-color:\s*transparent/);
+  assert.doesNotMatch(rule[0], /background:\s*transparent/);
+  assert.doesNotMatch(rule[0], /box-shadow:\s*none/);
 });
 
-void test('文本编辑控件改为中性细边框 + 极淡焦点提示；模型下拉改为原位菜单', () => {
+void test('单行改名输入保留中性细边框；文本/提示词原位编辑完全无框', () => {
   const css = readFileSync(join(ROOT, 'src/app/canvas/CanvasView.module.css'), 'utf8');
-  for (const name of ['editInput', 'editTextarea']) {
-    const rule = css.match(new RegExp(`\\.${name}\\s*\\{[^}]*\\}`));
-    assert.ok(rule !== null, `缺少 .${name}`);
-    // 2026-12-02：去掉用户反馈的粗亮外框。
-    assert.match(rule[0], /border:\s*1px solid var\(--ember-border-subtle\)/);
-    assert.match(rule[0], /box-shadow:\s*0 0 0 3px var\(--ember-primary-tint-soft\)/);
-    assert.doesNotMatch(rule[0], /border:\s*1px solid var\(--ember-primary\)/);
-  }
+  const input = css.match(/\.editInput\s*\{[^}]*\}/)?.[0] ?? '';
+  assert.match(input, /border:\s*1px solid var\(--ember-border-subtle\)/);
+  assert.match(input, /box-shadow:\s*0 0 0 3px var\(--ember-primary-tint-soft\)/);
+  assert.doesNotMatch(input, /border:\s*1px solid var\(--ember-primary\)/);
+
+  const textarea = css.match(/\.editTextarea\s*\{[^}]*\}/)?.[0] ?? '';
+  assert.match(textarea, /border:\s*0/);
+  assert.match(textarea, /box-shadow:\s*none/);
+  assert.match(textarea, /background:\s*transparent/);
   const menu = css.match(/\.modelMenu\s*\{[^}]*\}/)?.[0] ?? '';
   assert.match(menu, /position:\s*absolute/, '模型菜单必须锚定模型框');
   assert.match(menu, /overflow-y:\s*auto/, '模型多时菜单内部滚动');
   assert.doesNotMatch(css, /\.modelSelect\s*\{/, '旧的铺满节点 select 样式应删除');
+
+  // 2026-12-02：文本节点原位编辑永远不得出现任何外框/焦点环，并允许内部滚动。
+  const inlineText = css.match(/\.editTextarea\.editNodeText\s*\{[^}]*\}/)?.[0] ?? '';
+  assert.match(inlineText, /border:\s*0/);
+  assert.match(inlineText, /box-shadow:\s*none/);
+  assert.match(inlineText, /outline:\s*none/);
+  assert.match(inlineText, /overflow-y:\s*auto/);
+  assert.match(inlineText, /overscroll-behavior:\s*contain/);
 });
 
 

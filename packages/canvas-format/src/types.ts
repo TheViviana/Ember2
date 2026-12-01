@@ -48,6 +48,10 @@ export interface CanvasNodeMeta {
   readonly generatedAt?: string;
   /** true=已被重跑后的新结果取代；节点保留并灰化展示。 */
   readonly historical?: boolean;
+  /** 2026-12-02：检索节点送入的隐藏参考上下文（只进 AI system，不显示在提示词）。 */
+  readonly aiRefContext?: string;
+  /** 2026-12-02：该上下文来自多少篇笔记；用于 AI 卡片徽章。 */
+  readonly aiRefCount?: number;
   readonly [key: string]: unknown;
 }
 

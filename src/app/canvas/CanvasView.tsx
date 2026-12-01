@@ -812,8 +812,9 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
             closeMenu();
             return;
           }
+          const useTextEditor = action === 'editText' || (node as { readonly type?: unknown }).type === 'text';
           setEditing({
-            ...(action === 'editText' ? { kind: 'text' as const } : {}),
+            ...(useTextEditor ? { kind: 'text' as const } : {}),
             nodeId: node.id,
             nodeX: node.x,
             nodeY: node.y,
@@ -1684,7 +1685,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           return false;
         }
         if (command.kind === 'addNode' && kind === 'text') {
-          setEditing({ nodeId: command.node.id, nodeX: world.x, nodeY: world.y, label: '' });
+          setEditing({ kind: 'text', nodeId: command.node.id, nodeX: world.x, nodeY: world.y, label: '' });
         }
         return true;
       },

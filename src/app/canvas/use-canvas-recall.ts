@@ -18,6 +18,7 @@ import {
   createAddAiNodeCommand,
   createConnectNewNodeCommands,
   createConnectionNodePorts,
+  createUpdateAiRefContextCommand,
   createUpdateRecallEvidenceCommand,
   createUpdateRecallQueryCommand,
 } from './canvas-interactions.ts';
@@ -61,6 +62,43 @@ function readRecallNode(engine: CanvasEngine, id: string): Record<string, unknow
     if (typeof value !== 'object' || value === null) continue;
     const node = value as Record<string, unknown>;
     if (node.id === id) return node;
+  }
+  return null;
+}
+
+/** 2026-12-02：检索节点右侧已连接的 AI；有则复用，不重复新建。 */
+function findDownstreamAi(
+  engine: CanvasEngine,
+  recallId: string,
+): { readonly id: string; readonly meta: Readonly<Record<string, unknown>> } | null {
+  const doc = engine.getDocument();
+  const aiIds = new Set<string>();
+  for (const value of doc.nodes) {
+    if (typeof value !== 'object' || value === null) continue;
+    const node = value as Record<string, unknown>;
+    if (node.type === 'ai' && typeof node.id === 'string') aiIds.add(node.id);
+  }
+  for (const value of doc.edges) {
+    if (typeof value !== 'object' || value === null) continue;
+    const edge = value as {
+      readonly from?: { readonly nodeId?: unknown };
+      readonly to?: { readonly nodeId?: unknown };
+    };
+    const from = typeof edge.from?.nodeId === 'string' ? edge.from.nodeId : null;
+    const to = typeof edge.to?.nodeId === 'string' ? edge.to.nodeId : null;
+    const target = from === recallId ? to : to === recallId ? from : null;
+    if (target === null || !aiIds.has(target)) continue;
+    const node = doc.nodes.find(
+      (item) =>
+        typeof item === 'object' &&
+        item !== null &&
+        (item as { readonly id?: unknown }).id === target,
+    ) as Record<string, unknown> | undefined;
+    const meta =
+      typeof node?.meta === 'object' && node.meta !== null
+        ? (node.meta as Record<string, unknown>)
+        : {};
+    return { id: target, meta };
   }
   return null;
 }
@@ -287,19 +325,30 @@ export function useCanvasRecall(
       }
       entry.notice = null;
       const query = readRecallQuery(engine, id).trim();
-      const lines: string[] = [
-        query === '' ? '请依据以下检索证据继续工作：' : `请依据以下检索证据回答问题：${query}`,
-        '',
-      ];
-      selected.forEach((item, index) => {
-        const heading = item.heading === undefined || item.heading === ''
-          ? ''
-          : ` · ${item.heading}`;
-        lines.push(`[${index + 1}] ${item.title}（${item.docPath}${heading}）`);
-        lines.push(item.snippet);
-        lines.push('');
-      });
-      const context = lines.join('\n').trim();
+      // 2026-12-02：勾选证据整理成隐藏参考上下文，只进入 AI 的 system，不显示在提示词里。
+      const context = selected
+        .map((item, index) => {
+          const heading = item.heading === undefined || item.heading === ''
+            ? ''
+            : ` · ${item.heading}`;
+          return `【参考上下文 ${index + 1}】${item.title}${heading}\n来源：${item.docPath}\n${item.snippet}`;
+        })
+        .join('\n\n');
+
+      const downstream = findDownstreamAi(engine, id);
+      if (downstream !== null) {
+        if (
+          !engine.executeCommands([
+            createUpdateAiRefContextCommand(downstream.id, context, selected.length, downstream.meta),
+          ])
+        ) {
+          push('送入 AI 失败，请查看画布通知', 'error');
+          return;
+        }
+        push(`已把 ${selected.length} 篇笔记送入右侧 AI`, 'info');
+        redraw();
+        return;
+      }
 
       const recallNode = readRecallNode(engine, id);
       const x =
@@ -313,13 +362,15 @@ export function useCanvasRecall(
       const node = {
         ...add.node,
         ports: createConnectionNodePorts(),
-        text: context,
+        text: query === '' ? '请基于选中的参考上下文继续工作。' : query,
+        meta: { ...add.node.meta, aiRefContext: context, aiRefCount: selected.length },
       };
       const commands = createConnectNewNodeCommands(node, { nodeId: id, portId: 'out' });
       if (!engine.executeCommands(commands)) {
         push('送入 AI 失败，请查看画布通知', 'error');
         return;
       }
+      push(`已把 ${selected.length} 篇笔记送入新的 AI 节点`, 'info');
       redraw();
     },
     [entryOf, push, redraw, sessionRef],

@@ -256,6 +256,39 @@ function previewPositions(gesture: NodeGesture, point: Point, scale: number): re
   }));
 }
 
+/**
+ * 2026-12-02：拖动分组框时把中心落在框内的节点一起带上。
+ * 只对选中的 group 做扩展；单独拖子节点不会反向带动分组框。
+ */
+function expandGroupDragOrigins(
+  allNodes: readonly CanvasNodeView[],
+  selectedIds: ReadonlySet<string>,
+): readonly CanvasNodeView[] {
+  const byId = new Map(allNodes.map((node) => [node.id, node]));
+  const result = new Map<string, CanvasNodeView>();
+  for (const id of selectedIds) {
+    const node = byId.get(id);
+    if (node === undefined) continue;
+    result.set(node.id, node);
+    if (node.type !== 'group') continue;
+    const size = nodeSizeOf(node);
+    const left = node.x;
+    const top = node.y;
+    const right = node.x + size.w;
+    const bottom = node.y + size.h;
+    for (const child of allNodes) {
+      if (result.has(child.id)) continue;
+      const childSize = nodeSizeOf(child);
+      const cx = child.x + childSize.w / 2;
+      const cy = child.y + childSize.h / 2;
+      if (cx >= left && cx <= right && cy >= top && cy <= bottom) {
+        result.set(child.id, child);
+      }
+    }
+  }
+  return [...result.values()];
+}
+
 /** CR-20261119-11：8 方向缩放预览，返回完整 {x,y,w,h} 供 engine 预览与 commit 同用。 */
 function resizedRect(
   gesture: ResizeGesture,
@@ -363,7 +396,7 @@ function pointerDown(state: InteractionState, event: Extract<InteractionEvent, {
     if (event.toggleKey || event.readOnly === true) {
       return { state: { ...selected, gesture: null }, effects: selectionEffect(previous, selection) };
     }
-    const origins = event.nodes.filter((node) => nodes.has(node.id));
+    const origins = expandGroupDragOrigins(event.nodes, nodes);
     return {
       state: {
         selection: selected.selection,

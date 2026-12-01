@@ -418,11 +418,11 @@
   position: absolute;
   z-index: var(--z-panel);
   padding: var(--space-md) var(--space-lg);
-  /* 用户 2026-12-02：与 .editInput 同口径，去掉粗外框。 */
-  border: 1px solid var(--ember-border-subtle);
-  border-radius: var(--ember-node-radius);
-  background: var(--ember-bg-elevated);
-  box-shadow: 0 0 0 3px var(--ember-primary-tint-soft);
+  /* 2026-12-02：文本/提示词均在节点内部原位编辑，永远不出现外框。 */
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--ember-text-primary);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
@@ -430,19 +430,28 @@
   resize: none;
   outline: none;
   white-space: pre-wrap;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
 }
 
-.editNodeText {
+.editTextarea.editNodeText {
   box-sizing: border-box;
   padding: 28px 12px 10px;
+  /* 2026-12-02：文本节点原位编辑永远不出现外框（含焦点态）。 */
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+  outline: none;
+  appearance: none;
   font-size: var(--text-md);
   line-height: var(--leading-card-zh);
   text-align: left;
   vertical-align: top;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
 }
 
 /* 2026-11-25：AI 模型原位下拉——参考稿的「浮动面板 + 行内勾选」样式。 */

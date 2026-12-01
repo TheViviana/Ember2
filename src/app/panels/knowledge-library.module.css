@@ -488,6 +488,49 @@
   outline-offset: var(--focus-ring-gap);
 }
 
+/* 拖到桌面手柄：与删除按钮同尺寸，悬停时出现；按下即启动系统拖拽。 */
+.cardDragOut {
+  position: absolute;
+  top: var(--space-xs);
+  left: var(--space-xs);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--ember-border-subtle);
+  border-radius: 50%;
+  background: var(--ember-bg-elevated);
+  color: var(--ember-text-muted);
+  cursor: grab;
+  opacity: 0;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.cardItem:hover .cardDragOut,
+.cardItem:focus-within .cardDragOut {
+  opacity: 1;
+}
+
+.cardDragOut:hover,
+.cardDragOut:focus-visible {
+  color: var(--ember-text-primary);
+  border-color: var(--ember-border-strong);
+}
+
+.cardDragOut:active {
+  cursor: grabbing;
+}
+
+.cardDragOut:focus-visible {
+  outline: var(--focus-ring-width) solid var(--ember-border-focus);
+  outline-offset: var(--focus-ring-gap);
+}
+
 /* 2026-12-02：网格首格「新建文章」方格子（虚线边框 + 居中 + 号）。 */
 .newCard {
   display: flex;
@@ -612,4 +655,20 @@
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   }
+}
+
+/* 2026-12-02：指针拖拽跟随提示（WKWebView 不发起 HTML5 拖拽）。 */
+.dragGhost {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  transform: translate(12px, 12px);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--ember-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--ember-bg-elevated);
+  color: var(--ember-text-primary);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  pointer-events: none;
 }

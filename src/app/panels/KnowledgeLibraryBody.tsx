@@ -4,8 +4,12 @@
  * 条目来自 features/knowledge/library-model 的派生合并（文档 / 画布 / 媒体同一清单），
  * 本组件只做渲染与打开动作；抽屉外壳、热区与高度拖拽由 KnowledgeDrawer 负责。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  DragEvent as ReactDragEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react';
 import { getViewport, openWindow } from '../../windows/use-window-manager.ts';
 import { EDITOR_WINDOW_CONTENT } from '../../windows/content-types.ts';
 import { useEmberStore } from '../stores/ember-store.ts';
@@ -42,6 +46,16 @@ import { hashFromMediaPath } from '../../core/media-kind.ts';
 import { formatUnknownError } from '../../core/errors.ts';
 import { vaultApi } from '../../data/app-api.ts';
 import { startFileDrag } from '../dnd/tauri-file-drag.ts';
+import { DND_MIME, serializePayload, type DndPayload } from '../dnd/index.ts';
+import { createCanvasSession } from '../canvas/canvas-open.ts';
+import {
+  beginPointerDragSession,
+  dispatchPointerDragDrop,
+  droppedPointerDrag,
+  movePointerDragSession,
+  type PointerDragPayload,
+  type PointerDragSession,
+} from '../dnd/pointer-drag.ts';
 import { Icon } from '../../ui/icon.tsx';
 import styles from './knowledge-library.module.css';
 
@@ -100,6 +114,14 @@ function readDragPayload(event: ReactDragEvent): DragPayload | null {
   } catch {
     return null;
   }
+}
+
+/** 2026-12-02：WKWebView 不发起 HTML5 拖拽，卡片改用指针通道拖入画布。 */
+function pointerPayloadOf(item: LibraryItem): PointerDragPayload | null {
+  if (item.path === '' || item.kind === 'canvas') return null;
+  return item.kind === 'doc'
+    ? { kind: 'doc', path: item.path }
+    : { kind: 'media', path: item.path };
 }
 
 /** 库根 + 相对路径 → 系统绝对路径（拖到桌面时使用）。 */
@@ -236,9 +258,17 @@ interface LibraryCardProps {
   readonly onThumbBroken: (path: string) => void;
   readonly onOpen: (item: LibraryItem) => void;
   readonly onDragStart: (event: ReactDragEvent, item: LibraryItem) => void;
+  readonly onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>, item: LibraryItem) => void;
 }
 
-function LibraryCard({ item, thumbBroken, onThumbBroken, onOpen, onDragStart }: LibraryCardProps) {
+function LibraryCard({
+  item,
+  thumbBroken,
+  onThumbBroken,
+  onOpen,
+  onDragStart,
+  onPointerDown,
+}: LibraryCardProps) {
   const showThumb = item.thumbnailPath !== null && !thumbBroken;
   return (
     <button
@@ -247,6 +277,7 @@ function LibraryCard({ item, thumbBroken, onThumbBroken, onOpen, onDragStart }: 
       title={item.path === '' ? item.title : item.path}
       draggable={item.path !== ''}
       onDragStart={(event) => onDragStart(event, item)}
+      onPointerDown={(event) => onPointerDown(event, item)}
       onClick={() => onOpen(item)}
     >
       <span className={styles.cardThumb} data-kind={item.kind}>
@@ -272,6 +303,8 @@ function LibraryCard({ item, thumbBroken, onThumbBroken, onOpen, onDragStart }: 
 export function KnowledgeLibraryBody() {
   const docs = useEmberStore((state) => state.index.docs);
   const listCanvases = useEmberStore((state) => state.listCanvases);
+  const openCanvas = useEmberStore((state) => state.openCanvas);
+  const saveCanvas = useEmberStore((state) => state.saveCanvas);
   const canvases = useCanvasSessionStore((state) => state.canvases);
   const setCanvases = useCanvasSessionStore((state) => state.setCanvases);
   const setListError = useCanvasSessionStore((state) => state.setListError);
@@ -294,6 +327,10 @@ export function KnowledgeLibraryBody() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [creatingDoc, setCreatingDoc] = useState(false);
+  const dragSessionRef = useRef<PointerDragSession | null>(null);
+  const dragTitleRef = useRef('');
+  const suppressClickRef = useRef(false);
+  const [dragGhost, setDragGhost] = useState<{ x: number; y: number; title: string } | null>(null);
   const [cleanupAnnotations, setCleanupAnnotations] = useState(false);
   const [orphanBusy, setOrphanBusy] = useState(false);
   const root = useEmberStore((state) => state.identity?.root ?? '');
@@ -409,20 +446,83 @@ export function KnowledgeLibraryBody() {
     [setFilter],
   );
 
+  const handleCardPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>, item: LibraryItem): void => {
+      if (event.button !== 0) return;
+      const payload = pointerPayloadOf(item);
+      if (payload === null) return;
+      dragTitleRef.current = item.title;
+      dragSessionRef.current = beginPointerDragSession(payload, event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+    },
+    [],
+  );
+
+  // 抽屉可能在拖拽途中收起并卸载卡片；用 window 监听保证 pointerup 仍能派发落点。
+  useEffect(() => {
+    const onMove = (event: PointerEvent): void => {
+      const session = dragSessionRef.current;
+      if (session === null) return;
+      const next = movePointerDragSession(session, event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+      if (next === null) return;
+      dragSessionRef.current = next;
+      if (next.phase !== 'dragging') return;
+      suppressClickRef.current = true;
+      setDragGhost({ x: event.clientX, y: event.clientY, title: dragTitleRef.current });
+    };
+    const onUp = (event: PointerEvent): void => {
+      const session = dragSessionRef.current;
+      if (session === null || session.pointerId !== event.pointerId) return;
+      const payload = droppedPointerDrag(session, event.pointerId);
+      dragSessionRef.current = null;
+      setDragGhost(null);
+      if (payload !== null) {
+        dispatchPointerDragDrop({ payload, clientX: event.clientX, clientY: event.clientY });
+      }
+    };
+    const onCancel = (event: PointerEvent): void => {
+      if (dragSessionRef.current?.pointerId !== event.pointerId) return;
+      dragSessionRef.current = null;
+      setDragGhost(null);
+    };
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onCancel, true);
+    return () => {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onCancel, true);
+    };
+  }, []);
+
   const handleCardDragStart = useCallback((event: ReactDragEvent, item: LibraryItem): void => {
     if (item.path === '') {
       event.preventDefault();
       return;
     }
-    // 优先让系统接管拖出（Finder / 桌面）；插件不可用时 HTML5 拖拽仍然可用。
-    const absolute = absoluteLibraryPath(root, item.path);
-    if (absolute !== '') void startFileDrag(absolute);
+    // 2026-12-02 修复：拖进画布时不再并发启动系统拖拽（会与 HTML5 拖拽冲突导致闪退）。
+    // 拖到桌面改用卡片左上角的专用手柄，见卡片上的「拖到桌面」按钮。
     event.dataTransfer.setData(
       LIBRARY_DRAG_MIME,
       JSON.stringify({ path: item.path, kind: item.kind }),
     );
+    // 2026-12-02 修复：画布落点只认共享 DND 协议；库内拖拽另走 LIBRARY_DRAG_MIME。
+    const dndPayload: DndPayload | null =
+      item.kind === 'doc'
+        ? { kind: 'doc', path: item.path }
+        : item.kind === 'canvas'
+          ? null
+          : { kind: 'media', path: item.path };
+    if (dndPayload !== null) {
+      event.dataTransfer.setData(DND_MIME, serializePayload(dndPayload));
+    }
     event.dataTransfer.effectAllowed = 'copyMove';
-  }, [root]);
+  }, []);
 
   const handleFolderDrop = useCallback((event: ReactDragEvent, dir: string): void => {
     event.preventDefault();
@@ -541,6 +641,40 @@ export function KnowledgeLibraryBody() {
       .finally(() => setCreatingDoc(false));
   }, [creatingDoc, docs, loadLibraryData]);
 
+  /** 2026-12-02：画布分类下的「+」新建画布，而不是新建文章。 */
+  const handleNewCanvas = useCallback((): void => {
+    if (creatingDoc) return;
+    setCreatingDoc(true);
+    const taken = new Set(canvases.map((entry) => entry.id));
+    let id = 'untitled';
+    for (let n = 2; taken.has(id); n += 1) id = `untitled-${n}`;
+    void createCanvasSession(id, { open: openCanvas, save: saveCanvas })
+      .then(async (result) => {
+        if (result.kind === 'failed') {
+          setActionError(`新建画布失败：${result.message}`);
+          return;
+        }
+        setCanvases(await listCanvases());
+        setListError(null);
+        setActiveCanvasId(id);
+        setMode('canvas');
+      })
+      .catch((error: unknown) => {
+        setActionError(`新建画布失败：${formatUnknownError(error, '未知错误')}`);
+      })
+      .finally(() => setCreatingDoc(false));
+  }, [
+    creatingDoc,
+    canvases,
+    openCanvas,
+    saveCanvas,
+    listCanvases,
+    setCanvases,
+    setListError,
+    setActiveCanvasId,
+    setMode,
+  ]);
+
   const handleCleanupOrphans = useCallback((): void => {
     if (orphans.length === 0 || orphanBusy) return;
     setOrphanBusy(true);
@@ -576,6 +710,11 @@ export function KnowledgeLibraryBody() {
 
   const handleOpen = useCallback(
     (item: LibraryItem): void => {
+      // 指针拖拽结束后的 click 不打开条目。
+      if (suppressClickRef.current) {
+        suppressClickRef.current = false;
+        return;
+      }
       switch (item.kind) {
         case 'doc':
           openWindow(item.path, EDITOR_WINDOW_CONTENT, getViewport());
@@ -607,6 +746,11 @@ export function KnowledgeLibraryBody() {
   const handleScrimClick = (event: ReactMouseEvent<HTMLDivElement>): void => {
     if (event.target === event.currentTarget) setPreview(null);
   };
+
+  // 2026-12-02：画布分类下「+」新建画布；其它分类保持新建文章。
+  const newCanvasMode = filter === 'canvas';
+  const handleNewCard = newCanvasMode ? handleNewCanvas : handleNewDoc;
+  const newCardLabel = creatingDoc ? '创建中…' : newCanvasMode ? '新建画布' : '新建文章';
 
   return (
     <div className={styles.body}>
@@ -781,13 +925,13 @@ export function KnowledgeLibraryBody() {
                       <button
                         type="button"
                         className={styles.newCard}
-                        title="新建文章"
+                        title={newCardLabel}
                         disabled={creatingDoc}
-                        onClick={handleNewDoc}
+                        onClick={handleNewCard}
                       >
                         <span className={styles.newCardPlus} aria-hidden="true">+</span>
                         <span className={styles.newCardLabel}>
-                          {creatingDoc ? '创建中…' : '新建文章'}
+                          {newCardLabel}
                         </span>
                       </button>
                     </li>
@@ -800,7 +944,28 @@ export function KnowledgeLibraryBody() {
                         onThumbBroken={markBroken}
                         onOpen={handleOpen}
                         onDragStart={handleCardDragStart}
+                        onPointerDown={handleCardPointerDown}
                       />
+                      {item.path !== '' ? (
+                        <button
+                          type="button"
+                          className={styles.cardDragOut}
+                          title="拖到桌面"
+                          aria-label={`拖到桌面 ${item.title}`}
+                          draggable={false}
+                          onPointerDown={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            const absolute = absoluteLibraryPath(root, item.path);
+                            if (absolute !== '') void startFileDrag(absolute);
+                          }}
+                        >
+                          <Icon size={12}>
+                            <path d="M7.5 2.5h3v3M10.5 2.5 6 7" />
+                            <path d="M5.5 5.5H2.8A.8.8 0 0 0 2 6.3v4.9c0 .4.4.8.8.8h4.9c.4 0 .8-.4.8-.8V8.5" />
+                          </Icon>
+                        </button>
+                      ) : null}
                       {isDeletableItem(item) ? (
                         <button
                           type="button"
@@ -824,13 +989,13 @@ export function KnowledgeLibraryBody() {
               <button
                 type="button"
                 className={styles.newCard}
-                title="新建文章"
+                title={newCardLabel}
                 disabled={creatingDoc}
-                onClick={handleNewDoc}
+                onClick={handleNewCard}
               >
                 <span className={styles.newCardPlus} aria-hidden="true">+</span>
                 <span className={styles.newCardLabel}>
-                  {creatingDoc ? '创建中…' : '新建文章'}
+                  {newCardLabel}
                 </span>
               </button>
               <p className={styles.hint}>
@@ -885,6 +1050,16 @@ export function KnowledgeLibraryBody() {
           onCancel={() => setDeleteTarget(null)}
           onConfirm={handleConfirmDelete}
         />
+      ) : null}
+
+      {dragGhost !== null ? (
+        <span
+          className={styles.dragGhost}
+          style={{ left: dragGhost.x, top: dragGhost.y }}
+          aria-hidden="true"
+        >
+          {dragGhost.title}
+        </span>
       ) : null}
     </div>
   );

@@ -182,3 +182,36 @@ void test('isMediaChromePress：非媒体元素一律放行', () => {
   assert.equal(isMediaChromePress(null, { top: 400, bottom: 500 }, 499), false, '非媒体元素');
   assert.equal(isMediaChromePress('image', { top: 400, bottom: 500 }, 499), false, '未知标记值视为非控件区');
 });
+
+void test('拖动分组框时框内节点一起移动，框外节点保持不动', () => {
+  const groupNodes: readonly CanvasNodeView[] = [
+    { type: 'group', id: 'g', label: '分组框', x: 0, y: 0, w: 400, h: 300 },
+    { type: 'text', id: 'inside', label: '框内', x: 80, y: 90 },
+    { type: 'text', id: 'outside', label: '框外', x: 600, y: 600 },
+  ];
+  const started = reduceInteraction(createInteractionState(), {
+    type: 'pointerDown',
+    point: { x: 10, y: 10 },
+    button: 0,
+    shiftKey: false,
+    toggleKey: false,
+    altKey: false,
+    pan: false,
+    target: { kind: 'node', id: 'g' },
+    nodes: groupNodes,
+  });
+  const moved = reduceInteraction(started.state, {
+    type: 'pointerMove',
+    point: { x: 30, y: 40 },
+    scale: 1,
+    target: { kind: 'blank' },
+  });
+  const positions = effect(moved.effects, 'preview').positions;
+  assert.deepEqual(
+    positions.map(({ id, x, y }) => ({ id, x, y })).sort((a, b) => a.id.localeCompare(b.id)),
+    [
+      { id: 'g', x: 20, y: 30 },
+      { id: 'inside', x: 100, y: 120 },
+    ],
+  );
+});

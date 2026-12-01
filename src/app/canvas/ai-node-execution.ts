@@ -31,6 +31,8 @@ export interface AiNeighborCollect {
   readonly model: string | null;
   /** 结构化输出形态；缺省 text。 */
   readonly output: CanvasAiOutput;
+  /** 2026-12-02：检索节点送入的隐藏参考上下文（meta.aiRefContext）；没有为 null。 */
+  readonly refContext: string | null;
 }
 
 type RawRecord = Readonly<Record<string, unknown>>;
@@ -123,7 +125,12 @@ export function collectAiNeighbors(
     typeof aiNode?.model === 'string' && aiNode.model !== '' ? aiNode.model : null;
   const output: CanvasAiOutput =
     aiNode?.output === 'json' || aiNode?.output === 'table' ? aiNode.output : 'text';
-  return { docs, prompts, texts, model, output };
+  const meta = isRecord(aiNode?.meta) ? aiNode.meta : null;
+  const refContext =
+    typeof meta?.aiRefContext === 'string' && meta.aiRefContext.trim() !== ''
+      ? meta.aiRefContext
+      : null;
+  return { docs, prompts, texts, model, output, refContext };
 }
 
 /** 卡片就绪判定：有素材文档/文本，或至少一条非空指令（含 AI 自身提示词）。 */
@@ -133,7 +140,12 @@ export function countAiInputs(
   aiNodeId: string,
 ): number {
   const collected = collectAiNeighbors(nodes, edges, aiNodeId);
-  return collected.docs.length + collected.prompts.length + collected.texts.length;
+  return (
+    collected.docs.length +
+    collected.prompts.length +
+    collected.texts.length +
+    (collected.refContext === null ? 0 : 1)
+  );
 }
 
 /** 文本节点正文的短标题：首行截断，供 prompt 预览与分节展示。 */
@@ -168,6 +180,8 @@ export function buildAiRunMessages(args: {
   readonly docs: readonly { readonly title: string; readonly content: string }[];
   readonly prompts: readonly string[];
   readonly context?: { readonly global?: string; readonly canvas?: string };
+  /** 2026-12-02：检索证据整理成的隐藏参考上下文，只进入 system，不显示在节点提示词里。 */
+  readonly refContext?: string | null;
   /** 结构化输出契约；缺省 text（不追加任何内容）。 */
   readonly output?: CanvasAiOutput;
 }): AiRunMessages {
@@ -175,7 +189,11 @@ export function buildAiRunMessages(args: {
     .map((entry) => entry.trim())
     .filter((entry) => entry !== '')
     .join('\n\n');
-  if (args.docs.length === 0 && nodePrompt === '') {
+  const refContext =
+    typeof args.refContext === 'string' && args.refContext.trim() !== ''
+      ? args.refContext.trim()
+      : '';
+  if (args.docs.length === 0 && nodePrompt === '' && refContext === '') {
     return { ok: false, reason: 'empty_input' };
   }
   const sections = args.docs.map(
@@ -191,10 +209,16 @@ export function buildAiRunMessages(args: {
           fallback: DEFAULT_AI_INSTRUCTION,
         },
   );
-  const user = args.docs.length === 0 ? nodePrompt : sections.join('\n\n');
+  const user =
+    args.docs.length === 0
+      ? nodePrompt !== ''
+        ? nodePrompt
+        : DEFAULT_AI_INSTRUCTION
+      : sections.join('\n\n');
   const contract =
     args.output === 'json' || args.output === 'table' ? `\n\n${OUTPUT_CONTRACTS[args.output]}` : '';
-  const system = `${base}${contract}`;
+  const refSection = refContext === '' ? '' : `\n\n${refContext}`;
+  const system = `${base}${refSection}${contract}`;
   if (user.length + system.length > AI_RUN_MAX_CHARS) {
     return { ok: false, reason: 'too_long' };
   }
