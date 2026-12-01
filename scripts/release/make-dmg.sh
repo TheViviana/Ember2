@@ -19,7 +19,15 @@ if [[ ! -d "$APP" ]]; then
 fi
 mkdir -p "$DMG_DIR"
 
-hdiutil create -volname "Ember" -srcfolder "$APP" -ov -format UDZO "$DMG"
+# 标准拖拽安装布局：DMG 内同时放 Ember.app 与 /Applications 快捷方式。
+# 缺少这个快捷方式时，用户往往直接双击 DMG 里的 app 运行，导致：
+# 1) 启动台看不到 Ember；2) 每次重新挂载都被 Gatekeeper 再次校验。
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/ember-dmg.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+ditto "$APP" "$STAGE/Ember.app"
+ln -s /Applications "$STAGE/Applications"
+
+hdiutil create -volname "Ember" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 
 IDENTITY="${APPLE_SIGNING_IDENTITY:-}"
 if [[ -z "$IDENTITY" ]]; then
