@@ -554,8 +554,16 @@ mod tests {
     }
 
     fn start_with(root: &Path, journal: WriteJournal) -> (WatchHandle, Receiver<WatchMessage>) {
+        start_with_config(root, journal, config())
+    }
+
+    fn start_with_config(
+        root: &Path,
+        journal: WriteJournal,
+        config: WatchConfig,
+    ) -> (WatchHandle, Receiver<WatchMessage>) {
         let (sender, receiver) = mpsc::channel();
-        let handle = spawn_with(root.to_path_buf(), journal, config(), move |message| {
+        let handle = spawn_with(root.to_path_buf(), journal, config, move |message| {
             let _ = sender.send(message);
         })
         .expect("启动监听");
@@ -621,18 +629,27 @@ mod tests {
     fn burst_writes_collapse_into_hash_of_last_content() {
         let dir = tempdir().expect("tempdir");
         let root = dir.path();
-        let (_handle, receiver) = start(root);
+        // 本条专门验证“防抖聚合”，给足窗口，避免 CI 慢速投递把窗口切成多条。
+        let (_handle, receiver) = start_with_config(
+            root,
+            WriteJournal::default(),
+            WatchConfig {
+                debounce: Duration::from_millis(800),
+                max_delay: Duration::from_millis(1_500),
+                journal_ttl: Duration::from_secs(10),
+            },
+        );
 
         for index in 0..5 {
             fs::write(root.join("burst.md"), format!("v{index}")).expect("write");
             thread::sleep(Duration::from_millis(30));
         }
 
-        let batches = collect(&receiver, Duration::from_millis(1_200));
+        let batches = collect(&receiver, Duration::from_millis(3_000));
         assert!(!batches.is_empty(), "至少应上报一次");
-        // CI 偏慢时允许窗口被切成 2 条，但每条批次内同一路径只能出现一次。
-        assert!(
-            batches.len() <= 2,
+        assert_eq!(
+            batches.len(),
+            1,
             "防抖失效：切出了 {} 条批次",
             batches.len()
         );
