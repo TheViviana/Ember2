@@ -32,5 +32,5 @@ void test('sr-only 用 clip 隐藏而非 display:none / visibility:hidden', () =
 });
 
 void test('侧栏层级引用 token，不写裸 z-index', () => {
-  assert.match(CSS, /z-index:\s*var\(--layer-sidebar-overlay\)/);
+  assert.match(CSS, /z-index:\s*var\(--z-sidebar-overlay\)/);
 });

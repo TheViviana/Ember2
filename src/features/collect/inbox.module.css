@@ -25,5 +25,5 @@
 .toolbar button:active:not(:disabled), .itemActions button:active:not(:disabled), .composer button:active:not(:disabled) { background: var(--ember-bg-pressed); }
 .toolbar button:focus-visible, .itemActions button:focus-visible, .composer button:focus-visible { outline: var(--focus-ring-width) solid var(--ember-border-focus); outline-offset: var(--focus-ring-gap); }
 .toolbar button:disabled, .itemActions button:disabled, .composer button:disabled { color: var(--ember-text-muted); cursor: default; }
-.ghost { position: fixed; z-index: 10000; max-width: 260px; padding: 6px 10px; pointer-events: none; color: var(--ember-text-primary); background: var(--ember-float-bg); border: var(--ember-hairline) solid var(--ember-border); border-radius: var(--radius-sm); box-shadow: var(--ember-panel-shadow); font-size: var(--text-sm); }
+.ghost { position: fixed; z-index: var(--z-toast); max-width: 260px; padding: 6px 10px; pointer-events: none; color: var(--ember-text-primary); background: var(--ember-float-bg); border: var(--ember-hairline) solid var(--ember-border); border-radius: var(--radius-sm); box-shadow: var(--ember-panel-shadow); font-size: var(--text-sm); }
 @media (max-width: 560px) { .composer { grid-template-columns: 1fr auto; } .composer input:first-child, .composer textarea { grid-column: 1 / -1; } }

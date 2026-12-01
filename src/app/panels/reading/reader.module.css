@@ -231,7 +231,7 @@
 .textLayer {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: var(--z-raised-2);
   overflow: clip;
   line-height: 1;
   letter-spacing: normal;
@@ -256,7 +256,7 @@
 /* 与 pdf.js viewer 的文本层规则保持一致：字号与 scaleX 由 tokens.css 的变量驱动。 */
 .textLayer > :not(.markedContent),
 .textLayer .markedContent span:not(.markedContent) {
-  z-index: 1;
+  z-index: var(--z-raised);
   font-size: calc(var(--text-scale-factor) * var(--font-height));
   transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
 }
@@ -272,7 +272,7 @@
 .highlightLayer {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: var(--z-raised);
   pointer-events: none;
 }
 
@@ -302,7 +302,7 @@
   position: absolute;
   left: 50%;
   bottom: 16px;
-  z-index: 20;
+  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -366,7 +366,7 @@
   top: 0;
   bottom: 0;
   left: -3px;
-  z-index: 6;
+  z-index: var(--z-canvas-pulse);
   width: 6px;
   cursor: col-resize;
   touch-action: none;
@@ -571,7 +571,7 @@
   position: absolute;
   left: 50%;
   bottom: 68px;
-  z-index: 21;
+  z-index: var(--z-sticky-raised);
   max-width: calc(100% - 32px);
   margin: 0;
   padding: 8px 14px;
@@ -609,7 +609,7 @@
 .epubOverlay {
   position: absolute;
   inset: 0;
-  z-index: 5;
+  z-index: var(--z-canvas-highlight);
   background: var(--ember-bg-base);
 }
 
@@ -640,7 +640,7 @@
 .exportScrim {
   position: absolute;
   inset: 0;
-  z-index: 40;
+  z-index: var(--z-panel);
   display: flex;
   align-items: center;
   justify-content: center;

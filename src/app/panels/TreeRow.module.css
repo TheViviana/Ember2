@@ -119,7 +119,7 @@
 /* S4：指针拖拽跟随指示（固定定位，视觉走既有 token）。 */
 .ghost {
   position: fixed;
-  z-index: 80;
+  z-index: var(--z-tooltip);
   transform: translate(12px, 12px);
   padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--ember-border-strong);

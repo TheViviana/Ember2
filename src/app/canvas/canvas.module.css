@@ -539,7 +539,7 @@
 
 .docText ul,
 .docText ol {
-  margin: 0 0 5px;
+  margin: 0 0 var(--space-xs);
   padding-left: 16px;
 }
 
@@ -548,7 +548,7 @@
 }
 
 .docText li::marker {
-  color: var(--ember-primary);
+  color: var(--ember-text-secondary);
 }
 
 .docText li[data-md='task-item'] {
@@ -557,15 +557,15 @@
 }
 
 .docText input[type='checkbox'] {
-  margin: 0 4px 0 0;
+  margin: 0 var(--space-xs) 0 0;
   vertical-align: middle;
 }
 
 .docText blockquote {
-  margin: 0 0 6px;
-  padding-left: 8px;
+  margin: 0 0 var(--space-sm);
+  padding-left: var(--space-sm);
   color: var(--ember-article-quote);
-  border-left: 2px solid var(--ember-primary);
+  border-left: 2px solid var(--ember-border-strong);
 }
 
 .docText pre {
@@ -1958,7 +1958,7 @@
 .confirmBackdrop {
   position: absolute;
   inset: 0;
-  z-index: 30;
+  z-index: var(--z-canvas-hud);
   display: grid;
   place-items: center;
   padding: 24px;

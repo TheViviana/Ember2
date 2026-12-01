@@ -1,7 +1,7 @@
 .overlay {
   position: absolute;
   inset: 0;
-  z-index: 72;
+  z-index: var(--z-hovercard);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -107,7 +107,7 @@
 }
 
 .badge {
-  padding: 1px 6px;
+  padding: 1px var(--space-sm);
   border-radius: var(--radius-sm);
   background: var(--ember-bg-hover);
   color: var(--ember-text-secondary);
@@ -116,7 +116,7 @@
 }
 
 .badge[data-source='global'] {
-  color: var(--ember-primary);
+  color: var(--ember-text-secondary);
 }
 
 .badge[data-source='canvas'] {

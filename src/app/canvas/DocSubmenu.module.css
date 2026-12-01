@@ -7,7 +7,7 @@
   /* CR-20261122-64：定位由 layout effect 量测后写入，未定位前保持隐藏避免首帧跳动 */
   visibility: hidden;
   /* CR-20261121-58：子面板必须盖住父菜单，避免半透明层叠出「残影」暗块 */
-  z-index: 51;
+  z-index: var(--z-float-raised);
   /* S5：宽随最长条目自适应，220px 起、400px 封顶；翻转/顶对齐在 JS 中按实测计算。 */
   width: max-content;
   min-width: var(--menu-width);
@@ -105,7 +105,7 @@
  * 只在 4px 间隙里接住指针，不遮挡父菜单可点击区域。 */
 .bridge {
   position: fixed;
-  z-index: 50;
+  z-index: var(--z-float);
   width: 8px;
   visibility: hidden;
   background: transparent;

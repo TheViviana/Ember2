@@ -3,7 +3,7 @@
 .preview {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: var(--z-raised);
   overflow: auto;
   /* 宽度随浮窗自适应；字号只影响文字大小，不再改变正文列宽。 */
   padding: var(--space-xl);
@@ -100,7 +100,7 @@ h6.heading {
 .blockquote {
   margin: var(--space-md) 0;
   padding: var(--space-xs) 0 var(--space-xs) var(--space-md);
-  border-left: 2px solid var(--ember-primary);
+  border-left: 2px solid var(--ember-border-strong);
   color: var(--ember-article-quote);
   font-family: var(--font-serif);
 }

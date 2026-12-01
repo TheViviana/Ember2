@@ -22,7 +22,7 @@
 .header {
   position: sticky;
   top: var(--topbar-height);
-  z-index: 6;
+  z-index: var(--z-canvas-pulse);
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -302,14 +302,14 @@
 }
 
 .chartArea {
-  fill: var(--ember-primary);
+  fill: var(--ember-chart-series-1);
   fill-opacity: 0.12;
   stroke: none;
 }
 
 .chartLine {
   fill: none;
-  stroke: var(--ember-primary);
+  stroke: var(--ember-chart-series-1);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -459,9 +459,9 @@
 }
 
 .radarArea {
-  fill: var(--ember-primary);
+  fill: var(--ember-chart-series-1);
   fill-opacity: 0.16;
-  stroke: var(--ember-primary);
+  stroke: var(--ember-chart-series-1);
   stroke-width: 1.5;
 }
 
@@ -755,7 +755,7 @@
 }
 
 .suggestion strong {
-  color: var(--ember-primary);
+  color: var(--ember-text-primary);
   font-family: var(--font-mono);
   font-weight: 600;
 }
@@ -925,33 +925,32 @@
 
 .heatmapBody {
   display: flex;
-  gap: 4px;
+  gap: var(--space-xs);
 }
 
-/* 热力图星期标签：行高固定 10px，9px 是几何约束下的最小可读例外，
-   不并入 11px 字号阶梯（放大后会撑破 10px 网格行）。 */
+/* 热力图星期标签：字号并入 11px 地板，行高与网格同步 12px 保持对齐。 */
 .heatmapWeekdays {
   display: grid;
-  grid-template-rows: repeat(7, 10px);
-  gap: 2px;
+  grid-template-rows: repeat(7, 12px);
+  gap: var(--space-2xs);
   width: 26px;
-  padding-right: 2px;
-  font-size: 9px;
-  line-height: 10px;
+  padding-right: var(--space-2xs);
+  font-size: var(--text-2xs);
+  line-height: 12px;
   color: var(--ember-text-muted);
   text-align: right;
 }
 
 .heatmapGrid {
   display: flex;
-  gap: 2px;
+  gap: var(--space-2xs);
   width: max-content;
 }
 
 .heatmapWeek {
   display: grid;
-  grid-template-rows: repeat(7, 10px);
-  gap: 2px;
+  grid-template-rows: repeat(7, 12px);
+  gap: var(--space-2xs);
 }
 
 .heatCell,
@@ -978,19 +977,19 @@
 }
 
 .heatCellLevel1 {
-  background: color-mix(in srgb, var(--ember-primary) 22%, transparent);
+  background: var(--ember-heat-1);
 }
 
 .heatCellLevel2 {
-  background: color-mix(in srgb, var(--ember-primary) 42%, transparent);
+  background: var(--ember-heat-2);
 }
 
 .heatCellLevel3 {
-  background: color-mix(in srgb, var(--ember-primary) 66%, transparent);
+  background: var(--ember-heat-3);
 }
 
 .heatCellLevel4 {
-  background: var(--ember-primary);
+  background: var(--ember-heat-4);
 }
 
 .heatCellActive {

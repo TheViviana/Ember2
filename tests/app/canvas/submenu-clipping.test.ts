@@ -45,5 +45,5 @@ void test('子面板保留独立滚动，长列表仍可在面板内滚动', () 
   const body = rule(panelCss, '.panel');
   assert.match(body, /position: fixed;/);
   assert.match(body, /overflow-y: auto;/);
-  assert.match(body, /z-index: 51;/);
+  assert.match(body, /z-index: var\(--z-float-raised\);/);
 });

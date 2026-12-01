@@ -36,7 +36,7 @@
   width: min(var(--sidebar-width), 30vw, 360px);
   /* R9'：侧栏卡片浮在 #window-layer（Z_WINDOW=1000）之上、拖拽预览层（Z_DRAG=2000）之下；
      token 定义见 styles/tokens.css，避免组件内写裸 z-index。 */
-  z-index: var(--layer-sidebar-overlay);
+  z-index: var(--z-sidebar-overlay);
   pointer-events: none;
 }
 
@@ -53,7 +53,7 @@
   top: var(--space-sm);
   left: var(--space-sm);
   right: var(--space-sm);
-  z-index: 1;
+  z-index: var(--z-raised);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -89,7 +89,7 @@
   bottom: 0;
   /* 热区加宽，鼠标靠近屏幕边缘即可唤出面板，不必贴到最边上。 */
   width: 24px;
-  z-index: 1;
+  z-index: var(--z-raised);
   pointer-events: auto;
 }
 

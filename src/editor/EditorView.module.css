@@ -298,7 +298,7 @@
 
 .editor :global(.cm-editor .ember-live-list-bullet),
 .editor :global(.cm-editor .ember-live-ordered-list-mark) {
-  color: var(--ember-primary);
+  color: var(--ember-text-secondary);
 }
 
 .editor :global(.cm-editor .ember-live-list-bullet) {
@@ -311,7 +311,7 @@
 
 .editor :global(.cm-editor .ember-live-quote) {
   padding-left: var(--space-md);
-  border-left: 2px solid var(--ember-primary);
+  border-left: 2px solid var(--ember-border-strong);
   color: var(--ember-article-quote);
   font-family: var(--font-serif);
 }
@@ -371,7 +371,7 @@
   position: absolute;
   top: var(--space-sm);
   right: var(--space-md);
-  z-index: 1;
+  z-index: var(--z-raised);
   padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--ember-border-subtle);
   border-radius: var(--radius-full);
@@ -408,7 +408,7 @@
 .overlay {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: var(--z-raised-2);
   display: flex;
   align-items: center;
   justify-content: center;

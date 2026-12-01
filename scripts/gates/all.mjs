@@ -11,6 +11,8 @@ for (const gate of [
   'cycles.mjs',
   'ipc-chokepoint.mjs',
   'command-registry.mjs',
+  'spacing.mjs',
+  'z-index.mjs',
 ]) {
   const r = spawnSync('node', [join(here, gate)], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);

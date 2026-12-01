@@ -8,7 +8,7 @@
   position: absolute;
   inset: 0;
   /* 高于 Z_MODAL（3000）以覆盖 AI 对话浮窗，低于 Z_TOAST（4000）。 */
-  z-index: 3500;
+  z-index: var(--z-settings);
   display: flex;
   justify-content: flex-end;
 }
@@ -22,7 +22,7 @@
 
 .window {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-raised);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;

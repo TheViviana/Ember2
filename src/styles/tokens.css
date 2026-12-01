@@ -363,7 +363,8 @@
   --tracking-wider: 0.04em; /* @keep 字距阶梯档 */
   --tracking-widest: 0.08em; /* @keep 字距阶梯档 */
 
-  /* ---------- 间距（4/8/12/16/24/32/48） ---------- */
+  /* ---------- 间距（2/4/8/12/16/24/32/48） ---------- */
+  --space-2xs: 2px;
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 12px;
@@ -497,6 +498,18 @@
   --board-dim-interpersonal: light-dark(#059669, #34d399);
   --board-dim-value: light-dark(#10b981, #6ee7b7);
 
+  /* ---------- 图表数据系列（D3-B：图表不借用品牌火焰） ----------
+   * 冷色有序阶，与八维色板区分；图表只消费这组令牌，禁止直接用 --ember-flame。 */
+  --ember-chart-series-1: light-dark(#2563eb, #60a5fa);
+  --ember-chart-series-2: light-dark(#0d9488, #2dd4bf); /* @keep 图表系列色板档 */
+  --ember-chart-series-3: light-dark(#7c3aed, #a78bfa); /* @keep 图表系列色板档 */
+  --ember-chart-series-4: light-dark(#64748b, #94a3b8); /* @keep 图表系列色板档 */
+  /* 热力图：单色中性阶，只表达强度，不表达品牌。 */
+  --ember-heat-1: light-dark(rgba(52, 48, 43, 0.1), rgba(229, 225, 218, 0.12));
+  --ember-heat-2: light-dark(rgba(52, 48, 43, 0.22), rgba(229, 225, 218, 0.26));
+  --ember-heat-3: light-dark(rgba(52, 48, 43, 0.38), rgba(229, 225, 218, 0.44));
+  --ember-heat-4: light-dark(rgba(52, 48, 43, 0.56), rgba(229, 225, 218, 0.62));
+
   /* ---------- 无边框窗口（2026-11-25：外圆角与节点统一为 18px；外 18 − 环宽 6 = 内 12 同心圆角） ---------- */
   --ember-window-radius: 18px;
   --ember-window-inner-radius: calc(var(--ember-window-radius) - var(--ember-window-outline-inset));
@@ -531,8 +544,6 @@
   --layer-canvas: 1; /* @keep z-index 层级契约锚点（组件禁写裸 z-index） */
   --layer-sidebar: 40; /* @keep z-index 层级契约锚点 */
   --layer-float: 50; /* @keep z-index 层级契约锚点 */
-  --layer-menu: 60;
-  --layer-chrome: 70;
   /*
    * 侧栏浮窗卡片层：实际浮窗层 #window-layer 使用 Z_WINDOW=1000、拖拽预览 Z_DRAG=2000
    * （src/windows/layer-z.ts 禁改），此值取两者之间，使浮窗打开时侧栏仍可点用。
@@ -540,9 +551,37 @@
   --layer-sidebar-overlay: 1500;
   /* 空间工作区全屏覆盖层：高于浮窗/拖拽预览，低于设置壳（3500）与提示层（4000）。 */
   --layer-spatial: 2500; /* @keep 实验模块覆盖层层级锚点 */
-  /* 开屏动画与主题扫光：只压在启动/切换瞬间，高于提示层，结束后立即移除。 */
-  --layer-splash: 9000;
-  --layer-theme-sweep: 9500;
+  /* 开屏动画与主题扫光的层级已并入下方 --z-splash / --z-theme-sweep。 */
+
+  /* ---------- 语义 z-index（组件禁写裸值；gate:z-index 看守） ----------
+   * 数值与既有 --layer-* 契约一致：canvas 1 / sidebar 40 / float 50 / menu 60 / chrome 70。 */
+  --z-base: 0; /* @keep 层级基准锚点 */
+  --z-raised: 1;
+  --z-raised-2: 2;
+  --z-canvas-highlight: 5;
+  --z-canvas-pulse: 6;
+  --z-inline: 10;
+  --z-sticky: 20;
+  --z-sticky-raised: 21;
+  --z-canvas-hud: 30;
+  --z-panel: 40;
+  --z-popover: 45;
+  --z-float: 50;
+  --z-float-raised: 51;
+  --z-menu: 60;
+  --z-chrome: 70;
+  --z-hovercard: 72;
+  --z-tooltip: 80;
+  --z-window: 1000; /* @keep 浮窗层锚点，与 src/windows/layer-z.ts 的 Z_WINDOW 对齐 */
+  --z-sidebar-overlay: 1500;
+  --z-drag: 2000; /* @keep 拖拽预览层锚点，与 src/windows/layer-z.ts 的 Z_DRAG 对齐 */
+  --z-spatial: 2500;
+  --z-modal: 3000;
+  --z-modal-raised: 3001;
+  --z-settings: 3500;
+  --z-splash: 9000;
+  --z-theme-sweep: 9500;
+  --z-toast: 10000;
 }
 
 /* 1x 屏发丝线回退 */

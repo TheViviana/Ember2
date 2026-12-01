@@ -3,7 +3,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: var(--layer-spatial);
+  z-index: var(--z-spatial);
   display: flex;
   flex-direction: column;
   background: var(--ember-bg-deep);

@@ -2,7 +2,7 @@
 .splash {
   position: fixed;
   inset: 0;
-  z-index: var(--layer-splash);
+  z-index: var(--z-splash);
   overflow: hidden;
   background: var(--ember-canvas-base);
   color: var(--ember-text-primary);

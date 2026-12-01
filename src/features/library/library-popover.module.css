@@ -6,14 +6,14 @@
 .scrim {
   position: fixed;
   inset: 0;
-  z-index: 3000; /* Z_MODAL：与 palette 同层，高于 WindowLayer 1000 + 拖拽预览 2000 */
+  z-index: var(--z-modal); /* Z_MODAL：与 palette 同层，高于 WindowLayer 1000 + 拖拽预览 2000 */
   background-color: var(--ember-overlay-scrim);
   backdrop-filter: blur(var(--ember-glass-blur));
 }
 
 .panel {
   position: fixed;
-  z-index: 3001; /* 略高于 scrim（同级 overlay 内部） */
+  z-index: var(--z-modal-raised); /* 略高于 scrim（同级 overlay 内部） */
   min-width: 320px;
   max-width: 480px;
   max-height: 60vh;

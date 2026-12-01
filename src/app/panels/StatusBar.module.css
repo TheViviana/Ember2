@@ -6,7 +6,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: var(--layer-sidebar-overlay);
+  z-index: var(--z-sidebar-overlay);
   display: flex;
   align-items: center;
   gap: var(--space-lg);

@@ -408,7 +408,7 @@
  * v2.0：补齐与画布菜单一致的玻璃材质，模糊只放伪元素，避免成为 fixed 后代的包含块。 */
 .contextMenu {
   position: fixed;
-  z-index: var(--layer-sidebar-overlay);
+  z-index: var(--z-sidebar-overlay);
   isolation: isolate;
   min-width: 8em;
   margin: 0;

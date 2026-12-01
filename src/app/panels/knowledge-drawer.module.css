@@ -5,7 +5,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: calc(var(--layer-sidebar-overlay) - 1);
+  z-index: calc(var(--z-sidebar-overlay) - 1);
   height: 18px;
 }
 
@@ -19,7 +19,7 @@
   left: var(--space-md);
   right: var(--space-md);
   bottom: 0;
-  z-index: var(--layer-sidebar-overlay);
+  z-index: var(--z-sidebar-overlay);
   display: flex;
   flex-direction: column;
   min-height: 0;

@@ -115,7 +115,7 @@ html.theme-sweep::after {
   content: '';
   position: fixed;
   inset: 0;
-  z-index: var(--layer-theme-sweep);
+  z-index: var(--z-theme-sweep);
   pointer-events: none;
   background-image: var(--ember-theme-sweep);
   animation: ember-theme-sweep 640ms var(--ease-in-out) both;

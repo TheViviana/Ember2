@@ -4,7 +4,7 @@
   position: fixed;
   right: var(--space-md);
   bottom: calc(var(--statusbar-height) + 12px);
-  z-index: var(--layer-chrome);
+  z-index: var(--z-chrome);
   display: inline-flex;
   align-items: center;
   justify-content: center;

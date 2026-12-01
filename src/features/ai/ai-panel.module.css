@@ -15,7 +15,7 @@
 
 .panel {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-raised);
   display: flex;
   flex-direction: column;
   pointer-events: auto;
@@ -42,7 +42,7 @@
 
 .resizeHandle {
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-raised-2);
   top: 0;
   right: var(--space-sm);
   left: var(--space-sm);
