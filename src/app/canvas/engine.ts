@@ -891,7 +891,31 @@ export class CanvasEngine {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
+  /** H4：命中结果短时缓存，同一帧内 pointermove / hover / 光标复用同一结果。 */
+  private frameSeq = 0;
+  private hitCache: { frame: number; point: Point; result: CanvasHitTarget } | null = null;
+
+  /** 公开命中入口：供 pointermove、hover 与浏览器基准共用。 */
+  hitTest(point: Point): CanvasHitTarget {
+    return this.hitTarget(point);
+  }
+
   private hitTarget(point: Point, allowResize = false): CanvasHitTarget {
+    if (
+      !allowResize &&
+      this.hitCache !== null &&
+      this.hitCache.frame === this.frameSeq &&
+      this.hitCache.point.x === point.x &&
+      this.hitCache.point.y === point.y
+    ) {
+      return this.hitCache.result;
+    }
+    const result = this.hitTargetUncached(point, allowResize);
+    if (!allowResize) this.hitCache = { frame: this.frameSeq, point, result };
+    return result;
+  }
+
+  private hitTargetUncached(point: Point, allowResize = false): CanvasHitTarget {
     const started = performance.now();
     try {
       // CR-20261119-11：8 方向缩放 zone 优先于端口/节点命中。
@@ -2119,6 +2143,7 @@ export class CanvasEngine {
   }
 
   private draw(): void {
+    this.frameSeq += 1;
     const drawStarted = performance.now();
     this.syncDocPreviews();
     let gridMs = 0;
@@ -2134,8 +2159,10 @@ export class CanvasEngine {
     const movedNodeIds = new Set(this.dirtyNodeIds);
     // CR-20261119-09：nodeLayerDirty 让非空→空 场景也触发 setNodes([])，清 node-layer ghost。
     if (shouldSyncNodeLayer(this.nodeLayerDirty, movedNodeIds.size)) {
+      // C2：视图整体重建（nodeLayerDirty）时走全量；仅少数节点 dirty 时只重绘这些节点。
+      const dirty = this.nodeLayerDirty ? undefined : movedNodeIds;
       this.frameState.measureNodes(() => {
-        this.nodes.setNodes(this.nodeViews, this.transform, this.size);
+        this.nodes.setNodes(this.nodeViews, this.transform, this.size, dirty);
       });
       // 只有 setNodes 成功后才复位；抛错时保留 dirty，让下一帧重试。
       this.nodeLayerDirty = false;
