@@ -47,6 +47,22 @@ pub fn canvas_read(
     canvas_read_inner(&slot.session, &id)
 }
 
+/// 从 `.v1.bak` 恢复画布：走写闸门与原子写，覆盖当前主文件。
+fn canvas_restore_backup_inner(session: &Session, id: &str) -> Result<bool, CanvasErrorPayload> {
+    let root = root_of_canvas(session)?;
+    canvas::restore_backup(&session.gate, &session.writes, root, id)
+        .map_err(CanvasErrorPayload::from)
+}
+
+#[tauri::command]
+pub fn canvas_restore_backup(
+    state: State<'_, VaultState>,
+    id: String,
+) -> Result<bool, CanvasErrorPayload> {
+    let slot = state.read();
+    canvas_restore_backup_inner(&slot.session, &id)
+}
+
 /// 画布改名（CR-20261121-58）：双 id 校验 + gate 拦只读 + 同目录原子 rename。
 /// 目标已存在报 `E_INVALID_ARG`；成功后 journal 登记（removed 旧 + write 新）压回环。
 fn canvas_rename_inner(

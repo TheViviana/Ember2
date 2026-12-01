@@ -176,7 +176,31 @@ fn backup_export_then_inspect_verifies_every_file() {
     assert!(target.join("a.md").exists());
     assert!(target.join("notes/b.md").exists());
     assert!(target.join("media/ab/cat.png").exists());
-    assert!(!target.join(".workbench").exists(), "隐藏目录必须排除");
+    // 隐藏目录整体排除，唯一例外是 v1 升级所需的画布文件。
+    let hidden = target.join(".workbench");
+    if hidden.exists() {
+        let children: Vec<String> = fs::read_dir(&hidden)
+            .expect("workbench")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .to_string()
+            })
+            .collect();
+        assert_eq!(children, vec!["canvas".to_string()], "只允许备份画布目录");
+        assert!(
+            target
+                .join(".workbench/canvas/01H8XYZABCDEF.canvas.json")
+                .exists(),
+            "画布文件必须进入备份"
+        );
+    }
+    assert!(
+        !target.join(".workbench/reading").exists(),
+        "阅读缓存不得进入备份"
+    );
 
     let checked = backup::inspect(&target).expect("inspect");
     assert_eq!(checked.files, report.files);

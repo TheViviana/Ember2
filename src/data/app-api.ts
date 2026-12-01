@@ -104,6 +104,10 @@ export const canvasApi = Object.freeze({
   rename(id: string, newId: string): Promise<ReadCanvasDto> {
     return ipcClient.invoke('canvas_rename', { id, newId });
   },
+  /** 从 `.v1.bak` 恢复画布；返回 false 表示没有可用备份。 */
+  restore(id: string): Promise<boolean> {
+    return ipcClient.invoke('canvas_restore_backup', { id });
+  },
 });
 
 /** 库列表 / 切换当前库 / 添加 / 移除。 */

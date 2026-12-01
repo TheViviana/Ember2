@@ -78,6 +78,13 @@ pub struct CanvasEntryDto {
     pub bytes: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub modified_ms: Option<u64>,
+    /// 存在 `.v1.bak` 时为 true；为 false 时省略，保持既有条目形状不变。
+    #[serde(skip_serializing_if = "is_false")]
+    pub has_backup: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl From<CanvasEntry> for CanvasEntryDto {
@@ -89,6 +96,7 @@ impl From<CanvasEntry> for CanvasEntryDto {
             path: value.path,
             bytes: value.bytes,
             modified_ms: value.modified_ms,
+            has_backup: value.has_backup,
         }
     }
 }
@@ -219,6 +227,7 @@ mod tests {
             path: Some(".workbench/canvas/a.b.canvas.json".into()),
             bytes: None,
             modified_ms: Some(1),
+            has_backup: false,
         });
         let json = serde_json::to_value(&dto).expect("serialize");
         assert_eq!(json["valid"], false);
@@ -239,6 +248,7 @@ mod tests {
             path: Some(".workbench/canvas/c1.canvas.json".into()),
             bytes: Some(2),
             modified_ms: Some(1),
+            has_backup: false,
         });
         let json = serde_json::to_value(&dto).expect("serialize");
         assert_eq!(json["path"], ".workbench/canvas/c1.canvas.json");
@@ -276,6 +286,7 @@ mod tests {
             path: Some(".workbench/canvas/01H8.canvas.json".into()),
             bytes: Some(2),
             modified_ms: Some(1),
+            has_backup: false,
         }))
         .expect("new DTO");
 

@@ -189,6 +189,8 @@ export interface CanvasEntryDto {
   path?: string;
   bytes?: number;
   modifiedMs?: number;
+  /** 存在 v1 升级前备份时才下发；`true` 表示可恢复。 */
+  hasBackup?: boolean;
 }
 
 /** `canvas_read` 响应；`path` 为相对库根的 POSIX 路径。 */

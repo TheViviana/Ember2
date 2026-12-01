@@ -47,7 +47,12 @@ type TreeMenuTarget =
   | { readonly kind: 'file'; readonly dir: string; readonly path: string };
 
 type CanvasMenuTarget = {
-  readonly row: { readonly id: string; readonly path: string; readonly valid: boolean } | null;
+  readonly row: {
+    readonly id: string;
+    readonly path: string;
+    readonly valid: boolean;
+    readonly hasBackup: boolean;
+  } | null;
 };
 
 export interface DocumentListProps {
@@ -134,6 +139,24 @@ export function DocumentList({ onOpenImport }: DocumentListProps) {
       }),
     [refreshDirs],
   );
+
+  // M12：从 v1 升级前备份恢复画布；活动画布恢复后强制重载。
+  function restoreCanvas(id: string): void {
+    void canvasApi.restore(id)
+      .then((restored) => {
+        if (!restored) {
+          pushNotice(`画布「${id}」没有可恢复的备份`, 'error');
+          return;
+        }
+        void refreshCanvases();
+        if (activeCanvasId === id) {
+          setActiveCanvasId(null);
+          window.setTimeout(() => setActiveCanvasId(id), 0);
+        }
+        pushNotice(`画布「${id}」已恢复到升级前备份`, 'info');
+      })
+      .catch((error: unknown) => pushNotice(`恢复画布失败：${formatUnknownError(error, '未知错误')}`, 'error'));
+  }
 
   // CR-20261121-57：删除画布——vault_remove 移入回收站；活动画布被删则清活动态。
   function deleteCanvas(id: string, path: string): void {
@@ -509,7 +532,12 @@ export function DocumentList({ onOpenImport }: DocumentListProps) {
                           setCanvasMenu({
                             x: event.clientX,
                             y: event.clientY,
-                            target: { row: { id: entry.id, path: entry.path ?? '', valid: entry.valid } },
+                            target: { row: {
+                              id: entry.id,
+                              path: entry.path ?? '',
+                              valid: entry.valid,
+                              hasBackup: entry.hasBackup === true,
+                            } },
                           });
                         }}
                       >
@@ -674,6 +702,17 @@ export function DocumentList({ onOpenImport }: DocumentListProps) {
                   </button>
                 </li>
               )}
+              {canvasMenu.target.row.hasBackup ? (
+                <li>
+                  <button type="button" className={styles.menuItem} onClick={() => {
+                    const row = canvasMenu.target.row;
+                    setCanvasMenu(null);
+                    if (row !== null) restoreCanvas(row.id);
+                  }}>
+                    恢复到升级前备份
+                  </button>
+                </li>
+              ) : null}
               {canvasMenu.target.row.path === '' ? null : (
                 <li>
                   <button type="button" className={styles.menuItem} data-variant="danger" onClick={() => {

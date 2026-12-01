@@ -22,6 +22,7 @@ pub fn run() {
     // 标成函数指针是为了在不创建 Builder 的情况下定住运行时类型（Wry）。
     let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
         commands::window::window_resize_frame,
+        commands::frontend::log_frontend,
         vault::commands::vault_identity,
         vault::commands::vault_constants,
         vault::commands::vault_read,
@@ -38,6 +39,7 @@ pub fn run() {
         vault::commands::canvas_read,
         vault::commands::canvas_write,
         vault::commands::canvas_rename,
+        vault::commands::canvas_restore_backup,
         vault::commands::media_save,
         vault::commands::media_save_bytes,
         vault::commands::media_list,

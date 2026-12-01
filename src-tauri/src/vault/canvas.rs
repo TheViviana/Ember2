@@ -77,6 +77,8 @@ pub struct CanvasEntry {
     pub path: Option<String>,
     pub bytes: Option<u64>,
     pub modified_ms: Option<u64>,
+    /// 是否存在 v1 升级前备份（`.v1.bak`）。由 `list_entries` 补真实值。
+    pub has_backup: bool,
 }
 
 /// 画布 id 白名单：`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` + Windows 保留名。
@@ -118,6 +120,11 @@ fn canvas_rel(id: &str) -> String {
 
 fn backup_path(path: &Path, id: &str) -> PathBuf {
     path.with_file_name(format!("{id}{CANVAS_SUFFIX}{BACKUP_SUFFIX}"))
+}
+
+/// 备份文件绝对路径：`.workbench/canvas/<id>.canvas.json.v1.bak`。
+pub fn backup_file(root: &Path, id: &str) -> PathBuf {
+    backup_path(&canvas_path(root, id), id)
 }
 
 /// 读画布：只接受普通文件，符号链接一律按不存在处理（不写穿、不跟随）。
@@ -191,6 +198,46 @@ pub fn write(
     })
 }
 
+/// 从 `.v1.bak` 恢复画布：走 gate 与原子写覆盖主文件，不再生成新备份。
+///
+/// 备份不存在返回 `E_NOT_FOUND`；备份为符号链接/非普通文件按不存在处理，
+/// 不写穿；恢复后 `WriteJournal` 记录主文件新 sha。
+pub fn restore_backup(
+    gate: &WriteGate,
+    writes: &WriteJournal,
+    root: &Path,
+    id: &str,
+) -> VaultResult<bool> {
+    validate_canvas_id(id)?;
+    let path = canvas_path(root, id);
+    let backup = backup_file(root, id);
+    let metadata = match fs::symlink_metadata(&backup) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(VaultError::Io(error)),
+    };
+    if metadata.file_type().is_symlink() || !metadata.file_type().is_file() {
+        return Ok(false);
+    }
+    if metadata.len() > MAX_DOC_BYTES {
+        return Err(VaultError::TooLarge);
+    }
+    let bytes = fs::read(&backup).map_err(VaultError::Io)?;
+    if bytes.is_empty() {
+        return Ok(false);
+    }
+    let _permit = gate.enter()?;
+    reject_directory_symlink(root, true)?;
+    reject_target_symlink(&path)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| map_write_io(gate, error))?;
+    }
+    let written =
+        atomic::write_atomic(&path, &bytes).map_err(|error| map_write_vault(gate, error))?;
+    writes.note_write(&canvas_rel(id), &written.sha256);
+    Ok(true)
+}
+
 /// 列出画布目录单层条目；非法 id / 符号链接 / 特殊文件分类为 `valid:false`。
 ///
 /// 只调用一次 `symlink_metadata`，不 `open`、不读内容、不计算 sha256。
@@ -215,7 +262,11 @@ pub fn list_entries(root: &Path) -> VaultResult<Vec<CanvasEntry>> {
         };
         let metadata = fs::symlink_metadata(item.path());
         if let Some(entry) = classify_canvas_entry(name, metadata) {
-            entries.push(entry);
+            let has_backup = entry.valid && backup_file(root, &entry.id).is_file();
+            entries.push(CanvasEntry {
+                has_backup,
+                ..entry
+            });
         }
     }
     entries.sort_by(|left, right| left.id.cmp(&right.id));
@@ -247,6 +298,7 @@ pub fn classify_canvas_entry(
             path,
             bytes: None,
             modified_ms: modified,
+            has_backup: false,
         });
     }
     let Some(metadata) = metadata else {
@@ -257,6 +309,7 @@ pub fn classify_canvas_entry(
             path,
             bytes: None,
             modified_ms: None,
+            has_backup: false,
         });
     };
     let reason = if metadata.file_type().is_symlink() {
@@ -274,6 +327,7 @@ pub fn classify_canvas_entry(
             path,
             bytes: None,
             modified_ms: modified,
+            has_backup: false,
         },
         None => CanvasEntry {
             id: id.to_string(),
@@ -282,6 +336,7 @@ pub fn classify_canvas_entry(
             path,
             bytes: Some(metadata.len()),
             modified_ms: modified,
+            has_backup: false,
         },
     })
 }
@@ -993,5 +1048,50 @@ mod tests {
             let error = canvas_removal_path(root, rel).expect_err(rel);
             assert_eq!(error.code(), code, "路径 {rel} 判定漂移");
         }
+    }
+
+    #[test]
+    fn restore_backup_overwrites_main_and_reports_missing() {
+        let dir = tempdir().expect("root");
+        let root = dir.path();
+        let id = "c1";
+        seed_canvas(root, id, br#"{"version":2}"#);
+        let backup = backup_file(root, id);
+        fs::write(&backup, br#"{"version":1}"#).expect("backup");
+
+        let gate = gate();
+        let writes = journal();
+        assert!(restore_backup(&gate, &writes, root, id).expect("恢复"));
+        assert_eq!(
+            fs::read(canvas_path(root, id)).expect("main"),
+            br#"{"version":1}"#
+        );
+        assert!(backup.exists(), "备份保留，可重复恢复");
+        assert!(restore_backup(&gate, &writes, root, id).expect("再次恢复"));
+
+        assert!(
+            !restore_backup(&gate, &writes, root, "missing").expect("缺失备份"),
+            "无备份返回 false"
+        );
+    }
+
+    #[test]
+    fn list_entries_reports_backup_presence() {
+        let dir = tempdir().expect("root");
+        let root = dir.path();
+        seed_canvas(root, "c1", b"{}");
+        seed_canvas(root, "c2", b"{}");
+        fs::write(backup_file(root, "c2"), b"{}").expect("backup");
+
+        let entries = list_entries(root).expect("entries");
+        let has_backup = |id: &str| {
+            entries
+                .iter()
+                .find(|entry| entry.id == id)
+                .map(|entry| entry.has_backup)
+                .unwrap_or(false)
+        };
+        assert!(!has_backup("c1"));
+        assert!(has_backup("c2"));
     }
 }

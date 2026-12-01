@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ipc::{VaultError, VaultResult};
 use crate::vault::atomic;
+use crate::vault::canvas::{self, BACKUP_SUFFIX, CANVAS_DIR, CANVAS_SUFFIX};
 use crate::vault::identity;
 use crate::vault::paths;
 use crate::vault::reading;
@@ -299,8 +300,53 @@ fn collect(root: &Path) -> VaultResult<Vec<(String, PathBuf, u64)>> {
     let mut out = Vec::new();
     walk(root, root, true, &mut out)?;
     collect_reading(root, &mut out)?;
+    collect_canvas(root, &mut out)?;
     out.sort_by(|left, right| left.0.cmp(&right.0));
     Ok(out)
+}
+
+/// 收集画布文件与 v1 升级备份：`<id>.canvas.json` / `<id>.canvas.json.v1.bak`。
+///
+/// 与 `collect_reading` 对称：只收第一层、跳过隐藏项与符号链接，id 走画布白名单。
+fn collect_canvas(root: &Path, out: &mut Vec<(String, PathBuf, u64)>) -> VaultResult<()> {
+    const CANVAS_REL_PREFIX: &str = ".workbench/canvas/";
+    let workbench = paths::workbench(root);
+    reject_symlink_dir(&workbench)?;
+    let dir = workbench.join("canvas");
+    reject_symlink_dir(&dir)?;
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    for item in entries {
+        let item = item?;
+        let name = item.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
+        let file_type = item.file_type()?;
+        if file_type.is_symlink() || !file_type.is_file() {
+            continue;
+        }
+        let valid_canvas = name
+            .strip_suffix(CANVAS_SUFFIX)
+            .is_some_and(|id| canvas::validate_canvas_id(id).is_ok());
+        let valid_backup = name
+            .strip_suffix(BACKUP_SUFFIX)
+            .and_then(|rest| rest.strip_suffix(CANVAS_SUFFIX))
+            .is_some_and(|id| canvas::validate_canvas_id(id).is_ok());
+        if !valid_canvas && !valid_backup {
+            continue;
+        }
+        let metadata = item.metadata()?;
+        out.push((
+            format!("{CANVAS_REL_PREFIX}{name}"),
+            item.path(),
+            metadata.len(),
+        ));
+    }
+    Ok(())
 }
 
 /// 只收集 `.workbench/reading/<64hex>.json` 第一层；其它 workbench 内容仍不备份。
@@ -343,19 +389,38 @@ fn collect_reading(root: &Path, out: &mut Vec<(String, PathBuf, u64)>) -> VaultR
 /// 备份路径解析：普通文件继续走 `paths::resolve`（拒绝隐藏项），
 /// 只对 `.workbench/reading/<hash>.json` 开一个精确例外，并逐层拒绝 symlink。
 fn backup_path(base: &Path, rel: &str) -> VaultResult<PathBuf> {
-    let Some(name) = rel.strip_prefix(".workbench/reading/") else {
-        return paths::resolve(base, rel);
+    let Some(name) = rel.strip_prefix(".workbench/canvas/") else {
+        let Some(name) = rel.strip_prefix(".workbench/reading/") else {
+            return paths::resolve(base, rel);
+        };
+        let valid = !name.is_empty()
+            && !name.starts_with('.')
+            && !name.contains('/')
+            && name.strip_suffix(".json").is_some_and(reading::valid_hash);
+        if !valid {
+            return Err(VaultError::PathEscape);
+        }
+        let workbench = base.join(paths::WORKBENCH_DIR);
+        reject_symlink_dir(&workbench)?;
+        let dir = workbench.join("reading");
+        reject_symlink_dir(&dir)?;
+        let target = dir.join(name);
+        return match fs::symlink_metadata(&target) {
+            Ok(metadata) if metadata.file_type().is_symlink() => Err(VaultError::PathEscape),
+            Ok(_) => Ok(target),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(target),
+            Err(error) => Err(error.into()),
+        };
     };
-    let valid = !name.is_empty()
-        && !name.starts_with('.')
-        && !name.contains('/')
-        && name.strip_suffix(".json").is_some_and(reading::valid_hash);
-    if !valid {
+    // 画布精确例外：`<id>.canvas.json` 与 `<id>.canvas.json.v1.bak`，逐层拒绝 symlink。
+    let base_name = name.strip_suffix(BACKUP_SUFFIX).unwrap_or(name);
+    let id = base_name
+        .strip_suffix(CANVAS_SUFFIX)
+        .ok_or(VaultError::PathEscape)?;
+    if canvas::validate_canvas_id(id).is_err() || name.contains('/') || name.starts_with('.') {
         return Err(VaultError::PathEscape);
     }
-    let workbench = base.join(paths::WORKBENCH_DIR);
-    reject_symlink_dir(&workbench)?;
-    let dir = workbench.join("reading");
+    let dir = base.join(CANVAS_DIR);
     reject_symlink_dir(&dir)?;
     let target = dir.join(name);
     match fs::symlink_metadata(&target) {
@@ -663,8 +728,17 @@ mod tests {
             (".workbench/other/x.json", "E_RESERVED_PATH"),
             (".workbench/reading/not-a-hash.json", "E_PATH_ESCAPE"),
             (".workbench/reading/../escape.json", "E_PATH_ESCAPE"),
+            (".workbench/canvas/../x.canvas.json", "E_PATH_ESCAPE"),
+            (".workbench/canvas/not-canvas.json", "E_PATH_ESCAPE"),
         ] {
             assert_eq!(backup_path(root, rel).expect_err(rel).code(), code, "{rel}");
+        }
+
+        for rel in [
+            ".workbench/canvas/c1.canvas.json",
+            ".workbench/canvas/c1.canvas.json.v1.bak",
+        ] {
+            assert_eq!(backup_path(root, rel).expect(rel), root.join(rel));
         }
 
         let outside = tempdir().expect("outside");

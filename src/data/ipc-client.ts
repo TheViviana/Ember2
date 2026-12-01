@@ -131,6 +131,8 @@ export interface IpcCommandMap {
   canvas_read: { args: CanvasReadRequest; result: ReadCanvasDto };
   canvas_write: { args: CanvasWriteRequest; result: WriteCanvasDto };
   canvas_rename: { args: { id: string; newId: string }; result: ReadCanvasDto };
+  canvas_restore_backup: { args: { id: string }; result: boolean };
+  log_frontend: { args: { level: string; message: string; stack?: string }; result: void };
 
   media_save: { args: MediaSaveRequest; result: MediaSaveDto };
   media_save_bytes: { args: MediaSaveBytesRequest; result: MediaSaveDto };
