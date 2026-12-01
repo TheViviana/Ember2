@@ -1,8 +1,9 @@
 /**
  * System Prompt 预览弹窗：分层视图与最终原文，只读。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AiPromptPreview } from './prompt-preview.ts';
+import { useModalFocus } from '../../ui/use-modal-focus.ts';
 import styles from './CanvasPromptPreviewDialog.module.css';
 
 export interface CanvasPromptPreviewDialogProps {
@@ -27,6 +28,8 @@ export function CanvasPromptPreviewDialog({
 }: CanvasPromptPreviewDialogProps) {
   const [tab, setTab] = useState<'layers' | 'raw'>('layers');
   const [copied, setCopied] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalFocus(true, panelRef);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -48,6 +51,8 @@ export function CanvasPromptPreviewDialog({
   return (
     <div className={styles.overlay} role="presentation" onClick={onClose}>
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={styles.panel}
         role="dialog"
         aria-modal="true"

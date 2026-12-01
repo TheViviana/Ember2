@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useModalFocus } from '../../ui/use-modal-focus.ts';
 import { Z_MODAL } from '../../windows/layer-z.ts';
 import {
   initialImportItems,
@@ -45,6 +47,14 @@ export function ImportDialog({ initialPaths, defaultTargetDir, effects, onClose 
   const [pickError, setPickError] = useState<string | null>(null);
   const cancelRef = useRef(false);
   const mountedRef = useRef(true);
+  const panelRef = useRef<HTMLElement>(null);
+  // 运行中禁止 Escape 关闭；用 ref 读取最新状态，保持回调引用稳定（避免每次渲染重挂焦点）。
+  const runningRef = useRef(running);
+  runningRef.current = running;
+  const requestClose = useCallback((): void => {
+    if (!runningRef.current) onClose();
+  }, [onClose]);
+  useModalFocus(true, panelRef);
 
   useEffect(() => () => {
     mountedRef.current = false;
@@ -53,11 +63,11 @@ export function ImportDialog({ initialPaths, defaultTargetDir, effects, onClose 
 
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !running) onClose();
+      if (event.key === 'Escape') requestClose();
     };
     window.addEventListener('keydown', handler, true);
     return () => window.removeEventListener('keydown', handler, true);
-  }, [onClose, running]);
+  }, [requestClose]);
 
   const pick = async (): Promise<void> => {
     setPickError(null);
@@ -103,7 +113,7 @@ export function ImportDialog({ initialPaths, defaultTargetDir, effects, onClose 
   const processed = items.filter((item) => ['imported', 'skipped', 'failed'].includes(item.status)).length;
   const activePath = activeIndex === null ? null : items[activeIndex]?.sourcePath ?? null;
 
-  return (
+  return createPortal(
     <div className={styles.host} style={{ zIndex: Z_MODAL }}>
       <div
         className={styles.backdrop}
@@ -111,7 +121,7 @@ export function ImportDialog({ initialPaths, defaultTargetDir, effects, onClose 
           if (event.target === event.currentTarget && !running) onClose();
         }}
       >
-        <section className={styles.panel} role="dialog" aria-modal="true" aria-label="导入 Markdown" aria-busy={running}>
+        <section ref={panelRef} tabIndex={-1} className={styles.panel} role="dialog" aria-modal="true" aria-label="导入 Markdown" aria-busy={running}>
           <header className={styles.header}>
             <h2 className={styles.title}>导入 Markdown</h2>
             <button type="button" className={styles.closeButton} onClick={onClose} disabled={running} aria-label="关闭导入">×</button>
@@ -175,6 +185,7 @@ export function ImportDialog({ initialPaths, defaultTargetDir, effects, onClose 
           </footer>
         </section>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

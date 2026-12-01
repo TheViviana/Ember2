@@ -5,8 +5,9 @@
  * 不通过时（如多输入、分支、空输入）置灰并写明原因，不从菜单静默禁用。
  * 仓库未接入分词器，Token / 费用一律显式标注无法估算，不编数字。
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ChainPlan, ChainPlanOk } from './chain-plan.ts';
+import { useModalFocus } from '../../ui/use-modal-focus.ts';
 import styles from './CanvasView.module.css';
 
 export interface ChainPreflightDialogProps {
@@ -31,6 +32,8 @@ export function ChainPreflightDialog({
   onCancel,
   onConfirm,
 }: ChainPreflightDialogProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalFocus(true, panelRef);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
@@ -48,6 +51,8 @@ export function ChainPreflightDialog({
   return (
     <div className={styles.aiContextOverlay} role="presentation" onPointerDown={onCancel}>
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={`${styles.aiContextPanel} ${styles.chainPreflightPanel}`}
         role="dialog"
         aria-modal="true"

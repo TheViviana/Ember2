@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { useModalFocus } from '../../ui/use-modal-focus.ts';
 import styles from './canvas.module.css';
 
 export interface SplitRerunConfirmDialogProps {
@@ -17,6 +19,18 @@ export function SplitRerunConfirmDialog({
   title = '确认覆盖',
   confirmLabel = '继续覆盖',
 }: SplitRerunConfirmDialogProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalFocus(true, panelRef);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onCancel]);
+
   return (
     <div
       className={styles.confirmBackdrop}
@@ -26,6 +40,8 @@ export function SplitRerunConfirmDialog({
       }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={styles.confirmDialog}
         role="dialog"
         aria-modal="true"

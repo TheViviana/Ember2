@@ -7,6 +7,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
+import { useModalFocus } from '../../ui/use-modal-focus.ts';
 import styles from './palette.module.css';
 import type {
   Command,
@@ -183,29 +185,16 @@ export function CommandPaletteComponent(props: CommandPaletteComponentProps): Re
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const preOpenActiveRef = useRef<Element | null>(null);
+  useModalFocus(isOpen, panelRef);
 
   // 每次打开重置
   useEffect(() => {
-    if (isOpen) {
-      preOpenActiveRef.current = document.activeElement;
-      setQuery('');
-      setActiveIndex(0);
-      setDocsExpanded(false);
-      setCommandsExpanded(false);
-      setTagsExpanded(false);
-      // 自动聚焦搜索框
-      setTimeout(() => inputRef.current?.focus(), 0);
-    }
-  }, [isOpen]);
-
-  // 关闭后焦点归还
-  useEffect(() => {
-    if (!isOpen && preOpenActiveRef.current instanceof HTMLElement) {
-      const prev = preOpenActiveRef.current;
-      // 下一帧归还，避免 React 批处理冲突
-      requestAnimationFrame(() => prev.focus({ preventScroll: true }));
-    }
+    if (!isOpen) return;
+    setQuery('');
+    setActiveIndex(0);
+    setDocsExpanded(false);
+    setCommandsExpanded(false);
+    setTagsExpanded(false);
   }, [isOpen]);
 
   const docPool = useMemo<readonly PaletteDocument[]>(() => documents ?? [], [documents]);
@@ -359,7 +348,7 @@ export function CommandPaletteComponent(props: CommandPaletteComponentProps): Re
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div
       className={styles.backdrop}
       data-command-palette-backdrop=""
@@ -462,7 +451,8 @@ export function CommandPaletteComponent(props: CommandPaletteComponentProps): Re
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

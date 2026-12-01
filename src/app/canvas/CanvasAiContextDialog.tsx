@@ -2,7 +2,8 @@
  * 画布级 AI 背景编辑弹窗：多行输入，保存写入 updateCanvasMeta 命令。
  * 独立组件，避免 CanvasView 继续膨胀。
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useModalFocus } from '../../ui/use-modal-focus.ts';
 import styles from './CanvasView.module.css';
 
 export interface CanvasAiContextDialogProps {
@@ -19,10 +20,23 @@ export function CanvasAiContextDialog({
   onCancel,
 }: CanvasAiContextDialogProps) {
   const [draft, setDraft] = useState(value);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalFocus(true, panelRef);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onCancel]);
 
   return (
     <div className={styles.aiContextOverlay} role="presentation">
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={styles.aiContextPanel}
         role="dialog"
         aria-modal="true"

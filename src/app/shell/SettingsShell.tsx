@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { findSettingsNavEntry, type SettingsNavSection } from './settings-nav.ts';
 import { filterSettingsSections, findRecentEntries } from './settings-search.ts';
 import { loadRecentSettings, recordRecentSetting } from './settings-recent.ts';
+import { useModalFocus } from '../../ui/use-modal-focus.ts';
 import styles from './SettingsShell.module.css';
 
 /** 隐私模式下 localStorage 可能抛错；失败时最近列表退化为空。 */
@@ -43,6 +44,8 @@ export function SettingsShell({
   children,
 }: SettingsShellProps) {
   const activeRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  useModalFocus(open, panelRef);
   const active = findSettingsNavEntry(sections, activeId);
   const isHome = activeId === SETTINGS_HOME_ID || active === null;
   const [query, setQuery] = useState('');
@@ -110,7 +113,7 @@ export function SettingsShell({
           if (event.target === event.currentTarget) onClose();
         }}
       />
-      <section className={styles.window} role="dialog" aria-modal="true" aria-label="设置">
+      <section ref={panelRef} tabIndex={-1} className={styles.window} role="dialog" aria-modal="true" aria-label="设置">
         <header className={styles.header}>
           <div className={styles.heading}>
             {isHome ? null : (
