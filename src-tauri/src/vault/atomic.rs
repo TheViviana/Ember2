@@ -180,8 +180,18 @@ fn write_temp(file: &mut File, bytes: &[u8]) -> VaultResult<()> {
 pub(crate) fn fsync_dir(dir: &Path) -> VaultResult<()> {
     #[cfg(unix)]
     {
-        File::open(dir)?.sync_all()?;
-        record("fsync_dir");
+        // M11：目录 fsync 只保证「rename 后的目录项」尽快落盘，失败不影响
+        // 文件内容本身（temp 已 fsync 且 rename 已完成），故只告警不阻断写入。
+        match File::open(dir).and_then(|file| file.sync_all()) {
+            Ok(()) => record("fsync_dir"),
+            Err(error) => {
+                record("fsync_dir_failed");
+                eprintln!(
+                    "warn: 目录 fsync 失败（已忽略）：{}：{error}",
+                    dir.display()
+                );
+            }
+        }
     }
     #[cfg(not(unix))]
     {
@@ -343,6 +353,15 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         write_atomic(&dir.path().join("a.md"), b"x").expect("write");
         assert_eq!(take_ops(), vec!["fsync_file", "rename", "fsync_dir"]);
+    }
+
+    #[test]
+    fn fsync_dir_failure_is_warn_only() {
+        let _ = take_ops();
+        let dir = tempdir().expect("tempdir");
+        let missing = dir.path().join("missing");
+        fsync_dir(&missing).expect("目录 fsync 失败不得阻断写入");
+        assert_eq!(take_ops(), vec!["fsync_dir_failed"]);
     }
 
     #[test]
