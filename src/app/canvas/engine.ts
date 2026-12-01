@@ -31,6 +31,7 @@ import { createEdgeLayer, type EdgeLayer } from './edge-layer.ts';
 import { createEdgePulseLayer, type EdgePulseLayer } from './edge-pulse.ts';
 import { createChainFlameLayer, type ChainFlameLayer } from './chain-flame.ts';
 import { shouldSyncNodeLayer } from './node-sync.ts';
+import { pushSample, TELEMETRY_MAX_SAMPLES } from './telemetry-ring.ts';
 import {
   createFrameState,
   createGridInvalidation,
@@ -906,7 +907,7 @@ export class CanvasEngine {
       const edge = this.hitTestEdge(point);
       return edge === null ? { kind: 'blank' } : { kind: 'edge', id: edge.edgeId };
     } finally {
-      this.hitTestSamples.push(performance.now() - started);
+      pushSample(this.hitTestSamples, performance.now() - started, TELEMETRY_MAX_SAMPLES);
     }
   }
 
@@ -2171,7 +2172,7 @@ export class CanvasEngine {
     this.frameState.completeFrame(gridMs, edgeMs, gridDrawn, degenerated);
     const drawMs = performance.now() - drawStarted;
     if (this.dragFramePending) {
-      this.dragJsSamples.push(this.dragInputMs + drawMs);
+      pushSample(this.dragJsSamples, this.dragInputMs + drawMs, TELEMETRY_MAX_SAMPLES);
       this.dragInputMs = 0;
       this.dragFramePending = false;
     }
