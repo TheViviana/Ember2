@@ -33,13 +33,6 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
           if (
-            id.includes('/three/') ||
-            id.includes('/@react-three/') ||
-            id.includes('/three-stdlib/')
-          ) {
-            return 'spatial-vendor';
-          }
-          if (
             id.includes('/@codemirror/lang-markdown/') ||
             id.includes('/@lezer/markdown/') ||
             id.includes('/@codemirror/language-data/')
