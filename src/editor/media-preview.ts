@@ -2,7 +2,7 @@
  * 将安全媒体 Markdown 引用映射为 CodeMirror replace decorations。
  * 选区与引用相交时不装饰，直接显示源码；扩展自身永不 dispatch 文档事务。
  */
-import { StateField, type EditorState, type Extension } from '@codemirror/state';
+import { StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { MediaPreviewWidget, type MediaWidgetSpec } from './media-widgets.ts';
 
@@ -66,17 +66,7 @@ function decorationsFor(references: readonly MediaPreviewReference[]): Decoratio
   );
 }
 
-export function buildMediaPreviewDecorations(
-  state: EditorState,
-  extract: ExtractMediaPreviewReferences,
-): DecorationSet {
-  const references = selectVisible(
-    extract(state.doc.toString()),
-    state.doc.length,
-    state.selection.ranges,
-  );
-  return decorationsFor(references);
-}
+
 
 interface MediaPreviewCache {
   readonly references: readonly MediaPreviewReference[];

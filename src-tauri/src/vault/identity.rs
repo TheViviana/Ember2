@@ -27,15 +27,6 @@ pub fn ensure_identity(root: &Path) -> VaultResult<VaultIdentity> {
     }
 }
 
-/// 只读探测：不创建任何文件。
-pub fn read_identity(root: &Path) -> VaultResult<Option<VaultIdentity>> {
-    match fs::read_to_string(paths::settings_file(root)) {
-        Ok(text) => parse_identity(&text).map(Some),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.into()),
-    }
-}
-
 fn parse_identity(text: &str) -> VaultResult<VaultIdentity> {
     let value: serde_json::Value = serde_json::from_str(text)
         .map_err(|error| VaultError::InvalidArg(format!("settings.json 解析失败：{error}")))?;

@@ -15,9 +15,6 @@ use reqwest::Url;
 use super::dns::unwrap_embedded;
 use super::error::AiError;
 
-/// 旧版本地 Ollama 默认基址（旧库配置迁移时用于回填）。
-pub const DEFAULT_OLLAMA_BASE_URL: &str = "http://127.0.0.1:11434";
-
 /// 通过静态校验的端点。`host` 存裸主机名（IPv6 不带方括号、已小写、无尾点）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AiEndpoint {

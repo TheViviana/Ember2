@@ -68,18 +68,7 @@ export function loadDocOrder(root: string, storage?: MinimalStorage): DocOrderMa
   return parseOrder(resolveStorage(storage).getItem(docOrderKey(root)));
 }
 
-export function saveDocOrder(root: string, order: DocOrderMap, storage?: MinimalStorage): void {
-  resolveStorage(storage).setItem(docOrderKey(root), JSON.stringify(order));
-}
 
-/** 取某目录的登记顺序；未登记返回 undefined（buildTree 回退默认排序）。 */
-export function orderedChildren(
-  root: string,
-  dir: string,
-  storage?: MinimalStorage,
-): readonly string[] | undefined {
-  return loadDocOrder(root, storage)[dir];
-}
 
 /** 覆写某目录的完整子节点顺序（写入即视为已登记）。 */
 export function setChildOrder(

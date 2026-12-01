@@ -9,10 +9,7 @@ export interface RouteNodeLike {
   readonly label?: unknown;
 }
 
-export interface RouteEdgeLike {
-  readonly from?: { readonly nodeId?: unknown };
-  readonly to?: { readonly nodeId?: unknown };
-}
+
 
 export interface RouteTarget {
   readonly targetId: string | null;

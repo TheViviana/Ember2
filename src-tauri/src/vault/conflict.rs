@@ -19,9 +19,6 @@ use crate::vault::doc;
 use crate::vault::gate::{self, WriteGate};
 use crate::vault::paths;
 
-/// 冲突副本目录（相对库根）。
-pub const CONFLICTS_DIR: &str = ".workbench/conflicts";
-
 /// 同一毫秒内的重名重试上限；超出按参数错误处理。
 const MAX_REVISION: u32 = 100;
 

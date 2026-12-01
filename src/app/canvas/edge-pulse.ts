@@ -171,7 +171,7 @@ export function createEdgePulseLoop(options: EdgePulseLoopOptions) {
   };
 }
 
-export type EdgePulseLoop = ReturnType<typeof createEdgePulseLoop>;
+
 
 export interface EdgePulseLayer {
   readonly element: HTMLCanvasElement;

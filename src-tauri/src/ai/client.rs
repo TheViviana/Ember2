@@ -154,17 +154,6 @@ impl HttpTransport {
             .await
     }
 
-    pub async fn post_json(
-        &self,
-        url: Url,
-        bearer: Option<&str>,
-        body: &Value,
-        cancel: &CancelToken,
-    ) -> AiResult<Value> {
-        self.post_json_limited(url, bearer, body, cancel, MAX_RESPONSE_BYTES)
-            .await
-    }
-
     pub async fn post_sse<F>(
         &self,
         url: Url,
@@ -207,30 +196,6 @@ impl HttpTransport {
         let mut response = ensure_success(response, cancel).await?;
         let bytes = read_body_limited(&mut response, limit, cancel).await?;
         serde_json::from_slice(&bytes).map_err(|_| AiError::InvalidResponse)
-    }
-
-    async fn post_json_limited(
-        &self,
-        url: Url,
-        bearer: Option<&str>,
-        body: &Value,
-        cancel: &CancelToken,
-        limit: u64,
-    ) -> AiResult<Value> {
-        let started = Instant::now();
-        let (model, endpoint) = request_log_fields(&url, body);
-        tracing::info!(target: "ai", model = %model, endpoint = %endpoint, "ai.request.start");
-        let result = async {
-            let request = self.build(Method::POST, url, bearer)?.json(body);
-            let response = self.send(request, cancel).await?;
-            let mut response = ensure_success(response, cancel).await?;
-            tracing::debug!(target: "ai", model = %model, endpoint = %endpoint, "ai.response.first_byte");
-            let bytes = read_body_limited(&mut response, limit, cancel).await?;
-            serde_json::from_slice(&bytes).map_err(|_| AiError::InvalidResponse)
-        }
-        .await;
-        log_request_end(&model, &endpoint, started, &result);
-        result
     }
 
     async fn post_sse_limited<F>(

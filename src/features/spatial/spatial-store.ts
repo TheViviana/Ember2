@@ -47,6 +47,3 @@ export function openSpatialWorkspace(): void {
   useSpatialStore.getState().openWorkspace();
 }
 
-export function closeSpatialWorkspace(): void {
-  useSpatialStore.getState().closeWorkspace();
-}
