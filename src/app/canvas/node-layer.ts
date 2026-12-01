@@ -22,6 +22,12 @@ import type { CanvasAiOutput, CanvasNodeType } from '#canvas-format';
 import { createRouteNodeCard, type RouteNodeCard } from './route-node-card.ts';
 import { createFetchNodeCard, type FetchNodeCard, type FetchNodeCardClassNames } from './fetch-node-card.ts';
 import {
+  createRecallNodeCard,
+  type RecallNodeCard,
+  type RecallNodeCardClassNames,
+  type RecallRuntimeView,
+} from './recall-node-card.ts';
+import {
   CARD_TAG_LIMIT,
   deriveSummaryFallback,
   formatWordCount,
@@ -163,6 +169,17 @@ export interface NodeLayerOptions {
   readonly fetchClassNames?: FetchNodeCardClassNames;
   /** fetch 节点 URL 提交（失焦或 Enter）；返回是否接受。 */
   readonly onUpdateFetchUrl?: (id: string, url: string) => void;
+  /** recall 卡片部件类名。 */
+  readonly recallClassNames?: RecallNodeCardClassNames;
+  /** recall 索引/检索瞬态视图；缺省视为未读取状态。 */
+  readonly readRecallRuntime?: (id: string) => RecallRuntimeView;
+  readonly onRecallQuery?: (id: string, query: string) => void;
+  readonly onRecallSearch?: (id: string) => void;
+  readonly onRecallToggle?: (id: string, chunkId: string) => void;
+  readonly onRecallBuildIndex?: () => void;
+  readonly onRecallCancelIndex?: () => void;
+  /** 2026-12-02：勾选证据送入下游 AI。 */
+  readonly onRecallSendToAi?: (id: string) => void;
   /** M3-pre：route/fetch 共用的单槽运行结果（瞬态）；缺省 null → 状态行隐藏。 */
   readonly readRunOutcome?: (id: string) => NodeRunOutcomeUpdate | null;
   readonly onCancelRun?: (kind: 'ai' | 'step' | 'route' | 'fetch') => void;
@@ -397,6 +414,9 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   const stepParts = new Map<string, StepNodeCard>();
   const routeParts = new Map<string, RouteNodeCard>();
   const fetchParts = new Map<string, FetchNodeCard>();
+  const recallParts = new Map<string, RecallNodeCard>();
+  /** 分组框标题（group 节点由纯文本改为带标题的视觉外框）。 */
+  const groupTitles = new Map<string, HTMLElement>();
 
   /** 12px 细线节点图标（innerHTML 一次性注入静态串；假元素无 innerHTML 时安全跳过）。 */
   const NODE_ICON_HTML: Record<'text' | 'prompt' | 'ai', string> = {
@@ -471,6 +491,10 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     fetchParts.get(id)?.root.remove();
     fetchParts.delete(id);
   };
+  const clearRecall = (id: string): void => {
+    recallParts.get(id)?.root.remove();
+    recallParts.delete(id);
+  };
   /* CR-20261121-45 外标题：卡片外左上标注（文档=文档名；媒体=自定义名；缩放补偿 ≥11px 屏幕） */
   const labelEls = new Map<string, HTMLElement>();
   /* 项E：空文本节点占位 */
@@ -494,6 +518,32 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     status: 'step-status',
     run: 'step-run',
     url: 'fetch-url',
+  };
+  const recallClassNames = options.recallClassNames ?? {
+    root: 'recall-card',
+    header: 'recall-header',
+    kicker: 'recall-kicker',
+    title: 'recall-title',
+    statusDot: 'recall-status-dot',
+    body: 'recall-body',
+    query: 'recall-query',
+    evidence: 'recall-evidence',
+    row: 'recall-row',
+    rowSelected: 'recall-row-selected',
+    check: 'recall-check',
+    rowMain: 'recall-row-main',
+    rowTitle: 'recall-row-title',
+    rowPath: 'recall-row-path',
+    rowSnippet: 'recall-row-snippet',
+    score: 'recall-score',
+    empty: 'recall-empty',
+    footer: 'recall-footer',
+    count: 'recall-count',
+    action: 'recall-action',
+    run: 'recall-run',
+    sendAi: 'recall-send-ai',
+    scan: 'recall-scan',
+    notice: 'recall-notice',
   };
   const aiClassNames = options.aiClassNames ?? {
     root: 'ai-card', header: 'ai-header', title: 'ai-title', model: 'ai-model',
@@ -620,6 +670,8 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       node.routeMatch ?? '',
       node.routeDedupe === true,
       node.fetchUrl ?? '',
+      node.recallQuery ?? '',
+      JSON.stringify(node.recallEvidence ?? null),
       node.chunkIndex ?? -1,
       node.sourceNodeId ?? '',
       node.w ?? -1,
@@ -642,6 +694,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       options.readSplitPreview?.(id) ?? null,
       options.readStepProgress?.(id) ?? null,
       options.readRunOutcome?.(id) ?? null,
+      options.readRecallRuntime?.(id) ?? null,
       options.readStepFailed?.(id) === true,
       options.readMergeInputCount?.(id) ?? -1,
       options.readAiInputCount?.(id) ?? -1,
@@ -1091,6 +1144,20 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     return strip;
   };
 
+  /** 分组框：透明底 + 虚线边框，只在顶部渲染一个标题条。 */
+  const renderGroupCard = (item: HTMLElement, node: CanvasNodeView): void => {
+    let title = groupTitles.get(node.id);
+    if (title === undefined) {
+      if (item.textContent !== '') item.textContent = '';
+      title = createChild('div');
+      title.setAttribute('data-group-title', 'true');
+      title.setAttribute('aria-hidden', 'true');
+      groupTitles.set(node.id, title);
+      item.append(title);
+    }
+    if (title.textContent !== node.label) title.textContent = node.label;
+  };
+
   /** CR-20261121-59：文本/提示词/AI 卡片——小标题(图标) + 内容（+ 提示词右下角开始钮）。 */
   const renderSimpleCard = (
     item: HTMLElement,
@@ -1384,6 +1451,35 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     );
   };
 
+  /** recall：问题输入 + 索引状态 + 证据包；运行时视图由 engine 注入。 */
+  const renderRecallCard = (item: HTMLElement, node: CanvasNodeView): void => {
+    let card = recallParts.get(node.id);
+    if (card === undefined) {
+      card = createRecallNodeCard({
+        id: node.id,
+        classNames: recallClassNames,
+        createElement: createChild,
+        onQuery: (id, query) => options.onRecallQuery?.(id, query),
+        onSearch: (id) => options.onRecallSearch?.(id),
+        onToggle: (id, chunkId) => options.onRecallToggle?.(id, chunkId),
+        onBuildIndex: () => options.onRecallBuildIndex?.(),
+        onCancelIndex: () => options.onRecallCancelIndex?.(),
+        onSendToAi: (id) => options.onRecallSendToAi?.(id),
+      });
+      recallParts.set(node.id, card);
+      item.append(card.root);
+    }
+    card.update(
+      { id: node.id, query: node.recallQuery, evidence: node.recallEvidence },
+      options.readRecallRuntime?.(node.id) ?? {
+        status: null,
+        searching: false,
+        error: null,
+        notice: null,
+      },
+    );
+  };
+
   /** 媒体节点：文章式顶部信息 + 内表面预览 + 外轮廓页脚；保留音视频播放交互。 */
   const renderMedia = (item: HTMLElement, node: CanvasNodeView): void => {
     const media = node.media;
@@ -1535,6 +1631,9 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             clearStep(node.id);
             clearRoute(node.id);
             clearFetch(node.id);
+            clearRecall(node.id);
+            groupTitles.get(node.id)?.remove();
+            groupTitles.delete(node.id);
             placeholderEls.get(node.id)?.remove();
             placeholderEls.delete(node.id);
             delete item.dataset.empty;
@@ -1555,6 +1654,8 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
               step: renderStepCard,
               route: renderRouteCard,
               fetch: renderFetchCard,
+              recall: renderRecallCard,
+              group: renderGroupCard,
             },
           });
         }
@@ -1630,6 +1731,9 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         clearStep(id);
         clearRoute(id);
         clearFetch(id);
+        clearRecall(id);
+        groupTitles.get(id)?.remove();
+        groupTitles.delete(id);
         labelEls.get(id)?.remove();
         labelEls.delete(id);
         placeholderEls.get(id)?.remove();

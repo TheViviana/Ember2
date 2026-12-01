@@ -150,6 +150,26 @@ export interface CanvasFetchNode extends CanvasNodeBase {
   readonly url?: string;
 }
 
+/** 检索证据快照：命中片段与其勾选状态。 */
+export interface CanvasRecallEvidence {
+  readonly chunkId: string;
+  readonly docPath: string;
+  readonly title: string;
+  readonly heading?: string;
+  readonly snippet: string;
+  readonly score: number;
+  readonly selected: boolean;
+}
+
+/** 全局检索节点：问题文本 + 证据包；索引与向量由运行时外部提供。 */
+export interface CanvasRecallNode extends CanvasNodeBase {
+  readonly type: 'recall';
+  /** 问题文本；缺省视为未填写。 */
+  readonly query?: string;
+  /** 证据快照；最多 50 项。 */
+  readonly evidence?: readonly CanvasRecallEvidence[];
+}
+
 export type CanvasNode =
   | CanvasDocumentNode
   | CanvasMediaNode
@@ -160,7 +180,8 @@ export type CanvasNode =
   | CanvasSplitNode
   | CanvasMergeNode
   | CanvasRouteNode
-  | CanvasFetchNode;
+  | CanvasFetchNode
+  | CanvasRecallNode;
 
 /** 连线样式（纯渲染提示）：缺省键 = 实线 / 单向 / 默认色 / 曲线。 */
 export type CanvasEdgeLine = 'solid' | 'dashed';
@@ -231,7 +252,8 @@ export interface CanvasNodeInput {
     | 'split'
     | 'merge'
     | 'route'
-    | 'fetch';
+    | 'fetch'
+    | 'recall';
   readonly ports?: readonly CanvasPortInput[];
   readonly label?: string;
   readonly parentId?: string;
@@ -244,6 +266,10 @@ export interface CanvasNodeInput {
   readonly dedupe?: boolean;
   /** fetch 节点目标 URL；null 删除字段。 */
   readonly url?: string;
+  /** recall 节点问题文本；null 删除字段。 */
+  readonly query?: string;
+  /** recall 节点证据快照；null 删除字段。 */
+  readonly evidence?: readonly CanvasRecallEvidence[];
   readonly meta?: CanvasNodeMeta;
   readonly [key: string]: unknown;
 }
@@ -301,6 +327,10 @@ export type CanvasCommand =
         readonly dedupe?: boolean | null;
         /** fetch 节点目标 URL；null 删除字段。 */
         readonly url?: string | null;
+        /** recall 节点问题文本；null 删除字段。 */
+        readonly query?: string | null;
+        /** recall 节点证据快照；null 删除字段。 */
+        readonly evidence?: readonly CanvasRecallEvidence[] | null;
         /** 节点级 meta 整体替换；null 删除字段。用于结果来源与历史版本标记。 */
         readonly meta?: CanvasNodeMeta | null;
       };

@@ -127,16 +127,29 @@
   color: var(--settings-text);
 }
 
-/* 首页：分区清单。标签字号与颜色沿用「左栏固定分组文字」的橙色规范。 */
+/* 首页：分区清单。标签字号与颜色沿用「左栏固定分组文字」的橙色规范。
+   2026-12-02：加宽内边距，分组改为独立卡片，避免所有项挤在一起。 */
 .list {
   flex: 1;
   min-height: 0;
-  padding: 4px 10px 28px;
+  padding: var(--space-md) var(--space-md) var(--space-lg);
   overflow-y: auto;
 }
 
 .group {
-  margin-top: 14px;
+  margin-top: var(--space-md);
+  padding: var(--space-sm);
+  border: 1px solid var(--settings-border);
+  border-radius: var(--radius-md-plus);
+  background: var(--settings-paper-raised);
+}
+
+.group:first-of-type {
+  margin-top: 0;
+}
+
+.group + .group {
+  margin-top: var(--space-md);
 }
 
 .groupLabel {
@@ -144,7 +157,7 @@
   align-items: center;
   gap: var(--space-xs);
   margin: 0;
-  padding: 0 10px 4px;
+  padding: var(--space-xs) var(--space-sm) var(--space-sm);
   color: var(--settings-text-muted);
   font-family: var(--font-body);
   font-size: var(--text-2xs);
@@ -168,7 +181,7 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 9px 10px;
+  padding: var(--space-sm) var(--space-md);
   border: none;
   border-radius: var(--radius-md-plus);
   background: transparent;

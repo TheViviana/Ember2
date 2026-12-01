@@ -54,6 +54,55 @@ function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+const RECALL_EVIDENCE_LIMIT = 50;
+
+/** recall 证据快照：数组上限 50，逐项校验必填字段与类型。 */
+function inspectRecallEvidence(
+  value: unknown,
+  nodeIndex: number,
+  node: NodeState,
+  issues: CanvasSchemaIssue[],
+): void {
+  const base = `/nodes/${nodeIndex}/evidence`;
+  if (!Array.isArray(value)) {
+    issues.push(makeIssue('E_SCHEMA_FIELD', base, 'recall 节点 evidence 必须是数组', { node }));
+    return;
+  }
+  if (value.length > RECALL_EVIDENCE_LIMIT) {
+    issues.push(
+      makeIssue(
+        'E_SCHEMA_FIELD',
+        base,
+        `recall 节点 evidence 最多 ${RECALL_EVIDENCE_LIMIT} 项`,
+        { node },
+      ),
+    );
+  }
+  for (const [entryIndex, entry] of value.entries()) {
+    const path = `${base}/${entryIndex}`;
+    if (!isRecord(entry)) {
+      issues.push(makeIssue('E_SCHEMA_FIELD', path, '证据项必须是对象', { node }));
+      continue;
+    }
+    for (const key of ['chunkId', 'docPath', 'title', 'snippet'] as const) {
+      if (nonEmptyString(entry[key]) === null) {
+        issues.push(
+          makeIssue('E_SCHEMA_FIELD', `${path}/${key}`, `证据 ${key} 必须是非空字符串`, { node }),
+        );
+      }
+    }
+    if (hasOwn(entry, 'heading') && entry.heading !== undefined && typeof entry.heading !== 'string') {
+      issues.push(makeIssue('E_SCHEMA_FIELD', `${path}/heading`, '证据 heading 若存在必须是字符串', { node }));
+    }
+    if (finiteNumber(entry.score) === null) {
+      issues.push(makeIssue('E_SCHEMA_FIELD', `${path}/score`, '证据 score 必须是有限数', { node }));
+    }
+    if (typeof entry.selected !== 'boolean') {
+      issues.push(makeIssue('E_SCHEMA_FIELD', `${path}/selected`, '证据 selected 必须是 boolean', { node }));
+    }
+  }
+}
+
 function isNodeType(value: unknown): value is NodeType {
   return isCanvasNodeType(value);
 }
@@ -343,6 +392,29 @@ function inspectNode(value: unknown, index: number, issues: CanvasSchemaIssue[])
   if (type !== 'fetch' && hasOwn(raw, 'url')) {
     issues.push(
       makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/url`, '非 fetch 节点禁止携带 url', { node: state }),
+    );
+  }
+  // query/evidence 仅属于 recall；query 若存在必须是字符串，evidence 最多 50 项。
+  if (type === 'recall' && hasOwn(raw, 'query') && typeof raw.query !== 'string') {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/query`, 'recall 节点 query 若存在必须是字符串', {
+        node: state,
+      }),
+    );
+  }
+  if (type !== 'recall' && hasOwn(raw, 'query')) {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/query`, '非 recall 节点禁止携带 query', { node: state }),
+    );
+  }
+  if (type === 'recall' && hasOwn(raw, 'evidence')) {
+    inspectRecallEvidence(raw.evidence, index, state, issues);
+  }
+  if (type !== 'recall' && hasOwn(raw, 'evidence')) {
+    issues.push(
+      makeIssue('E_SCHEMA_FIELD', `/nodes/${index}/evidence`, '非 recall 节点禁止携带 evidence', {
+        node: state,
+      }),
     );
   }
   // 分块子块元数据：仅 text 节点可携带，chunkIndex/sourceNodeId 成对出现。

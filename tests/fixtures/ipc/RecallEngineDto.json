@@ -1,0 +1,5 @@
+{
+  "dim": 512,
+  "engine": "bge-zh",
+  "modelAvailable": true
+}

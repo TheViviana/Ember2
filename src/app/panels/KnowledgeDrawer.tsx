@@ -9,7 +9,8 @@ import { KnowledgeLibraryBody } from './KnowledgeLibraryBody.tsx';
 import styles from './knowledge-drawer.module.css';
 
 const MIN_HEIGHT = 200;
-const DEFAULT_HEIGHT = 380;
+/** 2026-12-02：默认高度由 380 提高到 480，首屏可多显示一排卡片。 */
+const DEFAULT_HEIGHT = 480;
 const MAX_RATIO = 0.8;
 const KEY_STEP = 24;
 /** 鼠标离开后的缓冲收起时间，避免擦边即消失。 */

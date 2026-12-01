@@ -1,10 +1,11 @@
 /**
  * 画布节点卡片的 CSS Modules 类名映射。
  *
- * engine 只负责取哈希类名；把五组映射集中在此，避免装配文件随卡片种类增长。
+ * engine 只负责取哈希类名；把六组映射集中在此，避免装配文件随卡片种类增长。
  */
 import type { AiNodeCardClassNames } from './ai-node-card.ts';
 import type { FetchNodeCardClassNames } from './fetch-node-card.ts';
+import type { RecallNodeCardClassNames } from './recall-node-card.ts';
 import type {
   NodeDocClassNames,
   NodeMediaClassNames,
@@ -19,6 +20,7 @@ export interface CanvasNodeClassNames {
   readonly ai: AiNodeCardClassNames;
   readonly step: NodeStepClassNames;
   readonly fetch: FetchNodeCardClassNames;
+  readonly recall: RecallNodeCardClassNames;
 }
 
 export function createCanvasNodeClassNames(
@@ -65,6 +67,18 @@ export function createCanvasNodeClassNames(
       body: classOf('stepBody'), meta: classOf('stepMeta'),
       footer: classOf('stepFooter'), status: classOf('stepStatus'), run: classOf('stepRun'),
       url: classOf('fetchUrl'),
+    },
+    recall: {
+      root: classOf('recallCard'), header: classOf('recallHeader'), kicker: classOf('recallKicker'),
+      title: classOf('recallTitle'), statusDot: classOf('recallStatusDot'), body: classOf('recallBody'),
+      query: classOf('recallQuery'), evidence: classOf('recallEvidence'), row: classOf('recallRow'),
+      rowSelected: classOf('recallRowSelected'), check: classOf('recallCheck'),
+      rowMain: classOf('recallRowMain'), rowTitle: classOf('recallRowTitle'),
+      rowPath: classOf('recallRowPath'), rowSnippet: classOf('recallRowSnippet'),
+      score: classOf('recallScore'), empty: classOf('recallEmpty'), footer: classOf('recallFooter'),
+      count: classOf('recallCount'), action: classOf('recallAction'), run: classOf('recallRun'),
+      sendAi: classOf('recallSendAi'),
+      scan: classOf('recallScan'), notice: classOf('recallNotice'),
     },
   };
 }

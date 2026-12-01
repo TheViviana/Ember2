@@ -38,10 +38,22 @@ function issueCodes(value: CanvasDocument): readonly CanvasSchemaIssueCode[] {
   return inspect(value).issues.map((issue) => issue.code);
 }
 
-void test('CANVAS_NODE_TYPES：十种合法 type 全量且冻结', () => {
+void test('CANVAS_NODE_TYPES：十一种合法 type 全量且冻结', () => {
   assert.deepEqual(
     [...CANVAS_NODE_TYPES],
-    ['document', 'media', 'text', 'group', 'ai', 'prompt', 'split', 'merge', 'route', 'fetch'],
+    [
+      'document',
+      'media',
+      'text',
+      'group',
+      'ai',
+      'prompt',
+      'split',
+      'merge',
+      'route',
+      'fetch',
+      'recall',
+    ],
   );
   assert.equal(Object.isFrozen(CANVAS_NODE_TYPES), true);
 });

@@ -547,6 +547,59 @@ const COVERAGE: Readonly<Record<CanvasNodeType, Readonly<Record<Touchpoint, Land
       note: '右键/拉线菜单「抓取节点」；节点菜单含执行/取消执行',
     },
   },
+  recall: {
+    schema: {
+      files: ['packages/canvas-format/src/types.ts', 'packages/canvas-format/src/document.ts'],
+      note: 'CanvasRecallNode：query/evidence 仅 recall；evidence 上限 50，逐项校验 chunkId/docPath/title/snippet/score/selected',
+    },
+    nodeTypes: {
+      files: [NODE_TYPES_FILE],
+      note: 'CANVAS_NODE_TYPES 含 recall 字面量',
+    },
+    sizeSpec: {
+      files: [SIZE_SPEC_FILE],
+      note: 'NODE_BOX_SIZE.recall 一条（固定尺寸 420×340）',
+    },
+    registry: {
+      files: [REGISTRY_FILE],
+      note: 'recall 一条 NodeTypeSpec；runKind=recall，cardFactory 走 recall 渲染器',
+    },
+    projection: {
+      files: ['src/app/canvas/node-layout.ts'],
+      note: 'extractNodeViews 宽松解析 recallQuery/recallEvidence，非法项与非法 score 过滤',
+    },
+    factory: {
+      files: [
+        'src/app/canvas/canvas-interactions.ts',
+        'src/app/canvas/use-connection-node-choice.ts',
+      ],
+      note: 'createAddRecallNodeCommand；拉线落空菜单经注册表通用 chooseNode 新建',
+    },
+    render: {
+      files: [NODE_LAYER_FILE],
+      note: '注册表 cardFactory 分派到 renderRecallCard（缺省 runtime 为空状态）',
+    },
+    card: {
+      files: ['src/app/canvas/recall-node-card.ts', NODE_LAYER_FILE, CANVAS_CSS_FILE],
+      note: '检索卡片：问题输入 + 索引状态 + 证据包勾选 + 页脚操作',
+    },
+    runDispatch: {
+      files: [],
+      note: '无运行分派：runKind=recall 尚未接入 handlers.recall，dispatchNodeRun 返回 false（IPC 接线下一步）',
+    },
+    runner: {
+      files: [],
+      note: '无 runner：本步只做 UI 壳与 schema，检索 IPC 下一步接入',
+    },
+    runWiring: {
+      files: [],
+      note: '无运行接线：use-canvas-recall 由下一步接入',
+    },
+    menu: {
+      files: ['src/app/canvas/CanvasMenus.tsx'],
+      note: '注册表驱动右键/拉线菜单「全局检索」；动作 addRecall',
+    },
+  },
 };
 
 void test('每个画布节点类型都声明了全部 12 个真实触点', () => {
@@ -611,7 +664,7 @@ void test('注册表：全部节点类型均具备 schema / 渲染 / 运行 / �
     assert.equal(typeof spec.createInput, 'function', `${type} 缺少 createInput（schema/工厂）`);
     assert.equal(typeof spec.cardFactory, 'function', `${type} 缺少 cardFactory（渲染工厂）`);
     assert.ok(
-      spec.runKind === 'none' || spec.runKind === 'route' || spec.runKind === 'fetch',
+      spec.runKind === 'none' || spec.runKind === 'route' || spec.runKind === 'fetch' || spec.runKind === 'recall',
       `${type} runKind 非法：${String(spec.runKind)}`,
     );
     assert.ok(spec.menu.group.length > 0, `${type} 缺少菜单分组`);

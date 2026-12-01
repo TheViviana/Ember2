@@ -23,6 +23,8 @@ pub const E_ENCODING: &str = "E_ENCODING";
 pub const E_PERM: &str = "E_PERM";
 pub const E_BACKUP_FAILED: &str = "E_BACKUP_FAILED";
 pub const E_OCR_FAILED: &str = "E_OCR_FAILED";
+pub const E_RECALL_NOT_INDEXED: &str = "E_RECALL_NOT_INDEXED";
+pub const E_RECALL_CORRUPT: &str = "E_RECALL_CORRUPT";
 
 /// `E_BACKUP_FAILED` 的根因类别（CR-20261116-02 §8.2.1）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,6 +94,10 @@ pub enum VaultError {
     Perm,
     #[error("画布备份失败")]
     BackupFailed { cause: BackupCause },
+    #[error("尚未建立全局检索索引")]
+    RecallNotIndexed,
+    #[error("全局检索索引损坏或与当前模型不匹配：{0}")]
+    RecallCorrupt(String),
 }
 
 impl VaultError {
@@ -116,6 +122,8 @@ impl VaultError {
             Self::Encoding => E_ENCODING,
             Self::Perm => E_PERM,
             Self::BackupFailed { .. } => E_BACKUP_FAILED,
+            Self::RecallNotIndexed => E_RECALL_NOT_INDEXED,
+            Self::RecallCorrupt(_) => E_RECALL_CORRUPT,
         }
     }
 }
@@ -191,6 +199,8 @@ mod tests {
                 },
                 E_BACKUP_FAILED,
             ),
+            (VaultError::RecallNotIndexed, E_RECALL_NOT_INDEXED),
+            (VaultError::RecallCorrupt("bad".into()), E_RECALL_CORRUPT),
         ];
         for (error, expected) in cases {
             assert_eq!(error.code(), expected, "错误码映射漂移");

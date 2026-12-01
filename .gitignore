@@ -9,3 +9,6 @@ src-tauri/gen/
 .trae/
 # PDF.js 运行时资源，由 scripts/copy-pdfjs-assets.mjs 生成
 /public/pdfjs/
+# 全局检索的本地 embedding 模型，由 scripts/recall/fetch-model.mjs 下载
+/src-tauri/resources/recall/*
+!/src-tauri/resources/recall/.gitkeep

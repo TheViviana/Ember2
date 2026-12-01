@@ -1,0 +1,16 @@
+{
+  "builtAtMs": null,
+  "dim": 512,
+  "docsIndexed": 3,
+  "docsTotal": 8,
+  "engine": "bge-zh",
+  "error": null,
+  "modelAvailable": true,
+  "progress": {
+    "done": 3,
+    "total": 8
+  },
+  "rebuildRequired": false,
+  "staleDocs": 0,
+  "state": "building"
+}

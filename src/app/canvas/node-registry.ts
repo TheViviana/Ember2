@@ -1,7 +1,7 @@
 /**
  * 节点类型注册表（D4 全量）。
  *
- * 所有 10 种画布节点都由此表管理：新增节点类型只需
+ * 所有 11 种画布节点都由此表管理：新增节点类型只需
  * 1) 在 `packages/canvas-format` 增加 schema（如需新持久字段）；
  * 2) 在本表增加一条 `NodeTypeSpec`；
  * 3) 如需新卡片结构，新增一个 card 模块并在 `cardFactory` 中调用。
@@ -18,10 +18,10 @@ import type { ViewportSize, ViewportTransform } from './viewport.ts';
 import type { Point } from './viewport.ts';
 
 /** class 名分组（与 node-class-names 的键一致；此处本地声明以避免包间循环）。 */
-export type NodeClassNameGroup = 'media' | 'doc' | 'simple' | 'ai' | 'step' | 'fetch';
+export type NodeClassNameGroup = 'media' | 'doc' | 'simple' | 'ai' | 'step' | 'fetch' | 'recall';
 
 /** 运行管线种类：'none' 不参与自动执行；其余对应各自的 runner。 */
-export type NodeRunKind = 'none' | 'route' | 'fetch';
+export type NodeRunKind = 'none' | 'route' | 'fetch' | 'recall';
 
 export type NodeMenuGroup = 'basic' | 'text' | 'flow' | 'ai';
 
@@ -77,6 +77,8 @@ export interface NodeCardRenderers {
   ) => void;
   readonly route: (item: HTMLElement, node: CanvasNodeView) => void;
   readonly fetch: (item: HTMLElement, node: CanvasNodeView) => void;
+  readonly recall: (item: HTMLElement, node: CanvasNodeView) => void;
+  readonly group: (item: HTMLElement, node: CanvasNodeView) => void;
 }
 
 export interface NodeCardRenderContext {
@@ -210,13 +212,11 @@ export const NODE_TYPE_SPEC: Readonly<Record<CanvasNodeType, NodeTypeSpec>> = Ob
       type: 'group',
       label: '分组',
     }),
-    cardFactory: (ctx) => {
-      if (ctx.item.textContent !== ctx.node.label) ctx.item.textContent = ctx.node.label;
-    },
+    cardFactory: (ctx) => ctx.renderers.group(ctx.item, ctx.node),
     runKind: 'none',
     menu: { group: 'basic', label: '分组' },
     classNames: 'simple',
-    cardTag: null,
+    cardTag: 'group',
   },
   ai: {
     type: 'ai',
@@ -335,6 +335,25 @@ export const NODE_TYPE_SPEC: Readonly<Record<CanvasNodeType, NodeTypeSpec>> = Ob
     connection: { order: 70, label: '新建抓取节点' },
     classNames: 'fetch',
     cardTag: 'fetch',
+  },
+  recall: {
+    type: 'recall',
+    label: '全局检索',
+    width: NODE_BOX_SIZE.recall.width,
+    height: NODE_BOX_SIZE.recall.height,
+    createInput: (point, ctx) => ({
+      id: ctx.makeId(),
+      x: point.x,
+      y: point.y,
+      type: 'recall',
+      label: '全局检索',
+    }),
+    cardFactory: (ctx) => ctx.renderers.recall(ctx.item, ctx.node),
+    runKind: 'recall',
+    menu: { group: 'ai', label: '全局检索', action: 'addRecall' },
+    connection: { order: 80, label: '新建检索节点' },
+    classNames: 'recall',
+    cardTag: 'recall',
   },
 });
 

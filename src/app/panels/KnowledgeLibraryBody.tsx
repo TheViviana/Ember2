@@ -40,6 +40,8 @@ import {
 } from './media/media-actions.ts';
 import { hashFromMediaPath } from '../../core/media-kind.ts';
 import { formatUnknownError } from '../../core/errors.ts';
+import { vaultApi } from '../../data/app-api.ts';
+import { startFileDrag } from '../dnd/tauri-file-drag.ts';
 import { Icon } from '../../ui/icon.tsx';
 import styles from './knowledge-library.module.css';
 
@@ -53,6 +55,7 @@ interface PreviewTarget {
 interface DeleteTarget {
   readonly path: string;
   readonly title: string;
+  readonly kind: LibraryItemKind;
   readonly hash: string | undefined;
   readonly annotationCount: number;
 }
@@ -99,9 +102,16 @@ function readDragPayload(event: ReactDragEvent): DragPayload | null {
   }
 }
 
-/** 文档 / 画布来自库索引，媒体条目才允许删除。 */
-function isMediaItem(item: LibraryItem): boolean {
-  return item.kind !== 'doc' && item.kind !== 'canvas';
+/** 库根 + 相对路径 → 系统绝对路径（拖到桌面时使用）。 */
+function absoluteLibraryPath(root: string, relative: string): string {
+  if (root === '' || relative === '') return '';
+  const sep = root.includes('\\') ? '\\' : '/';
+  return root.endsWith(sep) ? `${root}${relative}` : `${root}${sep}${relative}`;
+}
+
+/** 文档 / 画布来自库索引，媒体条目来自媒体索引；三类都允许删除。 */
+function isDeletableItem(item: LibraryItem): boolean {
+  return item.path !== '';
 }
 
 function KindIcon({ kind }: { readonly kind: LibraryItemKind }) {
@@ -283,6 +293,7 @@ export function KnowledgeLibraryBody() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [creatingDoc, setCreatingDoc] = useState(false);
   const [cleanupAnnotations, setCleanupAnnotations] = useState(false);
   const [orphanBusy, setOrphanBusy] = useState(false);
   const root = useEmberStore((state) => state.identity?.root ?? '');
@@ -403,12 +414,15 @@ export function KnowledgeLibraryBody() {
       event.preventDefault();
       return;
     }
+    // 优先让系统接管拖出（Finder / 桌面）；插件不可用时 HTML5 拖拽仍然可用。
+    const absolute = absoluteLibraryPath(root, item.path);
+    if (absolute !== '') void startFileDrag(absolute);
     event.dataTransfer.setData(
       LIBRARY_DRAG_MIME,
       JSON.stringify({ path: item.path, kind: item.kind }),
     );
     event.dataTransfer.effectAllowed = 'copyMove';
-  }, []);
+  }, [root]);
 
   const handleFolderDrop = useCallback((event: ReactDragEvent, dir: string): void => {
     event.preventDefault();
@@ -454,6 +468,7 @@ export function KnowledgeLibraryBody() {
       setDeleteTarget({
         path: item.path,
         title: item.title,
+        kind: item.kind,
         hash,
         annotationCount:
           hash === undefined ? 0 : (reading.find((summary) => summary.hash === hash)?.annotationCount ?? 0),
@@ -466,24 +481,65 @@ export function KnowledgeLibraryBody() {
     if (deleteTarget === null || deleting) return;
     setDeleting(true);
     setActionError(null);
-    void deleteMediaEntry(deleteTarget.path, deleteTarget.hash, cleanupAnnotations)
-      .then(async (result) => {
-        pushNotice(
-          result.via === 'system' ? '已移入系统回收站' : '已移入库内回收站',
-          'info',
-        );
-        if (result.cleanupFailed) {
-          pushNotice('媒体已删除，但阅读标注清理失败，可稍后重试', 'error');
+    void (async () => {
+      try {
+        if (deleteTarget.kind === 'doc') {
+          await vaultApi.remove(deleteTarget.path);
+          await useEmberStore.getState().reconcilePaths([deleteTarget.path]);
+          pushNotice('文章已移入回收站', 'info');
+          await loadLibraryData();
+        } else if (deleteTarget.kind === 'canvas') {
+          await vaultApi.remove(deleteTarget.path);
+          const list = await listCanvases();
+          setCanvases(list);
+          pushNotice('画布已移入回收站', 'info');
+        } else {
+          const result = await deleteMediaEntry(
+            deleteTarget.path,
+            deleteTarget.hash,
+            cleanupAnnotations,
+          );
+          pushNotice(
+            result.via === 'system' ? '已移入系统回收站' : '已移入库内回收站',
+            'info',
+          );
+          if (result.cleanupFailed) {
+            pushNotice('媒体已删除，但阅读标注清理失败，可稍后重试', 'error');
+          }
+          await loadLibraryData();
         }
         if (preview?.path === deleteTarget.path) setPreview(null);
         setDeleteTarget(null);
+      } catch (error: unknown) {
+        setActionError(`删除失败：${formatUnknownError(error, '未知错误')}`);
+      } finally {
+        setDeleting(false);
+      }
+    })();
+  }, [deleteTarget, deleting, cleanupAnnotations, preview, loadLibraryData, listCanvases, setCanvases]);
+
+  const handleNewDoc = useCallback((): void => {
+    if (creatingDoc) return;
+    setCreatingDoc(true);
+    const taken = new Set(docs.keys());
+    let rel = '未命名.md';
+    for (let n = 2; taken.has(rel); n += 1) rel = `未命名 ${n}.md`;
+    void useEmberStore
+      .getState()
+      .createDoc(rel)
+      .then(async (result) => {
+        if (!result.ok) {
+          setActionError(`新建文章失败：${result.message}`);
+          return;
+        }
+        openWindow(result.rel, EDITOR_WINDOW_CONTENT, getViewport());
         await loadLibraryData();
       })
       .catch((error: unknown) => {
-        setActionError(`删除失败：${formatUnknownError(error, '未知错误')}`);
+        setActionError(`新建文章失败：${formatUnknownError(error, '未知错误')}`);
       })
-      .finally(() => setDeleting(false));
-  }, [deleteTarget, deleting, cleanupAnnotations, preview, loadLibraryData]);
+      .finally(() => setCreatingDoc(false));
+  }, [creatingDoc, docs, loadLibraryData]);
 
   const handleCleanupOrphans = useCallback((): void => {
     if (orphans.length === 0 || orphanBusy) return;
@@ -713,13 +769,29 @@ export function KnowledgeLibraryBody() {
 
         <div className={styles.content}>
           {groups.length > 0 ? (
-            groups.map((group) => (
+            groups.map((group, groupIndex) => (
               <section key={group.key} className={styles.group} aria-label={group.label}>
                 <h3 className={styles.groupTitle}>
                   {group.label}
                   <span className={styles.groupCount}>{group.items.length}</span>
                 </h3>
                 <ul className={styles.grid}>
+                  {groupIndex === 0 ? (
+                    <li key="__new_doc__" className={styles.cardItem}>
+                      <button
+                        type="button"
+                        className={styles.newCard}
+                        title="新建文章"
+                        disabled={creatingDoc}
+                        onClick={handleNewDoc}
+                      >
+                        <span className={styles.newCardPlus} aria-hidden="true">+</span>
+                        <span className={styles.newCardLabel}>
+                          {creatingDoc ? '创建中…' : '新建文章'}
+                        </span>
+                      </button>
+                    </li>
+                  ) : null}
                   {group.items.map((item) => (
                     <li key={item.id} className={styles.cardItem}>
                       <LibraryCard
@@ -729,7 +801,7 @@ export function KnowledgeLibraryBody() {
                         onOpen={handleOpen}
                         onDragStart={handleCardDragStart}
                       />
-                      {isMediaItem(item) ? (
+                      {isDeletableItem(item) ? (
                         <button
                           type="button"
                           className={styles.cardDelete}
@@ -748,15 +820,29 @@ export function KnowledgeLibraryBody() {
           ) : mediaStatus === 'loading' || mediaStatus === 'idle' ? (
             <p className={styles.hint}>正在读取知识库…</p>
           ) : (
-            <p className={styles.hint}>
-              {scopedItems.length === 0
-                ? location?.kind === 'favorites'
-                  ? '收藏夹还是空的，把条目拖到左侧「收藏夹」即可。'
-                  : location?.kind === 'folder'
-                    ? '这个文件夹里还没有文档。'
-                    : '知识库还是空的，先写一篇文档或导入一个文件。'
-                : '没有匹配的条目。'}
-            </p>
+            <div className={styles.emptyNew}>
+              <button
+                type="button"
+                className={styles.newCard}
+                title="新建文章"
+                disabled={creatingDoc}
+                onClick={handleNewDoc}
+              >
+                <span className={styles.newCardPlus} aria-hidden="true">+</span>
+                <span className={styles.newCardLabel}>
+                  {creatingDoc ? '创建中…' : '新建文章'}
+                </span>
+              </button>
+              <p className={styles.hint}>
+                {scopedItems.length === 0
+                  ? location?.kind === 'favorites'
+                    ? '收藏夹还是空的，把条目拖到左侧「收藏夹」即可。'
+                    : location?.kind === 'folder'
+                      ? '这个文件夹里还没有文档。'
+                      : '知识库还是空的，先写一篇文档或导入一个文件。'
+                  : '没有匹配的条目。'}
+              </p>
+            </div>
           )}
         </div>
         </section>
@@ -779,7 +865,21 @@ export function KnowledgeLibraryBody() {
         <DeleteConfirmDialog
           path={deleteTarget.path}
           deleting={deleting}
-          cleanupCount={deleteTarget.annotationCount}
+          title={
+            deleteTarget.kind === 'doc'
+              ? '确认删除文章'
+              : deleteTarget.kind === 'canvas'
+                ? '确认删除画布'
+                : '确认删除媒体'
+          }
+          message={
+            deleteTarget.kind === 'doc'
+              ? `确认删除「${deleteTarget.title}」？文件将移入回收站。`
+              : deleteTarget.kind === 'canvas'
+                ? `确认删除画布「${deleteTarget.title}」？将移入回收站。`
+                : undefined
+          }
+          cleanupCount={deleteTarget.kind === 'doc' || deleteTarget.kind === 'canvas' ? 0 : deleteTarget.annotationCount}
           cleanupChecked={cleanupAnnotations}
           onCleanupChange={setCleanupAnnotations}
           onCancel={() => setDeleteTarget(null)}

@@ -60,6 +60,10 @@ import type {
   OcrLineDto,
   ReadCanvasDto,
   ReadDocDto,
+  RecallBuildDto,
+  RecallEngineDto,
+  RecallSearchDto,
+  RecallStatusDto,
   ReadingDeleteRequest,
   ReadingReadDto,
   ReadingSummaryDto,
@@ -171,6 +175,12 @@ export interface IpcCommandMap {
   ai_chat_cancel: { args: AiChatCancelRequest; result: AiChatCancelDto };
   translate_online: { args: TranslateOnlineInvokeArgs; result: string };
   web_fetch: { args: WebFetchRequest; result: WebFetchDto };
+
+  recall_status: { args: undefined; result: RecallStatusDto };
+  recall_build: { args: undefined; result: RecallBuildDto };
+  recall_cancel: { args: undefined; result: null };
+  recall_search: { args: { query: string; limit?: number }; result: RecallSearchDto };
+  recall_engine: { args: undefined; result: RecallEngineDto };
 
   library_list: { args: undefined; result: LibraryDto[] };
   library_add: { args: LibraryAddRequest; result: LibraryDto };

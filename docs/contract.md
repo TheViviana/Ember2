@@ -91,6 +91,8 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 | `E_FETCH_TYPE` | `content-type` 不在 `text/html` / `application/xhtml+xml` / `text/plain` / `text/markdown` 白名单 | 不支持的响应类型：`<media type>` |
 | `E_ENCODING` | `content-type` 显式声明非 UTF-8 charset，或正文不是合法 UTF-8 | `暂不支持非 UTF-8 页面（charset=<值>）` / 页面不是合法 UTF-8 |
 | `E_OCR_FAILED` | `ocr_image` 无法解码图片 / Vision 执行失败 / 当前平台不支持 | 图片文字识别失败 |
+| `E_RECALL_NOT_INDEXED` | 当前库尚未建立检索索引时调用 `recall_search`；前端引导建立索引 | 当前库尚未建立检索索引 |
+| `E_RECALL_CORRUPT` | 索引 schema / 维度 / 引擎与当前不一致或读取失败；前端提示重建 | 检索索引已损坏，需要重建 |
 
 映射规则：
 
@@ -169,6 +171,16 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 - `media://localhost/<相对路径>` 只读协议：仅暴露 `media/` 下文件，拒绝越界与 symlink；支持单段 `Range`（206），单次响应内存上限 20 MiB，无 Range 且超限时返回首段并带 `Content-Range`，超出范围返回 416。
 - `vault_scan` 仅返回 `.md`；跳过 `.` 开头的隐藏项、symlink、顶层 `media/`，深度上限取 `vault_constants.maxScanDepth`。
 - `vault_list` 只列单层、跳过隐藏项与 symlink；`vault_rename` 目标已存在固定报 `E_INVALID_ARG`，不覆盖。CR-20261122-64：`vault_rename` 同时接受普通目录（同库内 `rename`，不动内容、不跟随内部 symlink），目录结果的 `bytes=0`、`sha256=""`；目标存在、源为 symlink/特殊文件、或目标位于源目录内部时失败并保留源目录；跨卷失败同样保留源目录，不做递归复制。
+
+### recall（已注册 5 条；作用于当前库）
+
+| 命令 | 请求 | 响应 | 可能错误 |
+|---|---|---|---|
+| `recall_status` | 无 | `RecallStatusDto { state, engine, dim, docsTotal, docsIndexed, staleDocs, builtAtMs, progress, error, modelAvailable, rebuildRequired }` | `E_NOT_FOUND` `E_IO` |
+| `recall_build` | 无 | `RecallBuildDto { started, reason }` | `E_NOT_FOUND` |
+| `recall_cancel` | 无 | `null` | 无 |
+| `recall_search` | `{ query, limit? }` | `RecallSearchDto { results, tookMs, engine }`（`results` 为 `RecallEvidenceDto[] { chunkId, docPath, title, heading, snippet, score }`） | `E_NOT_FOUND` `E_RECALL_NOT_INDEXED` `E_RECALL_CORRUPT` |
+| `recall_engine` | 无 | `RecallEngineDto { engine, dim, modelAvailable }` | 无 |
 
 ### history（CR-20261119-21 已注册 5 条；作用于当前库）
 

@@ -488,6 +488,63 @@
   outline-offset: var(--focus-ring-gap);
 }
 
+/* 2026-12-02：网格首格「新建文章」方格子（虚线边框 + 居中 + 号）。 */
+.newCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  width: 100%;
+  min-height: 150px;
+  padding: var(--space-sm);
+  border: 1px dashed var(--ember-border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ember-text-muted);
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.newCard:hover:not(:disabled) {
+  background: var(--ember-bg-hover);
+  border-color: var(--ember-border-focus);
+  color: var(--ember-text-primary);
+}
+
+.newCard:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.newCard:focus-visible {
+  outline: var(--focus-ring-width) solid var(--ember-border-focus);
+  outline-offset: var(--focus-ring-gap);
+}
+
+.newCardPlus {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.newCardLabel {
+  font-size: var(--text-xs);
+}
+
+.emptyNew {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.emptyNew .newCard {
+  width: 150px;
+}
+
 /* ---------- 音视频预览 ---------- */
 
 .previewScrim {

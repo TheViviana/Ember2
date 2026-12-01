@@ -1,8 +1,8 @@
 /* CR-20261121-49：按钮缩小并向状态栏贴近，作为 AI 浮层的锚点。
-   §4.2：right 16、bottom = 状态栏 32 + 12 = 44。 */
+   2026-12-02：右侧与底部使用同一表达式，保证两边 Padding 完全一致（视觉上左移）。 */
 .button {
   position: fixed;
-  right: var(--space-md);
+  right: calc(var(--statusbar-height) + 12px);
   bottom: calc(var(--statusbar-height) + 12px);
   z-index: var(--z-chrome);
   display: inline-flex;

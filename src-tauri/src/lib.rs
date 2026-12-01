@@ -10,6 +10,7 @@ pub mod ai;
 pub mod ipc;
 pub mod net;
 pub mod ocr;
+pub mod recall;
 pub mod translate;
 pub mod vault;
 
@@ -76,11 +77,18 @@ pub fn run() {
         vault::library::library_current,
         vault::onboarding::onboarding_status,
         vault::onboarding::onboarding_mark,
+        recall::commands::recall_status,
+        recall::commands::recall_build,
+        recall::commands::recall_cancel,
+        recall::commands::recall_search,
+        recall::commands::recall_engine,
     ];
 
     tauri::Builder::default()
         // T13 CR-A 补充：系统文件夹选择器插件
         .plugin(tauri_plugin_dialog::init())
+        // 2026-12-02：知识库条目拖出到桌面/Finder
+        .plugin(tauri_plugin_drag::init())
         // P7：自动更新插件（endpoint/pubkey 在 tauri.conf.json 的 plugins.updater）
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
@@ -89,6 +97,10 @@ pub fn run() {
             app.manage(logging::init(app.handle()));
             let state = vault::bootstrap(app.handle());
             app.manage(state);
+            // 全局检索状态：引擎信息只解析一次（仅检查模型文件是否存在）。
+            app.manage(recall::state::RecallState::new());
+            app.state::<recall::state::RecallState>()
+                .initialize(app.handle());
             // T5b：AI 门面与在途流取消表，随进程常驻。
             app.manage(ai::client::AiTransport::new());
             app.manage(Arc::new(ai::commands::ChatRegistry::new()));

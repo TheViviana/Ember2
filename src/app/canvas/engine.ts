@@ -68,6 +68,7 @@ import {
   type CanvasNoticeCode,
 } from './notice.ts';
 import { createNodeLayer, type DocLinkCounts, type NodeLayer } from './node-layer.ts';
+import type { RecallRuntimeView } from './recall-node-card.ts';
 import { createCanvasNodeClassNames } from './node-class-names.ts';
 import { createDocPreviewRenderer } from './preview-dom.ts';
 import type { SplitPreview } from './split-preview.ts';
@@ -157,6 +158,9 @@ export interface CanvasEngineOptions {
   /** M2-c：路由模式 chip 点击循环 keyword ↔ ai。 */
   readonly onUpdateRouteMatch?: (id: string, match: 'keyword' | 'ai') => void; readonly onUpdateRouteText?: (id: string, text: string) => boolean;
   readonly onUpdateFetchUrl?: (id: string, url: string) => void; readonly onCancelRun?: (kind: 'ai' | 'step' | 'route' | 'fetch') => void;
+  readonly readRecallRuntime?: (id: string) => RecallRuntimeView;
+  readonly onRecallQuery?: (id: string, query: string) => void; readonly onRecallSearch?: (id: string) => void;
+  readonly onRecallToggle?: (id: string, chunkId: string) => void; readonly onRecallBuildIndex?: () => void; readonly onRecallCancelIndex?: () => void; readonly onRecallSendToAi?: (id: string) => void;
   /** 分块节点内联配置：mode 切换与块大小循环（chunkChars=null 删除字段）。 */
   readonly onUpdateSplitConfig?: (
     id: string,
@@ -351,6 +355,7 @@ export class CanvasEngine {
       readStepProgress: (id) => this.readStepProgress(id),
       readStepFailed: (id) => this.readStepFailed(id),
       readRunOutcome: (id) => this.readRunOutcome(id),
+      readRecallRuntime: options.readRecallRuntime, onRecallQuery: options.onRecallQuery, onRecallSearch: options.onRecallSearch, onRecallToggle: options.onRecallToggle, onRecallBuildIndex: options.onRecallBuildIndex, onRecallCancelIndex: options.onRecallCancelIndex, onRecallSendToAi: options.onRecallSendToAi,
       readDocLinkCounts: options.readDocLinkCounts,
       // CR-20261121-59：提示词右下角「开始」钮 → 所连 AI 节点执行。
       onRunPrompt: options.onRunPrompt,
@@ -358,7 +363,7 @@ export class CanvasEngine {
       onRunSplit: options.onRunSplit, onRunMerge: options.onRunMerge, onRunNode: options.onRunNode, onUpdateRouteMatch: options.onUpdateRouteMatch, onUpdateRouteText: options.onUpdateRouteText, onCancelRun: options.onCancelRun, fetchClassNames: classNames.fetch, onUpdateFetchUrl: options.onUpdateFetchUrl,
       onUpdateSplitConfig: options.onUpdateSplitConfig,
       onOpenAiModel: (id) => this.emitEngineEvent({ kind: 'doubleClickNode', nodeId: id }),
-      simpleClassNames: classNames.simple, aiClassNames: classNames.ai, stepClassNames: classNames.step,
+      simpleClassNames: classNames.simple, aiClassNames: classNames.ai, stepClassNames: classNames.step, recallClassNames: classNames.recall,
       onEditBlock: (id) => this.emitEngineEvent({ kind: 'doubleClickNode', nodeId: id }), onRetryBlock: options.onRetryBlock,
       readMergeInputCount: (id) => countMergeInputs(this.getDocument().nodes, this.getDocument().edges, id), readMergeOutputIsDocument: (id) => mergeOutputsToDocument(this.getDocument().nodes, this.getDocument().edges, id),
       readAiInputCount: (id) => countAiInputs(this.getDocument().nodes, this.getDocument().edges, id),
@@ -1436,6 +1441,13 @@ export class CanvasEngine {
   /** CR-20261121-56：外部数据（链接索引等）到达后强制重算视图并重绘卡片。 */
   refreshViews(): void {
     this.syncViewsFromDocument();
+  }
+
+  /** 外部瞬态视图（recall 运行时）变化：只调度重绘，不重建文档视图。 */
+  requestRedraw(): void {
+    if (!this.mounted) return;
+    for (const node of this.nodeViews) this.dirtyNodeIds.add(node.id);
+    this.scheduleFrame();
   }
 
   /** CR-20261122-63：编辑浮层覆盖节点时抑制底层装饰，不写文档/历史。 */

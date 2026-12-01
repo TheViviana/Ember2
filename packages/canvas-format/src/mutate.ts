@@ -8,6 +8,7 @@ import type {
   CanvasMoveEntry,
   CanvasMutateResult,
   CanvasNodeInput,
+  CanvasRecallEvidence,
   CanvasSplitMode,
 } from './types.ts';
 
@@ -33,16 +34,21 @@ type MutableChanges = {
   dedupe?: boolean | null;
   /** fetch 节点目标 URL；null=删除字段。 */
   url?: string | null;
+  /** recall 节点问题文本；null=删除字段。 */
+  query?: string | null;
+  /** recall 节点证据快照；null=删除字段。 */
+  evidence?: readonly CanvasRecallEvidence[] | null;
   /** 节点级 meta 整体替换；null=删除字段。 */
   meta?: Record<string, unknown> | null;
 };
-const TEXT_CHANGE_KEYS = ['label', 'docPath', 'text', 'model', 'url'] as const;
+const TEXT_CHANGE_KEYS = ['label', 'docPath', 'text', 'model', 'url', 'query'] as const;
 const SIZE_CHANGE_KEYS = ['w', 'h'] as const;
 const MODE_CHANGE_KEYS = ['mode'] as const;
 const CHUNK_CHANGE_KEYS = ['chunkChars'] as const;
 const OUTPUT_CHANGE_KEYS = ['output'] as const;
 const MATCH_CHANGE_KEYS = ['match'] as const;
 const DEDUPE_CHANGE_KEYS = ['dedupe'] as const;
+const EVIDENCE_CHANGE_KEYS = ['evidence'] as const;
 const META_CHANGE_KEYS = ['meta'] as const;
 
 interface Draft {
@@ -357,13 +363,15 @@ function applyUpdateNode(draft: Draft, command: RawRecord, commandIndex: number)
     key === 'match' ||
     key === 'dedupe' ||
     key === 'url' ||
+    key === 'query' ||
+    key === 'evidence' ||
     key === 'meta';
   if (keys.length === 0 || !keys.every(isAllowedKey)) {
     return failure(
       commandIndex,
       'E_MUTATE_COMMAND',
       changesPath,
-      'updateNode.changes 至少含一个 label/docPath/w/h/text/model/mode/chunkChars/output/match/dedupe/url/meta，且不得夹带其他键',
+      'updateNode.changes 至少含一个 label/docPath/w/h/text/model/mode/chunkChars/output/match/dedupe/url/query/evidence/meta，且不得夹带其他键',
     );
   }
 
@@ -479,6 +487,20 @@ function applyUpdateNode(draft: Draft, command: RawRecord, commandIndex: number)
       'meta 只能是对象或 null',
     );
   }
+  for (const key of EVIDENCE_CHANGE_KEYS) {
+    if (!hasOwn(changes, key)) continue;
+    const value = changes[key];
+    if (value === null || Array.isArray(value)) {
+      updates.evidence = value as readonly CanvasRecallEvidence[] | null;
+      continue;
+    }
+    return failure(
+      commandIndex,
+      'E_MUTATE_COMMAND',
+      `${changesPath}/${key}`,
+      'evidence 只能是数组或 null',
+    );
+  }
 
   const index = findNodeIndex(draft.nodes, id);
   if (index < 0) {
@@ -560,6 +582,15 @@ function applyUpdateNode(draft: Draft, command: RawRecord, commandIndex: number)
       delete next[key];
     } else if (isRecord(value)) {
       next[key] = cloneStructure(value);
+    }
+  }
+  for (const key of EVIDENCE_CHANGE_KEYS) {
+    if (!hasOwn(changes, key)) continue;
+    const value = updates.evidence;
+    if (value === null) {
+      delete next.evidence;
+    } else if (Array.isArray(value)) {
+      next.evidence = cloneStructure(value);
     }
   }
   draft.nodes[index] = next;

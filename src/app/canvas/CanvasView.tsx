@@ -33,6 +33,7 @@ import {
   createAddDocumentNodeCommand,
   createAddMediaNodeCommand,
   createAddMergeNodeCommand,
+  createAddRecallNodeCommand,
   createAddRouteNodeCommand,
   createAddFetchNodeCommand,
   createAddSplitNodeCommand,
@@ -40,6 +41,8 @@ import {
   createConnectNewNodeCommands,
   createConnectionNodePorts,
   createDuplicateNodeCommands,
+  createGroupFrameCommand,
+  groupFrameBounds,
   createRemoveEdgeCommands,
   createRemoveNodeCommands,
   createReverseEdgeCommands,
@@ -206,7 +209,7 @@ export interface CanvasViewController {
   /** CR-20261119-13：命令总线委托——取消手势。 */
   cancelGesture(): void;
   /** 视口中心新建文本、AI 或文档节点；文档节点传 docPath。 */
-  addNodeCentered(kind: 'text' | 'ai' | 'document', docPath?: string): boolean;
+  addNodeCentered(kind: 'text' | 'ai' | 'recall' | 'document', docPath?: string): boolean;
   /** S4：看板定位——按文档路径查找节点，选中并居中；未找到返回 false。 */
   revealDoc(docPath: string): boolean;
   /** CR-20261119-13：命令总线委托——是否有选中。 */
@@ -234,8 +237,6 @@ export interface CanvasViewProps {
   }) => void;
   /** CR-20261121-58：右键菜单快捷键加速器（action id → 展示串，如 '⌘T'）。 */
   readonly menuAccelerators?: Readonly<Record<string, string>>;
-  /** 恒定显示的新手帮助入口：打开使用说明与引导面板。 */
-  readonly onOpenHelp?: () => void;
 }
 
 /** 节点 id → 绑定的库内相对文档路径；未绑定返回 null。 */
@@ -257,7 +258,7 @@ function docPathOf(engine: CanvasEngine, nodeId: string): string | null {
 }
 
 export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(function CanvasView(
-  { active, canvasId, store, registry, onSwitchFailure, onCollectFiles, onOpenReadMode, menuAccelerators, onOpenHelp },
+  { active, canvasId, store, registry, onSwitchFailure, onCollectFiles, onOpenReadMode, menuAccelerators },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -757,24 +758,30 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           }
           break;
         }
-        case 'addAi': {
+        case 'addAi':
           if (worldPt !== null) commands.push(createAddAiNodeCommand(worldPt.x, worldPt.y));
           break;
-        }
-        case 'addSplit': {
+        case 'addSplit':
           if (worldPt !== null) commands.push(createAddSplitNodeCommand(worldPt.x, worldPt.y));
           break;
-        }
-        case 'addMerge': {
+        case 'addMerge':
           if (worldPt !== null) commands.push(createAddMergeNodeCommand(worldPt.x, worldPt.y));
           break;
-        }
-        case 'addRoute': {
+        case 'addRoute':
           if (worldPt !== null) commands.push(createAddRouteNodeCommand(worldPt.x, worldPt.y));
           break;
-        }
-        case 'addFetch': {
+        case 'addFetch':
           if (worldPt !== null) commands.push(createAddFetchNodeCommand(worldPt.x, worldPt.y));
+          break;
+        case 'addRecall':
+          if (worldPt !== null) commands.push(createAddRecallNodeCommand(worldPt.x, worldPt.y));
+          break;
+        case 'addGroupFrame': {
+          const selected = engine.getSelection().nodes;
+          const views = engine.getNodeViews().filter((view) => selected.has(view.id));
+          if (views.length === 0) { pushNotice('先框选要分组的节点，再新建分组框', 'warning'); closeMenu(); return; }
+          const rects = views.map((view) => ({ ...nodeSizeOf(view), x: view.x, y: view.y }));
+          commands.push(createGroupFrameCommand(groupFrameBounds(rects)));
           break;
         }
         case 'createArticle': {
@@ -1655,7 +1662,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       cancelGesture: (): void => {
         sessionRef.current?.engine.cancelGesture();
       },
-      addNodeCentered: (kind: 'text' | 'ai' | 'document', docPath?: string): boolean => {
+      addNodeCentered: (kind: 'text' | 'ai' | 'recall' | 'document', docPath?: string): boolean => {
         const session = sessionRef.current;
         const host = hostRef.current;
         if (session === null || host === null || (kind === 'document' && docPath === undefined)) return false;
@@ -1668,9 +1675,10 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           x: rect.width / 2,
           y: rect.height / 2,
         });
-        const command = kind === 'document'
-          ? createAddDocumentNodeCommand(world.x, world.y, docPath ?? '')
-          : kind === 'text' ? createAddTextNodeCommand(world.x, world.y) : createAddAiNodeCommand(world.x, world.y);
+        const command = kind === 'document' ? createAddDocumentNodeCommand(world.x, world.y, docPath ?? '')
+          : kind === 'text' ? createAddTextNodeCommand(world.x, world.y)
+          : kind === 'recall' ? createAddRecallNodeCommand(world.x, world.y)
+          : createAddAiNodeCommand(world.x, world.y);
         if (!session.engine.executeCommands([command])) {
           pushNotice('画布操作失败，未应用更改', 'error');
           return false;
@@ -1782,17 +1790,6 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           画布含 schema 问题，已整幅只读；修复文件后重新打开。
         </p>
       ) : null}
-      {onOpenHelp === undefined ? null : (
-        <button
-          type="button"
-          className={styles.helpButton}
-          title="使用说明与新手引导"
-          aria-label="使用说明与新手引导"
-          onClick={onOpenHelp}
-        >
-          ?
-        </button>
-      )}
       <CanvasOverlays
         menu={menu}
         onMenuAction={executeMenuAction}

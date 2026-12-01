@@ -29,7 +29,8 @@
   top: 0;
   right: 0;
   left: calc(72px + var(--space-lg));
-  height: 24px;
+  /* 2026-12-02：只加高隐形拖拽感应区，不改变视觉；中部切换与右侧操作簇仍在 DOM 后方覆盖。 */
+  height: var(--topbar-height);
   pointer-events: auto;
 }
 

@@ -157,6 +157,15 @@ export const COMMAND_DEFINITIONS = Object.freeze([
     defaultKeybinding: [{ key: 'A', meta: true, shift: true }],
   },
   {
+    id: 'canvas.add_recall',
+    title: '新建全局检索节点',
+    category: '画布',
+    keywords: ['新建', '检索', '搜索', 'recall', '知识库', '节点'],
+    isEnabled: (ctx: CommandContextSnapshot) => ({
+      enabled: ctx.workspaceMode === 'canvas' && ctx.activeCanvasId !== null,
+    }),
+  },
+  {
     id: 'canvas.zoom_in',
     title: '画布放大',
     category: '画布',

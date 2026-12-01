@@ -704,6 +704,9 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
       'canvas.add_ai': () => {
         canvasRef.current?.addNodeCentered('ai');
       },
+      'canvas.add_recall': () => {
+        canvasRef.current?.addNodeCentered('recall');
+      },
       'canvas.zoom_in': () => {
         canvasRef.current?.zoomAt(KEY_ZOOM_FACTOR);
       },
@@ -865,6 +868,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
         onModeChange={handleModeChange}
         onOpenSettings={handleToggleSettings}
         onOpenSearch={palette.open}
+        onOpenHelp={() => openSettingsAt('help')}
         settingsOpen={panels.open.settings}
         settingsButtonRef={settingsButtonRef}
       />
@@ -900,7 +904,6 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
             onCollectFiles={handleCollectFiles}
             onOpenReadMode={handleOpenReadMode}
             menuAccelerators={menuAccelerators}
-            onOpenHelp={() => openSettingsAt('help')}
           />
         </main>
       </div>

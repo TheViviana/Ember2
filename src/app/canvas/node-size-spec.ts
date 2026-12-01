@@ -24,10 +24,11 @@ export const NODE_BOX_SIZE: Readonly<Record<CanvasNodeType, NodeBoxSize>> = Obje
   merge: { width: 264, height: 100 },
   route: { width: 280, height: 128 },
   fetch: { width: 280, height: 128 },
+  recall: { width: 420, height: 340 },
 });
 
 /** 尺寸固定、不可拖拽改变的节点种类。 */
-export type FixedSizeNodeKind = 'ai' | 'prompt' | 'split' | 'merge' | 'route' | 'fetch';
+export type FixedSizeNodeKind = 'ai' | 'prompt' | 'split' | 'merge' | 'route' | 'fetch' | 'recall';
 
 export function isFixedSizeNodeKind(kind: string | undefined): kind is FixedSizeNodeKind {
   return (
@@ -36,6 +37,7 @@ export function isFixedSizeNodeKind(kind: string | undefined): kind is FixedSize
     kind === 'split' ||
     kind === 'merge' ||
     kind === 'route' ||
-    kind === 'fetch'
+    kind === 'fetch' ||
+    kind === 'recall'
   );
 }

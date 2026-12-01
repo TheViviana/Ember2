@@ -64,13 +64,15 @@ void test('编辑中的底层节点不得叠加边框、选中环或 AI 轮廓�
   assert.match(rule[0], /animation:\s*none/);
 });
 
-void test('文本编辑控件保留单一主题边框；模型下拉改为原位菜单', () => {
+void test('文本编辑控件改为中性细边框 + 极淡焦点提示；模型下拉改为原位菜单', () => {
   const css = readFileSync(join(ROOT, 'src/app/canvas/CanvasView.module.css'), 'utf8');
   for (const name of ['editInput', 'editTextarea']) {
     const rule = css.match(new RegExp(`\\.${name}\\s*\\{[^}]*\\}`));
     assert.ok(rule !== null, `缺少 .${name}`);
-    assert.match(rule[0], /border:\s*1px solid var\(--ember-primary\)/);
-    assert.doesNotMatch(rule[0], /box-shadow:/);
+    // 2026-12-02：去掉用户反馈的粗亮外框。
+    assert.match(rule[0], /border:\s*1px solid var\(--ember-border-subtle\)/);
+    assert.match(rule[0], /box-shadow:\s*0 0 0 3px var\(--ember-primary-tint-soft\)/);
+    assert.doesNotMatch(rule[0], /border:\s*1px solid var\(--ember-primary\)/);
   }
   const menu = css.match(/\.modelMenu\s*\{[^}]*\}/)?.[0] ?? '';
   assert.match(menu, /position:\s*absolute/, '模型菜单必须锚定模型框');

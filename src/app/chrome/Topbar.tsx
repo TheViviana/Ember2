@@ -12,6 +12,7 @@ import {
   QueenIcon,
   RookIcon,
 } from '../../ui/piece-icons.tsx';
+import { Icon } from '../../ui/icon.tsx';
 import styles from './Topbar.module.css';
 
 export interface TopbarProps {
@@ -19,6 +20,8 @@ export interface TopbarProps {
   readonly onModeChange: (mode: WorkspaceMode) => void;
   /** 打开命令面板（§8.5：顶栏搜索指向唯一全局搜索入口）。 */
   readonly onOpenSearch?: () => void;
+  /** 打开使用说明与新手引导（2026-12-02：由画布右下角迁到搜索旁）。 */
+  readonly onOpenHelp?: () => void;
   /** 打开设置壳（由 AppShell 持有壳状态）。 */
   readonly onOpenSettings?: () => void;
   /** 设置壳是否展开（aria-expanded）。 */
@@ -55,6 +58,7 @@ export function Topbar({
   mode,
   onModeChange,
   onOpenSearch,
+  onOpenHelp,
   onOpenSettings,
   settingsOpen = false,
   settingsButtonRef,
@@ -112,6 +116,21 @@ export function Topbar({
           >
             {SEARCH_ICON}
             <Tip label="搜索" shortcut="⌘K" />
+          </button>
+        ) : null}
+        {onOpenHelp ? (
+          <button
+            type="button"
+            className={styles.iconButton}
+            aria-label="使用说明"
+            onClick={onOpenHelp}
+          >
+            <Icon size={16}>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.6" />
+              <path d="M12 17h.01" />
+            </Icon>
+            <Tip label="使用说明" />
           </button>
         ) : null}
         <span

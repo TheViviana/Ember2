@@ -19,6 +19,7 @@ import { mergeOutputKind } from './split-node-execution.ts';
 import type { Point, Rect, ViewportTransform } from './viewport.ts';
 import { PORT_HALF_HIT } from './consts.ts';
 import { isFixedSizeNodeKind, NODE_BOX_SIZE, type FixedSizeNodeKind } from './node-size-spec.ts';
+import type { RecallEvidenceView } from './recall-node-card.ts';
 
 export { isFixedSizeNodeKind };
 export type { FixedSizeNodeKind };
@@ -34,7 +35,7 @@ export const NODE_WIDTH = NODE_BOX_SIZE.text.width;
 export const NODE_HEIGHT = NODE_BOX_SIZE.text.height;
 
 /**
- * 特殊节点（AI / 提示词 / 分块 / 汇总 / 路由 / 抓取）固定盒尺寸：用户 2026-11-23 要求尺寸固定、
+ * 特殊节点（AI / 提示词 / 分块 / 汇总 / 路由 / 抓取 / 检索）固定盒尺寸：用户 2026-11-23 要求尺寸固定、
  * 不可拖拽改变。尺寸本身来自 `node-size-spec.ts`（与注册表共用同一事实来源）。
  * 视图层与命中检测都以 kind 为准，不写盘；CSS 侧由 `.node[data-node-type]` 同步钉死。
  */
@@ -151,6 +152,10 @@ export interface CanvasNodeView {
   readonly routeDedupe?: boolean;
   /** fetch 节点目标 URL；缺省视为未填写。 */
   readonly fetchUrl?: string;
+  /** recall 节点问题文本；缺省视为未填写。 */
+  readonly recallQuery?: string;
+  /** recall 节点证据快照（非法项已过滤）；缺省表示尚未检索。 */
+  readonly recallEvidence?: readonly RecallEvidenceView[];
   /** 分块子块元数据：仅 split 生成的 text 块携带。 */
   readonly chunkIndex?: number;
   readonly sourceNodeId?: string;
@@ -196,6 +201,37 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 
 function finite(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null;
+}
+
+/** recall 证据：宽松解析，非法项过滤；空数组保留（表示已检索无结果）。 */
+function readRecallEvidence(raw: unknown): readonly RecallEvidenceView[] | null {
+  if (!Array.isArray(raw)) return null;
+  const items: RecallEvidenceView[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const chunkId = nonEmptyString(entry.chunkId);
+    const docPath = nonEmptyString(entry.docPath);
+    const title = nonEmptyString(entry.title);
+    const snippet = nonEmptyString(entry.snippet);
+    const score = finite(entry.score);
+    if (chunkId === null || docPath === null || title === null || snippet === null) continue;
+    if (score === null || typeof entry.selected !== 'boolean') continue;
+    const heading = typeof entry.heading === 'string' ? entry.heading : null;
+    items.push({
+      chunkId,
+      docPath,
+      title,
+      ...(heading === null ? {} : { heading }),
+      snippet,
+      score,
+      selected: entry.selected,
+    });
+  }
+  return items;
 }
 
 /** `lastOrigin` 缺失或非法一律按 (0,0)（CR-20261117-02 §2.2/§3.2）。 */
@@ -294,7 +330,8 @@ export function extractNodeViews(
       raw.type === 'split' ||
       raw.type === 'merge' ||
       raw.type === 'route' ||
-      raw.type === 'fetch'
+      raw.type === 'fetch' ||
+      raw.type === 'recall'
         ? raw.type
         : null;
     const group = raw.type === 'group' ? true : null;
@@ -320,6 +357,10 @@ export function extractNodeViews(
     const routeDedupe = raw.type === 'route' && raw.dedupe === true ? true : null;
     const fetchUrl =
       raw.type === 'fetch' && typeof raw.url === 'string' && raw.url !== '' ? raw.url : null;
+    const recallQuery =
+      raw.type === 'recall' && typeof raw.query === 'string' ? raw.query : null;
+    const recallEvidence =
+      raw.type === 'recall' ? readRecallEvidence(raw.evidence) : null;
     const chunkIndex =
       raw.type === 'text' && typeof raw.chunkIndex === 'number' && Number.isInteger(raw.chunkIndex)
         ? raw.chunkIndex
@@ -345,6 +386,8 @@ export function extractNodeViews(
       ...(routeMatch === null ? {} : { routeMatch }),
       ...(routeDedupe === null ? {} : { routeDedupe }),
       ...(fetchUrl === null ? {} : { fetchUrl }),
+      ...(recallQuery === null ? {} : { recallQuery }),
+      ...(recallEvidence === null ? {} : { recallEvidence }),
       ...(chunkIndex === null ? {} : { chunkIndex }),
       ...(sourceNodeId === null ? {} : { sourceNodeId }),
       ...(historical === null ? {} : { historical }),

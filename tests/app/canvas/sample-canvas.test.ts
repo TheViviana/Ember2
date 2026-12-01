@@ -12,11 +12,16 @@ import {
   sampleCanvasText,
 } from '../../../src/app/canvas/sample-canvas.ts';
 import { planChain } from '../../../src/app/canvas/chain-plan.ts';
+import { NODE_BOX_SIZE } from '../../../src/app/canvas/node-size-spec.ts';
 import type { CanvasOpenResult } from '../../../src/core/canvas/ports.ts';
 
 interface ShapeNode {
   readonly id: string;
   readonly type: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w?: number;
+  readonly h?: number;
   readonly meta?: Readonly<Record<string, unknown>>;
 }
 
@@ -38,6 +43,38 @@ void test('示例序列化后可被正式解析与校验，没有 schema 问题'
   const document = parseCanvasDocument(sampleCanvasText());
   const schema = inspect(document);
   assert.deepEqual(schema.issues, []);
+});
+
+void test('示例节点两两不重叠，说明文字高度足够单行显示', () => {
+  const { nodes } = sample();
+  const rectOf = (node: ShapeNode): { left: number; top: number; right: number; bottom: number } => {
+    const box = NODE_BOX_SIZE[node.type as keyof typeof NODE_BOX_SIZE];
+    return {
+      left: node.x,
+      top: node.y,
+      right: node.x + (node.w ?? box.width),
+      bottom: node.y + (node.h ?? box.height),
+    };
+  };
+  for (let i = 0; i < nodes.length; i += 1) {
+    for (let j = i + 1; j < nodes.length; j += 1) {
+      const first = nodes[i];
+      const second = nodes[j];
+      if (first === undefined || second === undefined) continue;
+      const a = rectOf(first);
+      const b = rectOf(second);
+      const overlap =
+        a.left < b.right - 1 &&
+        b.left < a.right - 1 &&
+        a.top < b.bottom - 1 &&
+        b.top < a.bottom - 1;
+      assert.equal(overlap, false, `${first.id} 与 ${second.id} 不得重叠`);
+    }
+  }
+  for (const node of nodes) {
+    if (node.meta?.tutorial !== true) continue;
+    assert.equal(node.h, 44, `${node.id} 说明文字固定单行高度`);
+  }
 });
 
 void test('示例含串行线与并联线：1 份文本素材分发到 2 个独立 AI，没有 AI→AI 边', () => {

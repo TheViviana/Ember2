@@ -1,0 +1,14 @@
+{
+  "engine": "bge-zh",
+  "results": [
+    {
+      "chunkId": "chunk-001",
+      "docPath": "documents/note.md",
+      "heading": "背景",
+      "score": 0.5,
+      "snippet": "检索命中的片段",
+      "title": "笔记"
+    }
+  ],
+  "tookMs": 12
+}

@@ -23,6 +23,10 @@ use ember_lib::ipc::trash::{TrashResultDto, TrashViaDto};
 use ember_lib::ipc::watch::{FileChangeDto, FileChangeKindDto, FileChangedDto};
 use ember_lib::ipc::{ErrorPayload, ReadonlyReason, VaultConstantsDto, VaultIdentityDto};
 use ember_lib::net::fetch::WebFetchDto;
+use ember_lib::recall::commands::{
+    RecallBuildDto, RecallEngineDto, RecallEvidenceDto, RecallProgressDto, RecallSearchDto,
+    RecallStatusDto,
+};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -298,6 +302,88 @@ fn reading_summary_dto() {
             progress_percent: None,
             orphan: false,
             modified_ms: MODIFIED_MS,
+        },
+    );
+}
+
+#[test]
+fn recall_status_dto() {
+    snapshot(
+        "RecallStatusDto",
+        RecallStatusDto {
+            state: "building".to_string(),
+            engine: "bge-zh".to_string(),
+            dim: 512,
+            docs_total: 8,
+            docs_indexed: 3,
+            stale_docs: 0,
+            built_at_ms: None,
+            progress: Some(RecallProgressDto { done: 3, total: 8 }),
+            error: None,
+            model_available: true,
+            rebuild_required: false,
+        },
+    );
+}
+
+#[test]
+fn recall_progress_dto() {
+    snapshot("RecallProgressDto", RecallProgressDto { done: 3, total: 8 });
+}
+
+#[test]
+fn recall_build_dto() {
+    snapshot(
+        "RecallBuildDto",
+        RecallBuildDto {
+            started: true,
+            reason: None,
+        },
+    );
+}
+
+#[test]
+fn recall_evidence_dto() {
+    snapshot(
+        "RecallEvidenceDto",
+        RecallEvidenceDto {
+            chunk_id: "chunk-001".to_string(),
+            doc_path: "documents/note.md".to_string(),
+            title: "笔记".to_string(),
+            heading: Some("背景".to_string()),
+            snippet: "检索命中的片段".to_string(),
+            score: 0.5,
+        },
+    );
+}
+
+#[test]
+fn recall_search_dto() {
+    snapshot(
+        "RecallSearchDto",
+        RecallSearchDto {
+            results: vec![RecallEvidenceDto {
+                chunk_id: "chunk-001".to_string(),
+                doc_path: "documents/note.md".to_string(),
+                title: "笔记".to_string(),
+                heading: Some("背景".to_string()),
+                snippet: "检索命中的片段".to_string(),
+                score: 0.5,
+            }],
+            took_ms: 12,
+            engine: "bge-zh".to_string(),
+        },
+    );
+}
+
+#[test]
+fn recall_engine_dto() {
+    snapshot(
+        "RecallEngineDto",
+        RecallEngineDto {
+            engine: "bge-zh".to_string(),
+            dim: 512,
+            model_available: true,
         },
     );
 }

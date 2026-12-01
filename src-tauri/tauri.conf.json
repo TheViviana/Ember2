@@ -54,6 +54,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": [
+      "resources/recall"
+    ],
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper",

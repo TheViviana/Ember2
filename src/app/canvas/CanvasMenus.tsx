@@ -29,7 +29,7 @@ export interface CanvasMenu {
   /** 原始节点类型：用于区分文本正文编辑与独立标题改名。 */
   readonly nodeType: string | null;
   /** CR-20261121-53：右键命中节点的种类（ai/prompt/split/merge/route/fetch），null=其他。 */
-  readonly nodeKind: 'ai' | 'prompt' | 'split' | 'merge' | 'route' | 'fetch' | null;
+  readonly nodeKind: 'ai' | 'prompt' | 'split' | 'merge' | 'route' | 'fetch' | 'recall' | null;
   /** AI 节点是否已有可运行输入（素材文档或非空提示词）；缺省按未就绪处理。 */
   readonly aiReady?: boolean;
   /** 右键命中连线时的原始 label（null=非连线）。 */
@@ -249,6 +249,23 @@ export function CanvasContextMenu({
               type="button"
               role="menuitem"
               className={styles.contextMenuItem}
+              onClick={() => onAction('addGroupFrame')}
+              disabled={disabled}
+            >
+              <span className={styles.menuIcon} aria-hidden="true">
+                <Icon size={12} viewBox="0 0 12 12">
+                  <rect x="1.5" y="2.5" width="9" height="7" rx="1" strokeDasharray="2 1.5" />
+                </Icon>
+              </span>
+              新建分组框
+              <MenuNote reason={disabledReason} />
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.contextMenuItem}
               onClick={() => onAction('createArticle')}
               disabled={disabled}
             >
@@ -452,6 +469,23 @@ export function CanvasContextMenu({
               onClick={() => onAction('duplicateNode')}
             >
               创建副本
+              <MenuNote reason={disabledReason} />
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.contextMenuItem}
+              disabled={disabled}
+              onClick={() => onAction('addGroupFrame')}
+            >
+              <span className={styles.menuIcon} aria-hidden="true">
+                <Icon size={12} viewBox="0 0 12 12">
+                  <rect x="1.5" y="2.5" width="9" height="7" rx="1" strokeDasharray="2 1.5" />
+                </Icon>
+              </span>
+              新建分组框
               <MenuNote reason={disabledReason} />
             </button>
           </li>

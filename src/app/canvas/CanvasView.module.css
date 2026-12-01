@@ -28,32 +28,7 @@
   overflow: visible;
 }
 
-/* 恒定显示的新手帮助入口：中性、低对比，不在核心操作之列，不点火。 */
-.helpButton {
-  position: absolute;
-  right: var(--space-md);
-  bottom: var(--space-md);
-  z-index: var(--z-canvas-highlight);
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--ember-border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ember-text-muted);
-  font-size: var(--text-sm);
-  line-height: 1;
-  cursor: pointer;
-  opacity: 0.55;
-  transition: opacity 0.15s ease, border-color 0.15s ease;
-}
-
-.helpButton:hover,
-.helpButton:focus-visible {
-  opacity: 1;
-  border-color: var(--ember-text-muted);
-  outline: none;
-}
+/* 2026-12-02：帮助入口已移至顶栏搜索旁，画布右下角不再保留浮动按钮。 */
 
 .empty {
   position: absolute;
@@ -411,9 +386,11 @@
   z-index: var(--z-panel);
   min-width: 8em;
   padding: 0 var(--space-lg);
-  border: 1px solid var(--ember-primary);
+  /* 用户 2026-12-02：去掉新建/编辑时的粗橙外框，改中性细线 + 极淡焦点提示。 */
+  border: 1px solid var(--ember-border-subtle);
   border-radius: var(--ember-node-radius);
   background: var(--ember-bg-elevated);
+  box-shadow: 0 0 0 3px var(--ember-primary-tint-soft);
   color: var(--ember-text-primary);
   font-size: var(--text-sm);
   font-family: inherit;
@@ -441,9 +418,11 @@
   position: absolute;
   z-index: var(--z-panel);
   padding: var(--space-md) var(--space-lg);
-  border: 1px solid var(--ember-primary);
+  /* 用户 2026-12-02：与 .editInput 同口径，去掉粗外框。 */
+  border: 1px solid var(--ember-border-subtle);
   border-radius: var(--ember-node-radius);
   background: var(--ember-bg-elevated);
+  box-shadow: 0 0 0 3px var(--ember-primary-tint-soft);
   color: var(--ember-text-primary);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);

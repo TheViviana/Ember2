@@ -61,6 +61,8 @@ export const IPC_ERROR_CODES = Object.freeze([
   'E_FETCH_NETWORK',
   'E_FETCH_TYPE',
   'E_OCR_FAILED',
+  'E_RECALL_NOT_INDEXED',
+  'E_RECALL_CORRUPT',
 ] as const);
 
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[number];
@@ -772,6 +774,60 @@ export interface WebFetchDto {
   readonly bytes: number;
   /** 仅为契约稳定保留：Rust 不设额外文本上限，恒为 `false`。 */
   readonly truncated: boolean;
+}
+
+// ---------------------------------------------------------------- §III recall
+
+/** 索引状态机（Rust 侧字符串枚举透传）。 */
+export type RecallIndexState = 'missing' | 'building' | 'ready' | 'stale' | 'error';
+
+/** 检索引擎：内置向量模型或词法兜底。 */
+export type RecallEngineId = 'bge-zh' | 'lexical';
+
+export interface RecallProgressDto {
+  done: number;
+  total: number;
+}
+
+export interface RecallStatusDto {
+  state: RecallIndexState;
+  engine: RecallEngineId;
+  dim: number;
+  docsTotal: number;
+  docsIndexed: number;
+  staleDocs: number;
+  builtAtMs: number | null;
+  progress: RecallProgressDto | null;
+  error: string | null;
+  modelAvailable: boolean;
+  rebuildRequired: boolean;
+}
+
+/** `recall_build` 响应：后台线程起好即返回。 */
+export interface RecallBuildDto {
+  started: boolean;
+  reason: string | null;
+}
+
+export interface RecallEvidenceDto {
+  chunkId: string;
+  docPath: string;
+  title: string;
+  heading: string | null;
+  snippet: string;
+  score: number;
+}
+
+export interface RecallSearchDto {
+  results: RecallEvidenceDto[];
+  tookMs: number;
+  engine: RecallEngineId;
+}
+
+export interface RecallEngineDto {
+  engine: RecallEngineId;
+  dim: number;
+  modelAvailable: boolean;
 }
 
 // ------------------------------------------------------------ §III 全局事件

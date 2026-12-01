@@ -86,12 +86,68 @@ pub fn list(root: &Path, rel: Option<&str>) -> VaultResult<Vec<DirEntry>> {
     Ok(entries)
 }
 
+/// 只读元数据的扫描结果（检索状态比对用，不含内容哈希）。
+#[derive(Debug, Clone)]
+pub struct ScanMeta {
+    pub path: String,
+    pub bytes: u64,
+    pub modified_ms: u64,
+}
+
 /// 递归扫描库内文档：仅 `.md`，跳过隐藏项、符号链接与顶层 `media/`。
 pub fn scan(root: &Path) -> VaultResult<Vec<ScanDoc>> {
     let mut docs = Vec::new();
     walk(root, root, 0, &mut docs)?;
     docs.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(docs)
+}
+
+/// 与 [`scan`] 同一套可见性规则，但只读元数据、不读文件内容：
+/// 供检索状态做「变更/新增/删除」的廉价比对。
+pub fn scan_meta(root: &Path) -> VaultResult<Vec<ScanMeta>> {
+    let mut docs = Vec::new();
+    walk_meta(root, root, 0, &mut docs)?;
+    docs.sort_by(|left, right| left.path.cmp(&right.path));
+    Ok(docs)
+}
+
+fn walk_meta(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ScanMeta>) -> VaultResult<()> {
+    if depth > MAX_SCAN_DEPTH {
+        return Ok(());
+    }
+    let dir_rel = paths::to_rel(root, dir)?;
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(io_at(&dir_rel, error)),
+    };
+    for item in entries {
+        let item = item.map_err(|error| io_at(&dir_rel, error))?;
+        let name = item.file_name().to_string_lossy().to_string();
+        if is_hidden(&name) {
+            continue;
+        }
+        let path = item.path();
+        let item_rel = paths::to_rel(root, &path)?;
+        let file_type = item.file_type().map_err(|error| io_at(&item_rel, error))?;
+        if file_type.is_symlink() {
+            continue;
+        }
+        if file_type.is_dir() {
+            if depth == 0 && name == "media" {
+                continue;
+            }
+            walk_meta(root, &path, depth + 1, out)?;
+        } else if file_type.is_file() && is_markdown(&name) {
+            let metadata = item.metadata().map_err(|error| io_at(&item_rel, error))?;
+            out.push(ScanMeta {
+                path: item_rel,
+                bytes: metadata.len(),
+                modified_ms: modified_ms(&metadata),
+            });
+        }
+    }
+    Ok(())
 }
 
 fn walk(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ScanDoc>) -> VaultResult<()> {

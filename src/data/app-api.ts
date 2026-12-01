@@ -39,6 +39,10 @@ import type {
   OcrLineDto,
   ReadCanvasDto,
   ReadDocDto,
+  RecallBuildDto,
+  RecallEngineDto,
+  RecallSearchDto,
+  RecallStatusDto,
   ReadingReadDto,
   ReadingRecordV1,
   ReadingSummaryDto,
@@ -264,6 +268,27 @@ export const translateApi = Object.freeze({
 export const webApi = Object.freeze({
   fetch(request: WebFetchRequest): Promise<WebFetchDto> {
     return ipcClient.invoke('web_fetch', request);
+  },
+});
+
+/** 全局检索：索引状态 / 构建 / 取消 / 检索 / 引擎信息。 */
+export const recallApi = Object.freeze({
+  status(): Promise<RecallStatusDto> {
+    return ipcClient.invoke('recall_status');
+  },
+  build(): Promise<RecallBuildDto> {
+    return ipcClient.invoke('recall_build');
+  },
+  cancel(): Promise<null> {
+    return ipcClient.invoke('recall_cancel');
+  },
+  search(request: { query: string; limit?: number }): Promise<RecallSearchDto> {
+    return request.limit === undefined
+      ? ipcClient.invoke('recall_search', { query: request.query })
+      : ipcClient.invoke('recall_search', { query: request.query, limit: request.limit });
+  },
+  engine(): Promise<RecallEngineDto> {
+    return ipcClient.invoke('recall_engine');
   },
 });
 

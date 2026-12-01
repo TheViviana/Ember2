@@ -20,6 +20,7 @@ import {
   type CanvasNodeInput,
   type CanvasNodeType,
   type CanvasPortInput,
+  type CanvasRecallEvidence,
   type CanvasSchemaIssue,
 } from '#canvas-format';
 import type { CanvasSelection, InteractionState } from './interaction.ts';
@@ -142,6 +143,82 @@ export function createAddFetchNodeCommand(
   label = '抓取节点',
 ): CanvasCommand {
   return createAddNodeCommand('fetch', x, y, label);
+}
+
+/** 全局检索节点（王）：问题输入 + 证据包；索引与检索由运行时提供。 */
+export function createAddRecallNodeCommand(
+  x: number,
+  y: number,
+  label = '全局检索',
+): CanvasCommand {
+  return createAddNodeCommand('recall', x, y, label);
+}
+
+/** recall：更新问题文本；空串也写回（卡片显示占位）。 */
+export function createUpdateRecallQueryCommand(id: string, query: string): CanvasCommand {
+  return { kind: 'updateNode', id, changes: { query } };
+}
+
+/** recall：整体替换证据快照（含勾选状态）；空数组也写回。 */
+export function createUpdateRecallEvidenceCommand(
+  id: string,
+  evidence: readonly CanvasRecallEvidence[],
+): CanvasCommand {
+  return { kind: 'updateNode', id, changes: { evidence } };
+}
+
+/** 分组框包围盒（世界坐标）：由选中节点集合计算得到。 */
+export interface GroupFrameBounds {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** 单个矩形（世界坐标）；用于把选中节点包围盒收敛为分组框。 */
+export interface GroupFrameRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** 计算分组框包围盒：左右各扩 40，顶部预留 56 的标题区，底部扩 40。 */
+export function groupFrameBounds(rects: readonly GroupFrameRect[]): GroupFrameBounds {
+  if (rects.length === 0) return { x: 0, y: 0, w: 120, h: 96 };
+  let left = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const rect of rects) {
+    left = Math.min(left, rect.x);
+    right = Math.max(right, rect.x + rect.w);
+    top = Math.min(top, rect.y);
+    bottom = Math.max(bottom, rect.y + rect.h);
+  }
+  const pad = 40;
+  const titleSpace = 56;
+  return {
+    x: left - pad,
+    y: top - titleSpace,
+    w: right - left + pad * 2,
+    h: bottom - top + titleSpace + pad,
+  };
+}
+
+/**
+ * 新建分组框：复用 group 节点类型，写入包围盒尺寸与标题。
+ * 外框在渲染层置底（z-index 0），不会遮挡被框住的节点。
+ */
+export function createGroupFrameCommand(
+  bounds: GroupFrameBounds,
+  label = '分组框',
+): CanvasCommand {
+  const node = nodeTypeSpec('group').createInput({ x: bounds.x, y: bounds.y }, nodeCreateContext);
+  return {
+    kind: 'addNode',
+    node: { ...node, label, w: Math.max(120, bounds.w), h: Math.max(96, bounds.h) },
+  };
 }
 
 /** fetch：更新目标 URL；空串删除字段（卡片显示占位）。 */

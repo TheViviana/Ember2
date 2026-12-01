@@ -23,6 +23,7 @@ import type { CanvasEngineRegistry } from './registry.ts';
 import { createCanvasMountGuard } from './view-sync.ts';
 import { startSplitPreviewProjection } from './split-preview-projection.ts';
 import { dispatchNodeRun } from './node-run-dispatch.ts';
+import { useCanvasRecall } from './use-canvas-recall.ts';
 import { createUpdateSplitConfigCommand } from './canvas-interactions.ts';
 import { healMediaNodeLabels } from './media-node-labels.ts';
 import { findPromptAiNode } from './ai-node-execution.ts';
@@ -120,6 +121,17 @@ export function useCanvasSession(options: UseCanvasSessionOptions): UseCanvasSes
 
   const guardRef = useRef(createCanvasMountGuard());
   const queueRef = useRef<Promise<void>>(Promise.resolve());
+  /* 全局检索：状态缓存、检索与证据勾选；engine 创建早于回调引用时经稳定回调转调。 */
+  const {
+    readRuntime: readRecallRuntime,
+    updateQuery: updateRecallQuery,
+    search: runRecall,
+    toggle: toggleRecallEvidence,
+    sendToAi: sendRecallToAi,
+    buildIndex: buildRecallIndex,
+    cancelIndex: cancelRecallIndex,
+    refreshStatus: refreshRecallStatus,
+  } = useCanvasRecall(sessionRef, pushNotice);
   /* 4.0：致命打开错误就地面板；retryTick 递增即重新触发挂载 effect。 */
   const [fatalCanvas, setFatalCanvas] = useState<{ code: string; message: string } | null>(null);
   const [retryTick, setRetryTick] = useState(0);
@@ -261,12 +273,19 @@ export function useCanvasSession(options: UseCanvasSessionOptions): UseCanvasSes
         onUpdateAiText: updateAiNodeText,
         onUpdateAiOutput: updateAiNodeOutput,
         onRunAi: (id) => { void runAiNodeRef.current(id); },
-        onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); }, onRunNode: (id, type) => { dispatchNodeRun(type, id, { route: (nodeId) => { void runRouteRef.current(nodeId); }, fetch: (nodeId) => { void runFetchRef.current(nodeId); } }); },
+        onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); }, onRunNode: (id, type) => { dispatchNodeRun(type, id, { route: (nodeId) => { void runRouteRef.current(nodeId); }, fetch: (nodeId) => { void runFetchRef.current(nodeId); }, recall: (nodeId) => { void runRecall(nodeId); } }); },
         onUpdateRouteMatch: updateRouteMatch,
         onUpdateRouteText: updateRouteText,
         onUpdateFetchUrl: updateFetchUrl,
         onCancelRun: (kind) => { if (kind === 'ai') cancelAiRun(); else if (kind === 'route') cancelRouteRun(); else if (kind === 'fetch') cancelFetchRun(); else cancelStepRun(); },
         onRetryBlock: (id) => { void retryStepBlockRef.current(id); },
+        readRecallRuntime,
+        onRecallQuery: updateRecallQuery,
+        onRecallSearch: (id) => { void runRecall(id); },
+        onRecallToggle: toggleRecallEvidence,
+        onRecallBuildIndex: () => { void buildRecallIndex(); },
+        onRecallCancelIndex: () => { void cancelRecallIndex(); },
+        onRecallSendToAi: sendRecallToAi,
         onUpdateSplitConfig: (id, patch) => {
           const sessionNow = sessionRef.current;
           if (sessionNow === null || sessionNow.engine.isReadOnly()) {
@@ -331,12 +350,15 @@ export function useCanvasSession(options: UseCanvasSessionOptions): UseCanvasSes
       syncNodeCount(); // mount 前文档为空；挂载后重算，避免空态提示盖在节点上。
       // 旧画布兼容：把内容哈希占位 label 修成阅读记录标题（只改占位，不动用户命名）。
       void healMediaNodeLabels(engine).catch(() => undefined);
+      void refreshRecallStatus();
     },
     [
       store, registry, handleEngineEvent, onOpenReadMode, setEditing, setModelPicker, sessionRef, setReadOnly,
       runAiNodeRef, runStepNodeRef, runRouteRef,
       runFetchRef, retryStepBlockRef, cancelAiRun, cancelStepRun, cancelRouteRun, cancelFetchRun,
       updateAiNodeText, updateAiNodeOutput, updateRouteMatch, updateRouteText, updateFetchUrl,
+      readRecallRuntime, updateRecallQuery, runRecall, toggleRecallEvidence, sendRecallToAi, buildRecallIndex,
+      cancelRecallIndex, refreshRecallStatus,
     ],
   );
 

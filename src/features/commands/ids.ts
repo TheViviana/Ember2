@@ -1,5 +1,5 @@
 /**
- * CR-R6-2：命令 id 唯一真理源（19 条，与 commands.ts 定义逐字一致）。
+ * CR-R6-2：命令 id 唯一真理源（20 条，与 commands.ts 定义逐字一致）。
  *
  * bus 的 `CommandId` 仍为 string——registry / palette 必须接受历史或未知 id，
  * 以保留 `E_COMMAND_NOT_FOUND` 行为；需要穷尽性检查的入口
@@ -19,6 +19,7 @@ export const COMMAND_IDS = Object.freeze([
   'canvas.delete_selection',
   'canvas.add_text',
   'canvas.add_ai',
+  'canvas.add_recall',
   'canvas.zoom_in',
   'canvas.zoom_out',
   'canvas.zoom_reset',

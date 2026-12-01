@@ -10,6 +10,7 @@ import { nodeTypeSpec } from './node-registry.ts';
 export interface NodeRunHandlers {
   readonly route?: (id: string) => void;
   readonly fetch?: (id: string) => void;
+  readonly recall?: (id: string) => void;
 }
 
 export function dispatchNodeRun(
@@ -27,6 +28,12 @@ export function dispatchNodeRun(
   }
   if (spec.runKind === 'route') {
     const run = handlers.route;
+    if (run === undefined) return false;
+    run(id);
+    return true;
+  }
+  if (spec.runKind === 'recall') {
+    const run = handlers.recall;
     if (run === undefined) return false;
     run(id);
     return true;

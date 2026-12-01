@@ -18,6 +18,12 @@ import type {
   FileChangedDto,
   OcrLineDto,
   ReadDocDto,
+  RecallBuildDto,
+  RecallEngineDto,
+  RecallEvidenceDto,
+  RecallProgressDto,
+  RecallSearchDto,
+  RecallStatusDto,
   ReadingReadDto,
   ReadingSummaryDto,
   ReadingWriteDto,
@@ -164,6 +170,54 @@ const samples = {
     w: 0.3,
     h: 0.04,
   } satisfies OcrLineDto,
+  RecallStatusDto: {
+    state: 'building',
+    engine: 'bge-zh',
+    dim: 512,
+    docsTotal: 8,
+    docsIndexed: 3,
+    staleDocs: 0,
+    builtAtMs: null,
+    progress: { done: 3, total: 8 },
+    error: null,
+    modelAvailable: true,
+    rebuildRequired: false,
+  } satisfies RecallStatusDto,
+  RecallProgressDto: {
+    done: 3,
+    total: 8,
+  } satisfies RecallProgressDto,
+  RecallBuildDto: {
+    started: true,
+    reason: null,
+  } satisfies RecallBuildDto,
+  RecallEvidenceDto: {
+    chunkId: 'chunk-001',
+    docPath: 'documents/note.md',
+    title: '笔记',
+    heading: '背景',
+    snippet: '检索命中的片段',
+    score: 0.5,
+  } satisfies RecallEvidenceDto,
+  RecallSearchDto: {
+    results: [
+      {
+        chunkId: 'chunk-001',
+        docPath: 'documents/note.md',
+        title: '笔记',
+        heading: '背景',
+        snippet: '检索命中的片段',
+        score: 0.5,
+      },
+    ],
+    tookMs: 12,
+    engine: 'bge-zh',
+  } satisfies RecallSearchDto,
+  RecallEngineDto: {
+    engine: 'bge-zh',
+    dim: 512,
+    modelAvailable: true,
+  } satisfies RecallEngineDto,
 };
 
 void test('Rust 快照与 TS 类型样本逐字段一致', () => {
