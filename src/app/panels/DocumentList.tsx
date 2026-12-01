@@ -709,7 +709,7 @@ export function DocumentList({ onOpenImport }: DocumentListProps) {
                     setCanvasMenu(null);
                     if (row !== null) restoreCanvas(row.id);
                   }}>
-                    恢复到升级前备份
+                    恢复升级前备份(v1)
                   </button>
                 </li>
               ) : null}

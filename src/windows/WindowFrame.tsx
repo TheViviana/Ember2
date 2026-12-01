@@ -61,6 +61,8 @@ export interface WindowFrameProps {
   readonly id: string;
   readonly title: string;
   readonly contentType: string;
+  /** 4.0：窗口内容键（docPath / canvasId / 标题）；切换内容时复位错误边界。 */
+  readonly contentKey?: string;
   readonly geometry: Geometry;
   readonly zIndex: number;
   readonly focused: boolean;
@@ -130,6 +132,7 @@ export function WindowFrame({
   id,
   title,
   contentType,
+  contentKey,
   geometry,
   zIndex,
   focused,
@@ -328,7 +331,7 @@ export function WindowFrame({
           </div>
         </header>
         <div className={styles.content}>
-          <ErrorBoundary scope="window" resetKey={id}>
+          <ErrorBoundary scope="window" resetKey={`${id}:${contentKey ?? ''}`}>
             <DevRenderFault windowId={id}>{children}</DevRenderFault>
           </ErrorBoundary>
         </div>

@@ -31,7 +31,20 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' },
       ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message:
+            '禁止 dangerouslySetInnerHTML；可信 HTML 渲染点请在 eslint.config.mjs 单独豁免并注明原因。',
+        },
+      ],
     },
+  },
+  {
+    // 唯一可信渲染点：KaTeX 生成的 HTML（不来自用户输入）；其余组件一律禁止。
+    files: ['src/editor/MarkdownPreview.tsx'],
+    rules: { 'no-restricted-syntax': 'off' },
   },
   {
     files: ['scripts/**/*.{mjs,mts,cts}'],

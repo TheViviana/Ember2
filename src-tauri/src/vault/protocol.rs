@@ -114,7 +114,7 @@ fn respond_with_cap(root: &Path, request: &Request<Vec<u8>>, cap: u64) -> Respon
             .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
             .header(
                 header::CONTENT_SECURITY_POLICY,
-                "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src media: data:",
+                "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src media: data:; frame-ancestors 'none'; worker-src 'none'",
             );
     }
     if status == StatusCode::PARTIAL_CONTENT {
@@ -544,6 +544,14 @@ mod tests {
             .and_then(|value| value.to_str().ok())
             .expect("html 必须带 sandbox CSP");
         assert!(csp.starts_with("sandbox;"), "CSP 必须是沙箱形态：{csp}");
+        assert!(
+            csp.contains("frame-ancestors 'none'"),
+            "HTML 附件禁止被嵌入：{csp}"
+        );
+        assert!(
+            csp.contains("worker-src 'none'"),
+            "HTML 附件禁止 Worker：{csp}"
+        );
         let pdf_response = respond(
             root,
             &request("media://localhost/media/doc/report.pdf", None),

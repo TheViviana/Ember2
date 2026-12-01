@@ -200,6 +200,22 @@ void test('a[href] 的 javascript:/http(s) 被移除，相对锚点保留', () =
   assert.equal(result.blockedRemote, 2);
 });
 
+void test('a[href] 的 data:text/html 与 data:image/svg+xml 被移除，位图 data: 保留', () => {
+  const htmlData = new FakeElement('a', { href: 'data:text/html,<script>alert(1)</script>' });
+  const svgData = new FakeElement('a', { href: 'data:image/svg+xml,<svg onload="x()"></svg>' });
+  const pngData = new FakeElement('a', { href: 'data:image/png;base64,AAA' });
+  const root = new FakeElement('html').append(
+    new FakeElement('body').append(htmlData, svgData, pngData),
+  );
+
+  const { result } = stats(root);
+
+  assert.equal(htmlData.getAttribute('href'), null);
+  assert.equal(svgData.getAttribute('href'), null);
+  assert.equal(pngData.getAttribute('href'), 'data:image/png;base64,AAA');
+  assert.equal(result.blockedRemote, 2);
+});
+
 void test('SVG xlink:href 远程引用被移除', () => {
   const use = new FakeElement('use', { 'xlink:href': 'https://cdn.example.com/sprite.svg#icon' });
   const root = new FakeElement('html').append(new FakeElement('body').append(use));

@@ -235,10 +235,12 @@ pub(crate) fn enforce_quota(root: &Path, doc_id: &str, keep: u32, budget: u64) -
         }
         let path = dir.join(format!("{}.md", entry.ulid));
         if let Err(error) = fs::remove_file(&path) {
+            // 4.0：日志只记相对库根的路径，避免把用户绝对路径写进日志。
+            let relative_path = path.strip_prefix(root).unwrap_or(&path);
             tracing::warn!(
                 target: "vault::history",
                 "配额淘汰失败（继续）：{}：{error}",
-                path.display()
+                relative_path.display()
             );
             continue;
         }

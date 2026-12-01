@@ -380,6 +380,17 @@ async fn run_stream(
             content: message.content.as_str(),
         })
         .collect();
+    // 只记录可关联的元数据：request_id / provider / model / 消息条数。
+    // 绝不记录 API Key 与 Prompt 正文。
+    let provider = config.provider.id();
+    tracing::info!(
+        target: "ai",
+        request_id = %request_id,
+        provider = %provider,
+        model = %model,
+        messages = messages.len(),
+        "ai.stream.start"
+    );
     let mut started = false;
     let outcome: AiResult<()> = transport
         .stream_chat(config, model, &turns, token, |delta| {
@@ -398,12 +409,27 @@ async fn run_stream(
         .await;
     match outcome {
         Ok(()) => {
+            tracing::info!(
+                target: "ai",
+                request_id = %request_id,
+                provider = %provider,
+                model = %model,
+                "ai.stream.finished"
+            );
             let _ = channel.send(AiChatEvent::Done {
                 request_id: request_id.to_string(),
             });
             Ok(())
         }
         Err(error) if started => {
+            tracing::warn!(
+                target: "ai",
+                request_id = %request_id,
+                provider = %provider,
+                model = %model,
+                code = error.code(),
+                "ai.stream.failed"
+            );
             let _ = channel.send(AiChatEvent::Error {
                 request_id: request_id.to_string(),
                 code: error.code(),
@@ -411,7 +437,17 @@ async fn run_stream(
             });
             Ok(())
         }
-        Err(error) => Err(ErrorPayload::from(error)),
+        Err(error) => {
+            tracing::warn!(
+                target: "ai",
+                request_id = %request_id,
+                provider = %provider,
+                model = %model,
+                code = error.code(),
+                "ai.stream.failed"
+            );
+            Err(ErrorPayload::from(error))
+        }
     }
 }
 

@@ -181,6 +181,7 @@ export function WindowLayer({
             id={record.id}
             title={titleFor(record)}
             contentType={record.contentType}
+            contentKey={titleFor(record)}
             geometry={record.geometry}
             zIndex={getWindowZIndex(record.id)}
             focused={snapshot.focusedId === record.id}

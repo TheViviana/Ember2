@@ -61,7 +61,9 @@ function isScriptHref(value: string): boolean {
     lower.startsWith('javascript:') ||
     lower.startsWith('http:') ||
     lower.startsWith('https:') ||
-    lower.startsWith('//')
+    lower.startsWith('//') ||
+    lower.startsWith('data:text/html') ||
+    lower.startsWith('data:image/svg+xml')
   );
 }
 

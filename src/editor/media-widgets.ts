@@ -12,7 +12,16 @@ export interface MediaWidgetSpec {
   readonly label: string;
 }
 
-const LOAD_ERROR = '媒体加载失败：文件不存在或格式不受支持';
+const IMAGE_LOAD_ERROR = '媒体加载失败：文件不存在或格式不受支持';
+
+/** 4.0：按 MediaError.code 区分权限/格式；img 无错误码，保持保守文案。 */
+function mediaErrorText(media: HTMLImageElement | HTMLMediaElement): string {
+  if (media instanceof HTMLImageElement) return IMAGE_LOAD_ERROR;
+  const code = media.error?.code ?? 0;
+  if (code === 4) return '媒体加载失败：格式不受支持';
+  if (code === 2) return '媒体加载失败：无权限读取该媒体文件';
+  return '媒体加载失败：文件读取失败';
+}
 
 export class MediaPreviewWidget extends WidgetType {
   private readonly elements = new WeakMap<HTMLElement, HTMLMediaElement | HTMLImageElement>();
@@ -56,9 +65,9 @@ export class MediaPreviewWidget extends WidgetType {
     const error = document.createElement('span');
     error.className = 'ember-media-error';
     error.setAttribute('role', 'alert');
-    error.textContent = LOAD_ERROR;
     error.hidden = true;
     const showError = (): void => {
+      error.textContent = mediaErrorText(media);
       error.hidden = false;
       root.dataset.mediaError = 'true';
     };
