@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deriveSummaryFallback, CARD_TAG_LIMIT, EMPTY_SUMMARY_TEXT, PREVIEW_META_CACHE_SIZE, PREVIEW_TEXT_CACHE_SIZE, PREVIEW_TEXT_MAX_CHARS, createDocPreviewService, createLruCache, parseCardMetadata } from '../../../src/app/canvas/doc-preview.ts';
+import { deriveSummaryFallback, CARD_TAG_LIMIT, EMPTY_SUMMARY_TEXT, PREVIEW_META_CACHE_SIZE, PREVIEW_TEXT_CACHE_SIZE, PREVIEW_TEXT_MAX_CHARS, createCachedFrontmatterParser, createDocPreviewService, createLruCache, parseCardMetadata } from '../../../src/app/canvas/doc-preview.ts';
 
 const EMPTY = { summary: null, tags: [] } as const;
 
@@ -261,4 +261,18 @@ void test('deriveSummaryFallback：超长截断加省略号', () => {
 
 void test('deriveSummaryFallback：无可取行返回空串', () => {
   assert.equal(deriveSummaryFallback('---\n---\n\n```\n只有围栏\n```'), '');
+});
+
+void test('createCachedFrontmatterParser：同一文本只解析一次并复用结果', () => {
+  let calls = 0;
+  const parser = createCachedFrontmatterParser((raw) => {
+    calls += 1;
+    return { frontmatter: null, body: raw, raw: null, error: null, warnings: [] };
+  });
+  const first = parser.parse('同一段文本');
+  const second = parser.parse('同一段文本');
+  assert.equal(calls, 1);
+  assert.equal(first, second);
+  parser.parse('另一段文本');
+  assert.equal(calls, 2);
 });

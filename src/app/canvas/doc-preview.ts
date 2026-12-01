@@ -133,6 +133,32 @@ export function createLruCache<K, V>(capacity: number): LruCache<K, V> {
 
 const EMPTY_METADATA: CardMetadata = Object.freeze({ summary: null, tags: [] });
 
+/**
+ * C3：frontmatter 解析结果按原始文本做 8 项 LRU。
+ * 文档卡片每帧都会读取同一份预览文本，重复 YAML 解析是纯浪费；
+ * 文本变化时 key 自然失效，invalidate 时整体清空即可。
+ */
+export function createCachedFrontmatterParser(
+  parse: (raw: string) => ReturnType<typeof parseFrontmatter>,
+  capacity = 8,
+): { parse(raw: string): ReturnType<typeof parseFrontmatter>; clear(): void } {
+  const cache = createLruCache<string, ReturnType<typeof parseFrontmatter>>(capacity);
+  return {
+    parse(raw: string): ReturnType<typeof parseFrontmatter> {
+      const hit = cache.get(raw);
+      if (hit !== undefined) return hit;
+      const parsed = parse(raw);
+      cache.set(raw, parsed);
+      return parsed;
+    },
+    clear(): void {
+      cache.clear();
+    },
+  };
+}
+
+const frontmatterParser = createCachedFrontmatterParser(parseFrontmatter);
+
 /** CR-20261121-45：frontmatter 无 summary 时的摘要回退——取正文第一条散文行。
  * 剥 frontmatter；跳过代码围栏/标题/列表/引用/表格/图片/链接定义行；剥行内标记；超长截断加省略号。
  * 纯函数：行级启发式，不做完整 Markdown 解析。 */
@@ -170,7 +196,7 @@ export function deriveSummaryFallback(text: string): string {
 
 /** frontmatter 单源解析：只读取 summary（string）与 tags（string[]）。 */
 export function parseCardMetadata(text: string): CardMetadata {
-  const frontmatter = parseFrontmatter(text).frontmatter;
+  const frontmatter = frontmatterParser.parse(text).frontmatter;
   if (frontmatter === null) return EMPTY_METADATA;
   const summary = typeof frontmatter.summary === 'string' ? frontmatter.summary : null;
   const tags = Array.isArray(frontmatter.tags)
@@ -180,7 +206,7 @@ export function parseCardMetadata(text: string): CardMetadata {
 }
 
 function clampText(raw: string, fromLive: boolean): PreviewText {
-  const body = parseFrontmatter(raw).body;
+  const body = frontmatterParser.parse(raw).body;
   if (body.length <= PREVIEW_TEXT_MAX_CHARS) {
     return { text: body, truncated: false, fromLive, failed: false };
   }
@@ -216,6 +242,7 @@ export function createDocPreviewService(deps: DocPreviewDeps): DocPreviewService
     metaCache.delete(path);
     textInFlight.delete(path);
     metaInFlight.delete(path);
+    frontmatterParser.clear();
   };
 
   const readLive = (path: string): string | null => {

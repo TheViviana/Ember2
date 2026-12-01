@@ -37,6 +37,7 @@ import { tagLeaf } from '../../core/tag-path.ts';
 import { AI_KNIGHT_SVG } from './ai-knight-glyph.ts';
 import { createAiNodeCard, type AiNodeCard, type AiNodeCardClassNames } from './ai-node-card.ts';
 import { nextChunkChars } from './split-node-execution.ts';
+import { countVisibleChars } from './text-metrics.ts';
 import {
   createStepNodeCard,
   type StepNodeCard,
@@ -219,6 +220,7 @@ export interface NodeLayer {
     nodes: readonly CanvasNodeView[],
     transform: ViewportTransform,
     viewport?: ViewportSize,
+    dirtyIds?: ReadonlySet<string>,
   ): void;
   setSelectedNodes(selected: ReadonlySet<string>): void;
   /** CR-20261122-63：编辑浮层覆盖的节点；底层只隐藏装饰，保留选中/AI 状态。 */
@@ -549,28 +551,95 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   let aiFlash: { readonly id: string; readonly kind: 'ok' | 'error' } | null = null;
   /* LOD 滞回（±5%）：0.37 开启、0.43 关闭，防缩放抖动反复切换（§7-6） */
   let lodOn = false;
+  /* C2：每节点上次写入状态。脏增量帧只写变化项，未变节点不触 DOM。 */
+  interface NodePaintState {
+    readonly className: string;
+    readonly left: string;
+    readonly top: string;
+    readonly width: string;
+    readonly height: string;
+    readonly contentKey: string;
+    readonly label: string;
+    readonly promptText: string;
+    readonly docText: string | null;
+    readonly transientKey: string;
+  }
+  const paintState = new Map<string, NodePaintState>();
+  let previousTransform: ViewportTransform | null = null;
+  let previousViewport: ViewportSize | null = null;
+  const setDataset = (item: HTMLElement, key: string, value: string | undefined): void => {
+    if (value === undefined) {
+      if (item.dataset[key] !== undefined) delete item.dataset[key];
+    } else if (item.dataset[key] !== value) {
+      item.dataset[key] = value;
+    }
+  };
   const applyFlags = (item: HTMLElement, id: string): void => {
     const isSelected = selected.has(id);
-    item.className = isSelected
+    const nextClass = isSelected
       ? `${options.nodeClassName} ${selectedClassName}`
       : options.nodeClassName;
-    if (isSelected) item.dataset.selected = 'true';
-    else delete item.dataset.selected;
-    if (editing === id) item.dataset.editing = 'true';
-    else delete item.dataset.editing;
-    if (hovered.has(id)) item.dataset.hover = 'true';
-    else delete item.dataset.hover;
-    if (portHighlighted.has(id)) item.dataset.portHl = 'true';
-    else delete item.dataset.portHl;
-    if (aiRunning === id) item.dataset.aiRunning = 'true';
-    else delete item.dataset.aiRunning;
-    if (aiFlash?.id === id) item.dataset.aiFlash = aiFlash.kind;
-    else delete item.dataset.aiFlash;
-    if (lodOn) item.dataset.lod = 'true';
-    else delete item.dataset.lod;
+    if (item.className !== nextClass) item.className = nextClass;
+    setDataset(item, 'selected', isSelected ? 'true' : undefined);
+    setDataset(item, 'editing', editing === id ? 'true' : undefined);
+    setDataset(item, 'hover', hovered.has(id) ? 'true' : undefined);
+    setDataset(item, 'portHl', portHighlighted.has(id) ? 'true' : undefined);
+    setDataset(item, 'aiRunning', aiRunning === id ? 'true' : undefined);
+    setDataset(item, 'aiFlash', aiFlash?.id === id ? aiFlash.kind : undefined);
+    setDataset(item, 'lod', lodOn ? 'true' : undefined);
   };
 
   /** CR-20261119-11：撤可见 resize handle，热区由 engine.resolveResizeZone 纯函数判定。 */
+
+  /** 廉价内容签名：不含正文/提示词等大文本，大文本用引用单独比较。 */
+  const contentKeyOf = (node: CanvasNodeView): string => {
+    const parts: (string | number | boolean)[] = [
+      node.type,
+      node.kind ?? '',
+      node.docPath ?? '',
+      node.media?.kind ?? '',
+      node.media?.path ?? '',
+      node.group === true,
+      node.historical === true,
+      node.tutorial === true,
+      node.aiCompact === true,
+      node.aiModel ?? '',
+      node.aiOutput ?? '',
+      node.splitMode ?? '',
+      node.chunkChars ?? -1,
+      node.routeMatch ?? '',
+      node.routeDedupe === true,
+      node.fetchUrl ?? '',
+      node.chunkIndex ?? -1,
+      node.sourceNodeId ?? '',
+      node.w ?? -1,
+      node.h ?? -1,
+      node.autoH ?? -1,
+    ];
+    if (node.docPath !== undefined) {
+      const meta = options.readDocMeta?.(node.docPath) ?? null;
+      parts.push(meta?.summary ?? '', meta?.tags.join(',') ?? '');
+      const counts = options.readDocLinkCounts?.(node.docPath) ?? null;
+      parts.push(counts === null ? '' : `${counts.out}:${counts.back}`);
+      const preview = options.readDocText?.(node.docPath) ?? null;
+      parts.push(preview?.truncated === true, preview?.fromLive === true, preview?.failed === true);
+    }
+    return parts.join('\u0000');
+  };
+  /** 瞬态签名：split 预览 / 步骤进度 / 运行结果 / 失败标记 / 输入计数。均为小对象。 */
+  const transientKeyOf = (id: string): string =>
+    JSON.stringify([
+      options.readSplitPreview?.(id) ?? null,
+      options.readStepProgress?.(id) ?? null,
+      options.readRunOutcome?.(id) ?? null,
+      options.readStepFailed?.(id) === true,
+      options.readMergeInputCount?.(id) ?? -1,
+      options.readAiInputCount?.(id) ?? -1,
+      options.readAiConnected?.(id) === true,
+      options.readMergeOutputIsDocument?.(id) === true,
+    ]);
+  const docTextOf = (node: CanvasNodeView): string | null =>
+    node.docPath === undefined ? null : (options.readDocText?.(node.docPath)?.text ?? null);
 
   const clearMedia = (id: string): void => {
     const parts = mediaParts.get(id);
@@ -760,7 +829,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       updateDocMeta(
         parts,
         cardPreview !== null && !cardPreview.failed
-          ? cardPreview.text.replace(/\s+/g, '').length
+          ? countVisibleChars(cardPreview.text)
           : 0,
       );
       updateTags(parts, meta?.tags ?? []);
@@ -801,7 +870,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     const preview = options.readDocText?.(path) ?? null;
     const text = preview === null || preview.failed ? '' : preview.text;
     // 内容模式同样在底部外轮廓给出字数 · 分钟。
-    updateDocMeta(parts, preview === null || preview.failed ? 0 : text.replace(/\s+/g, '').length);
+    updateDocMeta(parts, preview === null || preview.failed ? 0 : countVisibleChars(text));
     const hint =
       preview === null
         ? ''
@@ -1119,11 +1188,11 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
     }
     if (parts.content.textContent !== node.label) parts.content.textContent = node.label;
     if (parts.isBlock && parts.footerText !== null && parts.footerText !== undefined) {
-      const count = node.label.replace(/\s+/g, '').length;
+      const count = countVisibleChars(node.label);
       const text = `${count} 字`;
       if (parts.footerText.textContent !== text) parts.footerText.textContent = text;
     } else if (parts.footer != null) {
-      const count = node.label.replace(/\s+/g, '').length;
+      const count = countVisibleChars(node.label);
       const footerText = count > 0 ? `${count} 字` : '';
       if (parts.footer.textContent !== footerText) parts.footer.textContent = footerText;
     }
@@ -1367,22 +1436,64 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       nodes: readonly CanvasNodeView[],
       transform: ViewportTransform,
       viewport?: ViewportSize,
+      dirtyIds?: ReadonlySet<string>,
     ): void {
       /* CR-20261121-45 项5：LOD 滞回（0.37 开 / 0.43 关） */
       const scale = transform.scale;
       if (!lodOn && scale < 0.37) lodOn = true;
       else if (lodOn && scale > 0.43) lodOn = false;
+      const transformChanged =
+        previousTransform === null ||
+        previousTransform.scale !== transform.scale ||
+        previousTransform.tx !== transform.tx ||
+        previousTransform.ty !== transform.ty;
+      // 容器尺寸变化会影响媒体节点的可视裁剪，必须走全量。
+      const viewportChanged =
+        viewport !== undefined &&
+        (previousViewport === null ||
+          previousViewport.width !== viewport.width ||
+          previousViewport.height !== viewport.height);
+      const full = transformChanged || viewportChanged || dirtyIds === undefined;
+      previousTransform = transform;
+      if (viewport !== undefined) previousViewport = viewport;
       const alive = new Set<string>();
       nodeCenters.clear();
       for (const node of nodes) {
         alive.add(node.id);
         let item = elements.get(node.id);
+        let created = false;
         if (item === undefined) {
           item = createElement();
           item.dataset.nodeId = node.id;
           elements.set(node.id, item);
           element.append(item);
+          created = true;
         }
+        const local = nodeLocalPosition(node, transform);
+        nodeCenters.set(node.id, {
+          x: local.x + (node.w ?? NODE_WIDTH) / 2,
+          y: local.y + (node.h ?? 120) / 2,
+        });
+        // C2：脏增量帧里未变节点只更新中心点，不触 DOM。
+        if (!full && !created && !dirtyIds.has(node.id)) continue;
+        const prev = paintState.get(node.id);
+        let contentKey = '';
+        let docText: string | null = null;
+        let transientKey = '';
+        let shouldRender = true;
+        if (!full && !created) {
+          contentKey = contentKeyOf(node);
+          docText = docTextOf(node);
+          transientKey = transientKeyOf(node.id);
+          shouldRender =
+            prev === undefined ||
+            prev.contentKey !== contentKey ||
+            prev.label !== node.label ||
+            prev.promptText !== (node.promptText ?? '') ||
+            prev.docText !== docText ||
+            prev.transientKey !== transientKey;
+        }
+        if (shouldRender) {
         if (node.media !== undefined) {
           if (item.dataset.nodeType !== 'media') {
             // 仅首次切换为媒体时清掉旧文本；后续轮次不能清，否则会连子元素一起清空。
@@ -1497,6 +1608,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
             renderSimpleCard(item, node);
           }
         }
+        }
         // 外标题：文档=文档名；媒体=自定义名（内容寻址文件名仍在卡内底部）；文本节点无
         const outsideLabel = hasOutsideNodeLabel(node) ? node.label : '';
         if (outsideLabel === '') {
@@ -1523,33 +1635,42 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         }
         applyFlags(item, node.id);
         // 历史版本结果：保留可读，仅降调；状态来自持久化 meta.historical。
-        if (node.historical === true) item.dataset.historical = 'true';
-        else delete item.dataset.historical;
-        if (node.tutorial === true) item.dataset.tutorial = 'true';
-        else delete item.dataset.tutorial;
-        const local = nodeLocalPosition(node, transform);
-        item.style.left = `${local.x}px`;
-        item.style.top = `${local.y}px`;
-        nodeCenters.set(node.id, {
-          x: local.x + (node.w ?? NODE_WIDTH) / 2,
-          y: local.y + (node.h ?? 120) / 2,
-        });
+        setDataset(item, 'historical', node.historical === true ? 'true' : undefined);
+        setDataset(item, 'tutorial', node.tutorial === true ? 'true' : undefined);
+        const left = `${local.x}px`;
+        const top = `${local.y}px`;
+        if (created || prev?.left !== left) item.style.left = left;
+        if (created || prev?.top !== top) item.style.top = top;
         // 只有显式尺寸才写内联；缺失且此前未写过时不动 style，保持旧节点行为。
         // AI / 提示词节点由 CSS 固定尺寸，忽略磁盘上的历史 w/h。
         const fixedSize = isFixedSizeNodeKind(node.kind);
         if (fixedSize) {
-          item.style.width = '';
-          item.style.height = '';
+          if (item.style.width !== '') item.style.width = '';
+          if (item.style.height !== '') item.style.height = '';
           sizedElements.delete(item);
         } else if (node.w !== undefined || node.h !== undefined) {
-          item.style.width = node.w === undefined ? '' : `${node.w}px`;
-          item.style.height = node.h === undefined ? '' : `${node.h}px`;
+          const w = node.w === undefined ? '' : `${node.w}px`;
+          const h = node.h === undefined ? '' : `${node.h}px`;
+          if (created || prev?.width !== w) item.style.width = w;
+          if (created || prev?.height !== h) item.style.height = h;
           sizedElements.add(item);
         } else if (sizedElements.has(item)) {
           item.style.width = '';
           item.style.height = '';
           sizedElements.delete(item);
         }
+        paintState.set(node.id, {
+          className: item.className,
+          left: item.style.left,
+          top: item.style.top,
+          width: item.style.width,
+          height: item.style.height,
+          contentKey,
+          label: node.label,
+          promptText: node.promptText ?? '',
+          docText,
+          transientKey,
+        });
       }
       for (const [id, item] of elements) {
         if (alive.has(id)) continue;
@@ -1564,6 +1685,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         labelEls.delete(id);
         placeholderEls.get(id)?.remove();
         placeholderEls.delete(id);
+        paintState.delete(id);
         item.remove();
         elements.delete(id);
       }
