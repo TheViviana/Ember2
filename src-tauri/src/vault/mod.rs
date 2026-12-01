@@ -42,9 +42,11 @@ pub(crate) fn open_dir_for_times(path: &std::path::Path) -> std::io::Result<std:
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
+        // SetFileTime 需要 FILE_WRITE_ATTRIBUTES；目录还必须带 BACKUP_SEMANTICS。
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x0000_0100;
         const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
         std::fs::OpenOptions::new()
-            .read(true)
+            .access_mode(FILE_WRITE_ATTRIBUTES)
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
             .open(path)
     }
