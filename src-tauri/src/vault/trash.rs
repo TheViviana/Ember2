@@ -1454,6 +1454,7 @@ mod tests {
         assert!(old.exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn sweep_continues_after_a_single_failure() {
         use std::os::unix::fs::PermissionsExt;

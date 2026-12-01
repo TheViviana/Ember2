@@ -114,6 +114,7 @@ pub fn to_rel(root: &Path, absolute: &Path) -> VaultResult<String> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::os::unix::fs::symlink;
 
     use tempfile::tempdir;
@@ -145,10 +146,13 @@ mod tests {
         let resolved = resolve(root, "notes/a.md").expect("普通路径应通过");
         assert_eq!(resolved, root.join("notes/a.md"));
 
-        let outside = tempdir().expect("outside");
-        symlink(outside.path(), root.join("linked")).expect("symlink");
-        let error = resolve(root, "linked/x.md").expect_err("库外 symlink 必须拒绝");
-        assert_eq!(error.code(), E_PATH_ESCAPE);
+        #[cfg(unix)]
+        {
+            let outside = tempdir().expect("outside");
+            symlink(outside.path(), root.join("linked")).expect("symlink");
+            let error = resolve(root, "linked/x.md").expect_err("库外 symlink 必须拒绝");
+            assert_eq!(error.code(), E_PATH_ESCAPE);
+        }
     }
 
     #[test]

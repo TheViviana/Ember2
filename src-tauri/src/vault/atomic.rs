@@ -304,6 +304,7 @@ fn hex_digest(digest: impl AsRef<[u8]>) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
     use tempfile::tempdir;
@@ -364,6 +365,7 @@ mod tests {
         assert_eq!(take_ops(), vec!["fsync_dir_failed"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn failed_write_keeps_original_and_leaves_no_temp() {
         let dir = tempdir().expect("tempdir");
@@ -434,6 +436,7 @@ mod tests {
     }
 
     /// 预置 symlink 的临时路径必须创建失败，且链接目标一个字节都不能变。
+    #[cfg(unix)]
     #[test]
     fn exclusive_create_refuses_preseeded_symlink() {
         let outside = tempdir().expect("outside");
@@ -454,6 +457,7 @@ mod tests {
     }
 
     /// 端到端：正式路径是 symlink 时，rename 替换链接本身，不跟随到库外文件。
+    #[cfg(unix)]
     #[test]
     fn write_atomic_does_not_follow_target_symlink() {
         let outside = tempdir().expect("outside");

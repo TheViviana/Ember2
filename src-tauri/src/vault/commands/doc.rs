@@ -437,6 +437,7 @@ mod reveal_tests {
 
     use super::*;
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn reveal_uses_open_argument_array_without_shell() {
         let dir = tempfile::tempdir().unwrap();
@@ -472,6 +473,7 @@ mod reveal_tests {
         }
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn reveal_checks_child_exit_status() {
         run_reveal(&mut Command::new("/usr/bin/true"), "ok.md").unwrap();

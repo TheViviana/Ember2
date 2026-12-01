@@ -341,6 +341,7 @@ fn nonce() -> u128 {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
     use std::time::{Duration, SystemTime};
 
@@ -472,6 +473,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn unwritable_dir_falls_back_to_memory() {
         let dir = tempdir().expect("tempdir");
@@ -510,6 +512,7 @@ mod tests {
             .is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn delete_reports_file_failure_but_still_clears_memory() {
         // 目录从一开始就只读：save 落盘失败降级内存，delete 落盘失败必须上报，

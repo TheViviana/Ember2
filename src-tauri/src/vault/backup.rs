@@ -506,6 +506,7 @@ fn warn(detail: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
     use tempfile::tempdir;
@@ -619,6 +620,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn check_destination_probes_writability() {
         let source = vault();
@@ -634,6 +636,7 @@ mod tests {
     }
 
     /// 备份目录可写性检查绝不能跟随预置 symlink 写穿库外文件。
+    #[cfg(unix)]
     #[test]
     fn check_destination_never_writes_through_preseeded_symlink() {
         let source = vault();
@@ -741,14 +744,18 @@ mod tests {
             assert_eq!(backup_path(root, rel).expect(rel), root.join(rel));
         }
 
-        let outside = tempdir().expect("outside");
-        std::os::unix::fs::symlink(outside.path(), root.join(".workbench")).expect("symlink");
-        assert_eq!(
-            backup_path(root, &reading).expect_err("symlink").code(),
-            "E_PATH_ESCAPE"
-        );
+        #[cfg(unix)]
+        {
+            let outside = tempdir().expect("outside");
+            std::os::unix::fs::symlink(outside.path(), root.join(".workbench")).expect("symlink");
+            assert_eq!(
+                backup_path(root, &reading).expect_err("symlink").code(),
+                "E_PATH_ESCAPE"
+            );
+        }
     }
 
+    #[cfg(unix)]
     #[test]
     fn collect_reading_rejects_symlinked_workbench() {
         let dir = tempdir().expect("root");

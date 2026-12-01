@@ -517,6 +517,7 @@ fn sniff_ftyp(prefix: &[u8]) -> Option<Sniffed> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::os::unix::fs::symlink;
     use std::path::PathBuf;
 
@@ -743,6 +744,7 @@ mod tests {
         seed(&root.join("media/legacy.webp"), &webp);
         seed(&root.join("media/.hidden.png"), &image_bytes);
         seed(&root.join("media/unknown.bin"), b"not media");
+        #[cfg(unix)]
         symlink(
             image_bytes_path(root, &image_hash),
             root.join("media/image/link.png"),

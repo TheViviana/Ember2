@@ -333,6 +333,7 @@ fn unsatisfiable(len: u64, origin: Option<&str>) -> Response<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::os::unix::fs::symlink;
 
     use tauri::http::Method;
@@ -447,9 +448,12 @@ mod tests {
         assert_ne!(traversal.status(), StatusCode::OK);
         assert!(traversal.body().is_empty());
 
-        symlink(root.join("secret.md"), root.join("media/link.md")).expect("symlink");
-        let linked = respond(root, &request("media://localhost/media/link.md", None));
-        assert_eq!(linked.status(), StatusCode::NOT_FOUND);
+        #[cfg(unix)]
+        {
+            symlink(root.join("secret.md"), root.join("media/link.md")).expect("symlink");
+            let linked = respond(root, &request("media://localhost/media/link.md", None));
+            assert_eq!(linked.status(), StatusCode::NOT_FOUND);
+        }
     }
 
     #[test]

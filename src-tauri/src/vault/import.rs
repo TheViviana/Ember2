@@ -225,12 +225,15 @@ mod tests {
             .expect_err("超大文件必须拒绝");
         assert_eq!(error.code(), "E_INVALID_ARG");
 
-        let real = source(external.path(), "real.md", b"real");
-        let linked = external.path().join("linked.md");
-        std::os::unix::fs::symlink(real, &linked).expect("symlink");
-        let error = import(&gate, vault.path(), &linked, "documents", Conflict::Skip)
-            .expect_err("symlink 不是常规文件");
-        assert_eq!(error.code(), "E_INVALID_ARG");
+        #[cfg(unix)]
+        {
+            let real = source(external.path(), "real.md", b"real");
+            let linked = external.path().join("linked.md");
+            std::os::unix::fs::symlink(real, &linked).expect("symlink");
+            let error = import(&gate, vault.path(), &linked, "documents", Conflict::Skip)
+                .expect_err("symlink 不是常规文件");
+            assert_eq!(error.code(), "E_INVALID_ARG");
+        }
         assert!(!vault.path().join("documents").exists(), "拒绝时不得落盘");
     }
 
@@ -254,11 +257,15 @@ mod tests {
             assert_eq!(error.code(), code, "目标目录：{target_dir}");
         }
 
-        std::os::unix::fs::symlink(outside.path(), vault.path().join("linked")).expect("symlink");
-        let error = import(&gate, vault.path(), &source, "linked", Conflict::Rename)
-            .expect_err("目标目录 symlink 必须拒绝");
-        assert_eq!(error.code(), "E_PATH_ESCAPE");
-        assert_eq!(fs::read_dir(outside.path()).expect("outside").count(), 0);
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(outside.path(), vault.path().join("linked"))
+                .expect("symlink");
+            let error = import(&gate, vault.path(), &source, "linked", Conflict::Rename)
+                .expect_err("目标目录 symlink 必须拒绝");
+            assert_eq!(error.code(), "E_PATH_ESCAPE");
+            assert_eq!(fs::read_dir(outside.path()).expect("outside").count(), 0);
+        }
     }
 
     #[test]

@@ -409,6 +409,7 @@ fn warn(detail: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::os::unix::fs::symlink;
 
     use serde_json::json;
@@ -521,15 +522,18 @@ mod tests {
             "E_INVALID_ARG"
         );
 
-        let outside = tempdir().expect("outside");
-        fs::create_dir_all(root.join(".workbench")).expect("workbench");
-        symlink(outside.path(), root.join(".workbench/reading")).expect("symlink");
-        assert_eq!(
-            write(&gate, root, &hash, record(&hash, &media_path), None)
-                .expect_err("symlink 必须拒绝")
-                .code(),
-            "E_PATH_ESCAPE"
-        );
+        #[cfg(unix)]
+        {
+            let outside = tempdir().expect("outside");
+            fs::create_dir_all(root.join(".workbench")).expect("workbench");
+            symlink(outside.path(), root.join(".workbench/reading")).expect("symlink");
+            assert_eq!(
+                write(&gate, root, &hash, record(&hash, &media_path), None)
+                    .expect_err("symlink 必须拒绝")
+                    .code(),
+                "E_PATH_ESCAPE"
+            );
+        }
 
         let fresh = tempdir().expect("fresh");
         let readonly = WriteGate::new(Some(ReadonlyReason::LockedByOther));

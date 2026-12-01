@@ -170,6 +170,7 @@ fn is_markdown(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::os::unix::fs::symlink;
     use std::path::PathBuf;
 
@@ -197,10 +198,14 @@ mod tests {
         seed(root, "media/shot.md", b"media");
         seed(root, "notes/skip.txt", b"not doc");
 
-        let outside = tempdir().expect("outside");
-        fs::write(outside.path().join("outside.md"), b"outside").expect("outside file");
-        symlink(outside.path(), root.join("linked")).expect("dir symlink");
-        symlink(outside.path().join("outside.md"), root.join("linked.md")).expect("file symlink");
+        #[cfg(unix)]
+        {
+            let outside = tempdir().expect("outside");
+            fs::write(outside.path().join("outside.md"), b"outside").expect("outside file");
+            symlink(outside.path(), root.join("linked")).expect("dir symlink");
+            symlink(outside.path().join("outside.md"), root.join("linked.md"))
+                .expect("file symlink");
+        }
 
         // 超过 32 层的文档不进入扫描
         let mut deep = root.to_path_buf();
@@ -311,6 +316,7 @@ mod tests {
         assert!(list_canvases(dir.path()).expect("empty").is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn io_errors_carry_the_relative_path() {
         use std::os::unix::fs::PermissionsExt;
