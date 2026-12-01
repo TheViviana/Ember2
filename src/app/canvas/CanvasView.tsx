@@ -24,17 +24,9 @@ import { openWindow, getViewport } from '../../windows/use-window-manager.ts';
 import { EDITOR_WINDOW_CONTENT } from '../../windows/content-types.ts';
 import { parseFrontmatter } from '../../core/markdown.ts';
 import { illegalSegment } from '../../core/path-segments.ts';
-import type { CanvasDocumentStore, CanvasEngineEvent, CanvasNotice } from './engine.ts';
-import {
-  resolveCanvasConflictAfterInspection,
-  type CanvasOpenResult,
-} from './document-controller.ts';
-import { CanvasEngine } from './engine.ts';
+import type { CanvasDocumentStore, CanvasEngine, CanvasEngineEvent } from './engine.ts';
 import { CanvasEmptyHint } from './CanvasEmptyHint.tsx';
-import { classifyCanvasOpen } from './canvas-open.ts';
-import { createCanvasSwitchDisposer } from './lifecycle.ts';
 import type { CanvasEngineRegistry } from './registry.ts';
-import { createCanvasMountGuard } from './view-sync.ts';
 import {
   classifyDocLink,
   createAddAiNodeCommand,
@@ -55,7 +47,6 @@ import {
   createUpdateAiModelCommand,
   createUpdateCanvasAiContextCommand,
   createUpdateDocPathCommand,
-  createUpdateSplitConfigCommand,
   documentTitleFromPath,
   isSafeLibraryDocPath,
   readCanvasAiContext,
@@ -64,7 +55,7 @@ import {
 } from './canvas-interactions.ts';
 import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
 import { POINTER_DRAG_DROP_EVENT, readPointerDragDropDetail } from '../dnd/pointer-drag.ts';
-import { hasOutsideNodeLabel, hitTestNodes, nodeOutsideLabelLayout, nodeScreenPosition, nodeSizeOf } from './node-layout.ts';
+import { hitTestNodes, nodeSizeOf } from './node-layout.ts';
 import { readEdgeStyle } from './edge-layout.ts';
 import { useCanvasEdgeStyleMenu } from './use-canvas-edge-style.tsx';
 import { pushNotice } from '../stores/notice-store';
@@ -78,7 +69,7 @@ import {
   mediaKindFromLibraryPath,
 } from '../dnd/finder-paths.ts';
 import { aiApi, docApi, mediaApi } from '../../data/app-api.ts';
-import { addMediaNodeWithDisplayTitle, healMediaNodeLabels } from './media-node-labels.ts';
+import { addMediaNodeWithDisplayTitle } from './media-node-labels.ts';
 import type { DragDropDropEvent } from '../../data/drag-drop-port';
 import { useEmberStore } from '../stores/ember-store';
 import { useTreeStore } from '../stores/tree-store.ts';
@@ -86,45 +77,31 @@ import { useEditorModeRequestStore } from '../stores/editor-mode-requests.ts';
 import { useTranslateStore } from '../translate/translate-store.ts';
 import { buildTree } from '../tree/build-tree.ts';
 import { buildMediaMenuTree } from './media-menu-tree.ts';
-import { CanvasAiContextDialog } from './CanvasAiContextDialog.tsx';
-import { ChainPreflightDialog } from './ChainPreflightDialog.tsx';
 import { useCanvasChainRun } from './use-canvas-chain-run.ts';
-import { CanvasPromptPreviewDialog } from './CanvasPromptPreviewDialog.tsx';
 import { buildAiNodePromptPreview, type AiPromptPreview } from './prompt-preview.ts';
-import {
-  CanvasConnectionMenu,
-  CanvasContextMenu,
-  CanvasEdgeLabelInput,
-  CanvasEditOverlay,
-  CanvasModelMenu,
-  type CanvasMenu,
-  type CanvasModelChoices,
-  type CanvasModelPickerState,
-  type CanvasOverlayRect,
-  type ConnectionMenuState,
+import { CanvasOverlays } from './CanvasOverlays.tsx';
+import { useCanvasSession, type MountedSession } from './use-canvas-session.ts';
+import type {
+  CanvasMenu,
+  CanvasModelChoices,
+  CanvasModelPickerState,
+  ConnectionMenuState,
 } from './CanvasMenus.tsx';
 import { useCanvasAiRuns } from './use-canvas-ai-runs.ts';
-import { dispatchNodeRun } from './node-run-dispatch.ts';
-import { startSplitPreviewProjection } from './split-preview-projection.ts';
-import { countAiInputs, findPromptAiNode } from './ai-node-execution.ts';
+import { countAiInputs } from './ai-node-execution.ts';
 import type { MediaEntryDto } from '../../types/ipc.ts';
 import { docViewerFor } from '../../features/media/doc-viewer.ts';
 import { readingFormatForPath } from '../../features/media/reading-record.ts';
 import { openMediaReader } from './open-media-reader.ts';
 import { createDocViewerState, docViewerReducer } from '../../features/media/doc-viewer-reducer.ts';
-import { DocViewerOverlay } from '../panels/media/DocViewerOverlay.tsx';
 import { modelFieldRect, modelMenuLayout } from './model-menu.ts';
 import { clampMenuPoint } from './menu-position.ts';
 import { useCreateEmptyArticle } from './use-create-empty-article.ts';
 import { useConnectionNodeChoice } from './use-connection-node-choice.ts';
 import { useCanvasEditing } from './use-canvas-editing.ts';
 import { useAiNodeSettings } from './use-ai-node-settings.ts';
-import { PromptEditorWindow } from './PromptEditorWindow.tsx';
-import { SplitRerunConfirmDialog } from './SplitRerunConfirmDialog.tsx';
 import styles from './CanvasView.module.css';
 import { formatUnknownError } from '../../core/errors.ts';
-
-const SWITCH_FLUSH_TIMEOUT_MS = 5000;
 
 /** D11：落到已有节点上时，新节点在该节点右侧留出的世界坐标间距。 */
 const NODE_DROP_GAP = 24;
@@ -260,12 +237,6 @@ export interface CanvasViewProps {
   readonly onOpenHelp?: () => void;
 }
 
-interface MountedSession {
-  readonly canvasId: string;
-  readonly engine: CanvasEngine;
-  unsubscribe: () => void;
-}
-
 /** 节点 id → 绑定的库内相对文档路径；未绑定返回 null。 */
 function docPathOf(engine: CanvasEngine, nodeId: string): string | null {
   const docNode = engine.getDocument().nodes.find(
@@ -284,68 +255,13 @@ function docPathOf(engine: CanvasEngine, nodeId: string): string | null {
   return docNode.docPath;
 }
 
-function noticeTone(notice: CanvasNotice): 'info' | 'warning' | 'error' {
-  if (notice.code === 'E_SCHEMA' || notice.code === 'E_PRECISION') return 'warning';
-  if (notice.code === 'E_CONFLICT' || notice.code === 'E_SAVE_FAILED') return 'error';
-  return 'info';
-}
-
-/** C0-D：文本铺满节点；独立标题只覆盖外标题所在行。 */
-function editOverlayRect(
-  nodeId: string,
-  nodeX: number,
-  nodeY: number,
-  engine: CanvasEngine,
-): CanvasOverlayRect {
-  const transform = engine.getTransform();
-  const current = engine.getNodeViews().find((node) => node.id === nodeId);
-  if (current !== undefined && hasOutsideNodeLabel(current)) {
-    const label = nodeOutsideLabelLayout(current, transform);
-    const point = nodeScreenPosition(label, transform);
-    const fontSize = (label.fontSize ?? 13) * transform.scale;
-    return { left: point.x, top: point.y, width: label.width * transform.scale, height: fontSize * 1.2, fontSize, title: true };
-  }
-  // 媒体节点没有外标题时，文件名就在卡片底部页脚：编辑框贴住页脚，而不是铺满整张卡片。
-  if (current !== undefined && current.media !== undefined) {
-    const size = nodeSizeOf(current);
-    const { tx, ty, scale, originX, originY } = transform;
-    const fontSize = Math.max(9, 10 * scale);
-    const height = Math.max(12, fontSize * 1.4);
-    return {
-      left: (nodeX + originX) * scale + tx + 12 * scale,
-      top: (nodeY + originY + size.h - 8) * scale + ty - height,
-      width: Math.max(40, (size.w - 64) * scale),
-      height,
-      fontSize,
-      title: true,
-      mono: true,
-    };
-  }
-  const { tx, ty, scale, originX, originY } = transform;
-  const size = nodeSizeOf(current ?? {});
-  return {
-    left: (nodeX + originX) * scale + tx,
-    top: (nodeY + originY) * scale + ty,
-    width: size.w * scale,
-    height: size.h * scale,
-  };
-}
-
 export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(function CanvasView(
   { active, canvasId, store, registry, onSwitchFailure, onCollectFiles, onOpenReadMode, menuAccelerators, onOpenHelp },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const sessionRef = useRef<MountedSession | null>(null);
-  const guardRef = useRef(createCanvasMountGuard());
-  const queueRef = useRef<Promise<void>>(Promise.resolve());
   const [readOnly, setReadOnly] = useState(false);
-  const [nodeCount, setNodeCount] = useState(1);
-  const [canvasStatus, setCanvasStatus] = useState<CanvasNotice | null>(null);
-  const [resolvingConflict, setResolvingConflict] = useState<
-    'keep-local' | 'accept-external' | null
-  >(null);
-  const conflictActive = readOnly && canvasStatus?.code === 'E_CONFLICT';
 
   // C0-D：右键菜单与文本编辑状态。
   const [menu, setMenu] = useState<CanvasMenu | null>(null);
@@ -446,69 +362,6 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       live = false;
     };
   }, [menu]);
-
-  const enqueue = useCallback((task: () => Promise<void>): void => {
-    queueRef.current = queueRef.current.then(task, task).catch((error: unknown) => {
-      pushNotice(`画布切换失败：${formatUnknownError(error, '未知画布错误')}`, 'error');
-    });
-  }, []);
-
-  const deactivateSession = useCallback(
-    async (session: MountedSession): Promise<boolean> => {
-      const disposer = createCanvasSwitchDisposer({
-        lockInteraction: () => {
-          session.engine.lockInteraction();
-        },
-        resumeInteraction: () => {
-          session.engine.resumeInteraction();
-        },
-        beforeFlush: () => session.engine.flushPending(),
-        flush: () => store.flush({ timeoutMs: SWITCH_FLUSH_TIMEOUT_MS }),
-        dispose: async () => {
-          session.unsubscribe();
-          if (sessionRef.current === session) sessionRef.current = null;
-          await session.engine.dispose();
-        },
-      });
-      try {
-        await disposer();
-        setReadOnly(false);
-        setCanvasStatus(null);
-        setResolvingConflict(null);
-        return true;
-      } catch (error: unknown) {
-        pushNotice(`画布保存失败，已留在当前画布：${formatUnknownError(error, '未知画布错误')}`, 'error');
-        return false;
-      }
-    },
-    [store],
-  );
-
-  const handleConflictAction = useCallback(
-    (action: 'keep-local' | 'accept-external'): void => {
-      const engine = sessionRef.current?.engine;
-      if (engine === undefined) {
-        pushNotice('画布尚未就绪，无法处理冲突', 'warning');
-        return;
-      }
-      setResolvingConflict(action);
-      void (async () => {
-        try {
-          const result = await resolveCanvasConflictAfterInspection(engine, action);
-          if (!result.ok) pushNotice(result.reason, 'error');
-        } catch (error: unknown) {
-          pushNotice(`冲突处理失败：${formatUnknownError(error, '未知画布错误')}`, 'error');
-        } finally {
-          if (sessionRef.current?.engine === engine) {
-            setReadOnly(engine.isReadOnly());
-            setCanvasStatus(engine.getCanvasStatus());
-            setResolvingConflict(null);
-          }
-        }
-      })();
-    },
-    [],
-  );
 
   // C0-D：engine 事件处理——右键菜单、双击（文档节点开文章 / 文本节点编辑）。
   // 文档附件预览与媒体库共用超时/代次语义，关闭即卸载 iframe。
@@ -1501,182 +1354,44 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
     };
   }, [connectionMenu, closeConnectionMenu]);
 
-  const mountSession = useCallback(
-    async (targetId: string, runId: number, host: HTMLElement): Promise<void> => {
-      setEditing(null);
-      setModelPicker(null);
-      let opened: CanvasOpenResult;
-      try {
-        opened = await store.open(targetId);
-      } catch (error: unknown) {
-        if (guardRef.current.isCurrent(runId)) {
-          pushNotice(`打开画布失败：${formatUnknownError(error, '未知画布错误')}`, 'error');
-        }
-        return;
-      }
-      if (!guardRef.current.isCurrent(runId)) return;
-
-      const classification = classifyCanvasOpen(opened);
-      if (classification.kind === 'missing') {
-        setReadOnly(false);
-        pushNotice('画布不存在，请刷新清单', 'warning');
-        return;
-      }
-      if (classification.kind === 'fatal') {
-        setReadOnly(false);
-        pushNotice(`画布无法打开（${classification.code}）：${classification.message}`, 'error');
-        return;
-      }
-
-      const docSource = {
-        readLiveText: (path: string) => useEmberStore.getState().docs.get(path)?.text ?? null,
-        readSnapshot: (path: string) => useEmberStore.getState().readDocSnapshot(path),
-      };
-      const engine = new CanvasEngine({
-        host,
-        store,
-        canvasId: targetId,
-        registry,
-        initialOpen: opened,
-        // CR-20261119-05：已打开编辑器的 live text 优先，否则 vault_read 只读快照。
-        docSource,
-        // CR-20261121-56：卡片出链/反链（wiki 语义；索引未就绪返回 null，整行隐藏）。
-        // CR-20261121-59：提示词右下角「开始」钮 → 找所连 AI 节点执行（未连接给出指引）。
-        // 经 ref 调用（runAiNode 声明在本回调之后，避免 TDZ）。
-        onRunPrompt: (promptId) => {
-          const sessionNow = sessionRef.current;
-          if (sessionNow === null) return;
-          const raw = sessionNow.engine.getDocument();
-          const aiNodeId = findPromptAiNode(raw.nodes, raw.edges, promptId);
-          if (aiNodeId === null) {
-            pushNotice('提示词未连接到 AI 节点：先把提示词节点连到一个 AI 节点', 'warning');
-            return;
-          }
-          void runAiNodeRef.current(aiNodeId);
-        },
-        readDocLinkCounts: (path) => {
-          const index = useEmberStore.getState().linkIndex;
-          if (index === null) return null;
-          const entry = index.entries.get(path);
-          return {
-            out: entry === undefined ? 0 : new Set(entry.targets).size,
-            back: index.backlinks.get(path)?.length ?? 0,
-          };
-        },
-        onUpdateAiText: updateAiNodeText,
-        onUpdateAiOutput: updateAiNodeOutput,
-        onRunAi: (id) => { void runAiNodeRef.current(id); },
-        onRunSplit: (id) => { void runStepNodeRef.current('split', id); }, onRunMerge: (id) => { void runStepNodeRef.current('merge', id); }, onRunNode: (id, type) => { dispatchNodeRun(type, id, { route: (nodeId) => { void runRouteRef.current(nodeId); }, fetch: (nodeId) => { void runFetchRef.current(nodeId); } }); },
-        onUpdateRouteMatch: updateRouteMatch,
-        onUpdateRouteText: updateRouteText,
-        onUpdateFetchUrl: updateFetchUrl,
-        onCancelRun: (kind) => { if (kind === 'ai') cancelAiRun(); else if (kind === 'route') cancelRouteRun(); else if (kind === 'fetch') cancelFetchRun(); else cancelStepRun(); },
-        onRetryBlock: (id) => { void retryStepBlockRef.current(id); },
-        onUpdateSplitConfig: (id, patch) => {
-          const sessionNow = sessionRef.current;
-          if (sessionNow === null || sessionNow.engine.isReadOnly()) {
-            pushNotice('画布只读，无法修改分块设置', 'warning');
-            return;
-          }
-          if (!sessionNow.engine.executeCommands([createUpdateSplitConfigCommand(id, patch)])) {
-            pushNotice('分块设置保存失败，请查看画布通知', 'error');
-          }
-        },
-        onOpenReadMode,
-      });
-      const session: MountedSession = {
-        canvasId: targetId,
-        engine,
-        unsubscribe: () => undefined,
-      };
-      const offNotices = engine.subscribeCanvasNotices((notice) => {
-        setReadOnly(engine.isReadOnly());
-        setCanvasStatus(engine.getCanvasStatus());
-        pushNotice(notice.message, noticeTone(notice));
-      });
-      const syncNodeCount = () => setNodeCount(engine.getDocument().nodes.length);
-      const offDocument = engine.subscribeDocumentChanges(syncNodeCount);
-      const offEvents = engine.subscribeEngineEvents((event) => {
-        handleEngineEvent(event, engine);
-      });
-      const stopSplitPreviews = startSplitPreviewProjection(engine, docSource);
-      session.unsubscribe = () => {
-        offNotices();
-        offDocument();
-        offEvents();
-        stopSplitPreviews();
-      };
-      sessionRef.current = session;
-      setReadOnly(classification.readOnly);
-      setCanvasStatus(engine.getCanvasStatus());
-      setResolvingConflict(null);
-
-      try {
-        await engine.mount();
-      } catch (error: unknown) {
-        session.unsubscribe();
-        if (sessionRef.current === session) sessionRef.current = null;
-        setReadOnly(false);
-        setCanvasStatus(null);
-        pushNotice(`画布挂载失败：${formatUnknownError(error, '未知画布错误')}`, 'error');
-        return;
-      }
-
-      if (!guardRef.current.isCurrent(runId)) {
-        // 过期挂载：只清理本实例；registry token 不匹配，不会注销新实例。
-        if (sessionRef.current === session) sessionRef.current = null;
-        session.unsubscribe();
-        await engine.dispose();
-        return;
-      }
-      setReadOnly(engine.isReadOnly());
-      setCanvasStatus(engine.getCanvasStatus());
-      syncNodeCount(); // mount 前文档为空；挂载后重算，避免空态提示盖在节点上。
-      // 旧画布兼容：把内容哈希占位 label 修成阅读记录标题（只改占位，不动用户命名）。
-      void healMediaNodeLabels(engine).catch(() => undefined);
-    },
-    [store, registry, handleEngineEvent, onOpenReadMode, setEditing, runAiNodeRef, runStepNodeRef, runRouteRef,
-    runFetchRef, retryStepBlockRef, cancelAiRun, cancelStepRun, cancelRouteRun, cancelFetchRun, updateAiNodeText, updateAiNodeOutput, updateRouteMatch, updateRouteText, updateFetchUrl],
-  );
-
-  useEffect(() => {
-    const host = hostRef.current;
-    if (host === null) return;
-    const runId = guardRef.current.begin();
-
-    enqueue(async () => {
-      if (!guardRef.current.isCurrent(runId)) return;
-      const session = sessionRef.current;
-      if (session !== null && (!active || session.canvasId !== canvasId)) {
-        const ok = await deactivateSession(session);
-        if (!ok) {
-          onSwitchFailure(session.canvasId);
-          return;
-        }
-      }
-      if (!guardRef.current.isCurrent(runId)) return;
-      if (!active || canvasId === null) {
-        return;
-      }
-      if (sessionRef.current !== null) return;
-      await mountSession(canvasId, runId, host);
-    });
-  }, [active, canvasId, enqueue, deactivateSession, mountSession, onSwitchFailure]);
-
-  useEffect(
-    () => () => {
-      guardRef.current.invalidate();
-      const session = sessionRef.current;
-      sessionRef.current = null;
-      if (session !== null) {
-        session.unsubscribe();
-        void session.engine.dispose().catch((error: unknown) => {
-          pushNotice(`画布清理失败：${formatUnknownError(error, '未知画布错误')}`, 'error');
-        });
-      }
-    },
-    [],
-  );
+  // 画布挂载会话：打开 / 切换 / 关闭与冲突处理（逻辑在 use-canvas-session.ts）。
+  const {
+    fatalCanvas,
+    nodeCount,
+    canvasStatus,
+    resolvingConflict,
+    retryCanvasOpen,
+    deactivateSession,
+    handleConflictAction,
+  } = useCanvasSession({
+    active,
+    canvasId,
+    store,
+    registry,
+    onSwitchFailure,
+    hostRef,
+    sessionRef,
+    setReadOnly,
+    setEditing,
+    setModelPicker,
+    handleEngineEvent,
+    onOpenReadMode,
+    runAiNodeRef,
+    runStepNodeRef,
+    runRouteRef,
+    runFetchRef,
+    retryStepBlockRef,
+    cancelAiRun,
+    cancelStepRun,
+    cancelRouteRun,
+    cancelFetchRun,
+    updateAiNodeText,
+    updateAiNodeOutput,
+    updateRouteMatch,
+    updateRouteText,
+    updateFetchUrl,
+  });
+  const conflictActive = readOnly && canvasStatus?.code === 'E_CONFLICT';
 
   /**
    * CR-20261119-05：已打开文档的 live text 变化时刷新文档节点预览。
@@ -2002,6 +1717,19 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
       ? pickerCurrentModel
       : '';
 
+  const handlePickModel = useCallback(
+    (model: string): void => {
+      const session = sessionRef.current;
+      if (session === null || modelPicker === null) return;
+      const ok = session.engine.executeCommands([
+        createUpdateAiModelCommand(modelPicker.nodeId, model === '' ? null : model),
+      ]);
+      if (!ok) pushNotice('模型选择保存失败，请查看画布通知', 'error');
+      setModelPicker(null);
+    },
+    [modelPicker],
+  );
+
   return (
     <div className={`${styles.root} ${active ? '' : styles.inactive}`}>
       <div
@@ -2011,8 +1739,18 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       />
-      {(canvasId === null || nodeCount === 0) && <CanvasEmptyHint hasCanvas={canvasId !== null} />}
-      {conflictActive ? (
+      {fatalCanvas !== null ? (
+        <section className={styles.fatalPanel} role="alert">
+          <p className={styles.fatalTitle}>画布无法打开（{fatalCanvas.code}）</p>
+          <p className={styles.fatalMessage}>{fatalCanvas.message}</p>
+          <div className={styles.fatalActions}>
+            <button type="button" className={styles.fatalButton}
+              onClick={retryCanvasOpen}>重试</button>
+          </div>
+        </section>
+      ) : null}
+      {fatalCanvas === null && (canvasId === null || nodeCount === 0) && <CanvasEmptyHint hasCanvas={canvasId !== null} />}
+      {fatalCanvas === null && conflictActive ? (
         <section className={styles.conflictPanel} role="alert">
           <p>画布已被外部修改，本地改动尚未保存。请选择保留本地或采用外部版本。</p>
           <div className={styles.conflictActions}>
@@ -2050,146 +1788,65 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
           ?
         </button>
       )}
-      {/* C0-D：右键菜单 */}
-      {menu !== null ? (
-        <CanvasContextMenu
-          menu={menu}
-          onAction={executeMenuAction}
-          docTree={docTree}
-          mediaTree={mediaTree}
-          onPickDoc={handlePickDoc}
-          onPickMedia={handlePickMedia}
-          readOnly={readOnly}
-          runningAiNodeId={runningAi === null ? null : runningAi.nodeId}
-          accelerators={menuAccelerators ?? {}}
-          onMenuEnter={cancelMenuClose}
-          onMenuLeave={scheduleMenuClose}
-          onClose={closeMenu}
-        />
-      ) : null}
-      {/* N4：拉线落空 → 新建节点并连边 */}
-      {connectionMenu !== null ? (
-        <CanvasConnectionMenu
-          menu={connectionMenu}
-          onChooseText={chooseConnectionText}
-          onChooseAi={chooseConnectionAi}
-          onChooseSplit={chooseConnectionSplit}
-          onChooseMerge={chooseConnectionMerge}
-          onChooseRoute={chooseConnectionRoute}
-          onChooseFetch={chooseConnectionFetch}
-          onChooseArticle={chooseConnectionArticle}
-          docTree={docTree}
-          onPickDoc={chooseConnectionDoc}
-          readOnly={readOnly}
-          onMenuEnter={cancelMenuClose}
-          onMenuLeave={scheduleMenuClose}
-          onClose={closeConnectionMenu}
-        />
-      ) : null}
-      {/* 画布级 AI 背景 */}
-      {canvasContextEdit !== null ? (
-        <CanvasAiContextDialog
-          value={canvasContextEdit.value}
-          readOnly={readOnly}
-          onSave={saveCanvasContext}
-          onCancel={() => setCanvasContextEdit(null)}
-        />
-      ) : null}
-      {chainPlan !== null ? (
-        <ChainPreflightDialog
-          plan={chainPlan}
-          busy={chainRun.busy}
-          onCancel={chainRun.closePreflight}
-          onConfirm={() => void chainRun.confirmPreflight()}
-        />
-      ) : null}
-      {/* AI 节点 System Prompt 预览 */}
-      {promptPreview !== null ? (
-        <CanvasPromptPreviewDialog
-          preview={promptPreview}
-          onClose={() => setPromptPreview(null)}
-        />
-      ) : null}
-      {/* 连线状态/标签内联输入 */}
-      {edgeLabelEdit !== null ? (
-        <CanvasEdgeLabelInput
-          key={edgeLabelEdit.edgeId}
-          left={edgeLabelEdit.x}
-          top={edgeLabelEdit.y}
-          defaultValue={edgeLabelEdit.value}
-          onCommit={commitEdgeLabel}
-          onCancel={() => setEdgeLabelEdit(null)}
-        />
-      ) : null}
-      {/* 连线样式浮层 */}
-      {edgeStyleElement}
-      {/* C0-D：文本编辑覆盖层；提示词改为独立可缩放浮窗 */}
-      {editing !== null && sessionRef.current !== null ? (
-        editing.kind === 'prompt' ? (
-          <PromptEditorWindow
-            key={editing.nodeId}
-            initialText={editing.text ?? ''}
-            onClose={commitPromptEdit}
-          />
-        ) : (
-          <CanvasEditOverlay
-            key={`${editing.nodeId}:${editing.kind ?? 'label'}`}
-            editing={editing}
-            rect={editOverlayRect(editing.nodeId, editing.nodeX, editing.nodeY, sessionRef.current.engine)}
-            onCommitLabel={commitEdit}
-            onCommitText={commitTextEdit}
-            onCommitPrompt={commitPromptEdit}
-            onCancel={cancelEdit}
-          />
-        )
-      ) : null}
-      {/* 2026-11-23：AI 节点模型原位下拉（锚定模型框，不再铺满节点） */}
-      {modelPicker !== null && pickerLayout !== null ? (
-        <CanvasModelMenu
-          left={pickerLayout.left}
-          top={pickerLayout.top}
-          width={pickerLayout.width}
-          maxHeight={pickerLayout.maxHeight}
-          choices={modelChoices}
-          value={pickerValue}
-          onPick={(model) => {
-            const session = sessionRef.current;
-            if (session === null || modelPicker === null) return;
-            const ok = session.engine.executeCommands([
-              createUpdateAiModelCommand(modelPicker.nodeId, model === '' ? null : model),
-            ]);
-            if (!ok) pushNotice('模型选择保存失败，请查看画布通知', 'error');
-            setModelPicker(null);
-          }}
-          onClose={() => setModelPicker(null)}
-        />
-      ) : null}
-      {docViewer.viewer !== null ? (
-        <DocViewerOverlay
-          viewer={docViewer.viewer}
-          token={docViewer.token}
-          failed={docViewer.failed}
-          onLoaded={() => dispatchDocViewer({ type: 'DOC_LOADED', token: docViewer.token })}
-          onTimeout={() => dispatchDocViewer({ type: 'DOC_TIMEOUT', token: docViewer.token })}
-          onClose={() => dispatchDocViewer({ type: 'CLOSE_DOC' })}
-        />
-      ) : null}
-      {splitConfirm !== null ? (
-        <SplitRerunConfirmDialog
-          message={splitConfirm.message}
-          onCancel={cancelSplitRerun}
-          onConfirm={() => { void confirmSplitRerun(); }}
-        />
-      ) : null}
-      {retryConfirm !== null ? (
-        <SplitRerunConfirmDialog
-          title="确认重试"
-          confirmLabel="继续重试"
-          message={retryConfirm.message}
-          onCancel={cancelRetryBlock}
-          onConfirm={() => { void confirmRetryBlock(); }}
-        />
-      ) : null}
+      <CanvasOverlays
+        menu={menu}
+        onMenuAction={executeMenuAction}
+        docTree={docTree}
+        mediaTree={mediaTree}
+        onPickDoc={handlePickDoc}
+        onPickMedia={handlePickMedia}
+        readOnly={readOnly}
+        runningAiNodeId={runningAi === null ? null : runningAi.nodeId}
+        menuAccelerators={menuAccelerators ?? {}}
+        onMenuEnter={cancelMenuClose}
+        onMenuLeave={scheduleMenuClose}
+        onMenuClose={closeMenu}
+        connectionMenu={connectionMenu}
+        onChooseConnectionText={chooseConnectionText}
+        onChooseConnectionAi={chooseConnectionAi}
+        onChooseConnectionSplit={chooseConnectionSplit}
+        onChooseConnectionMerge={chooseConnectionMerge}
+        onChooseConnectionRoute={chooseConnectionRoute}
+        onChooseConnectionFetch={chooseConnectionFetch}
+        onChooseConnectionArticle={chooseConnectionArticle}
+        onPickConnectionDoc={chooseConnectionDoc}
+        onConnectionMenuEnter={cancelMenuClose}
+        onConnectionMenuLeave={scheduleMenuClose}
+        onConnectionMenuClose={closeConnectionMenu}
+        canvasContextEdit={canvasContextEdit}
+        onSaveCanvasContext={saveCanvasContext}
+        onCancelCanvasContext={() => setCanvasContextEdit(null)}
+        chainPlan={chainPlan}
+        chainBusy={chainRun.busy}
+        onChainCancel={chainRun.closePreflight}
+        onChainConfirm={() => void chainRun.confirmPreflight()}
+        promptPreview={promptPreview}
+        onClosePromptPreview={() => setPromptPreview(null)}
+        edgeLabelEdit={edgeLabelEdit}
+        onCommitEdgeLabel={commitEdgeLabel}
+        onCancelEdgeLabel={() => setEdgeLabelEdit(null)}
+        edgeStyleElement={edgeStyleElement}
+        editing={editing}
+        engine={sessionRef.current?.engine ?? null}
+        onCommitEdit={commitEdit}
+        onCommitText={commitTextEdit}
+        onCommitPrompt={commitPromptEdit}
+        onCancelEdit={cancelEdit}
+        modelPicker={modelPicker}
+        pickerLayout={pickerLayout}
+        modelChoices={modelChoices}
+        pickerValue={pickerValue}
+        onPickModel={handlePickModel}
+        onCloseModelPicker={() => setModelPicker(null)}
+        docViewer={docViewer}
+        dispatchDocViewer={dispatchDocViewer}
+        splitConfirm={splitConfirm}
+        onCancelSplitRerun={cancelSplitRerun}
+        onConfirmSplitRerun={() => { void confirmSplitRerun(); }}
+        retryConfirm={retryConfirm}
+        onCancelRetryBlock={cancelRetryBlock}
+        onConfirmRetryBlock={() => { void confirmRetryBlock(); }}
+      />
     </div>
   );
 });

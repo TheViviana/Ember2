@@ -21,7 +21,6 @@ import {
   edgeAnchor,
   extractEdgeViews,
   hitTestEdges,
-  planEdgeDraw,
   type CanvasEdgeView,
   type EdgeDrawWarning,
   type EdgeHit,
@@ -30,19 +29,16 @@ import {
 import { createEdgeLayer, type EdgeLayer } from './edge-layer.ts';
 import { createEdgePulseLayer, type EdgePulseLayer } from './edge-pulse.ts';
 import { createChainFlameLayer, type ChainFlameLayer } from './chain-flame.ts';
-import { shouldSyncNodeLayer } from './node-sync.ts';
-import { pushSample, TELEMETRY_MAX_SAMPLES } from './telemetry-ring.ts';
 import {
-  createFrameState,
   createGridInvalidation,
   type CanvasFrameStats,
 } from './frame-state.ts';
-import { drawGrid, type GridPalette } from './grid.ts';
+import { CanvasEngineTelemetry, type CanvasDragTelemetry } from './engine-telemetry.ts';
+import { drawCanvas, type DrawContext } from './engine-draw.ts';
+import { type GridPalette } from './grid.ts';
 import { onThemeColorsChange, themeColors } from './canvas-palette.ts';
 import {
   createInteractionState,
-  isMediaChromePress,
-  reduceInteraction,
   setInteractionSelection,
   type CanvasHitTarget,
   type CanvasPortHit,
@@ -55,10 +51,7 @@ import {
   extractNodes,
   extractNodeViews,
   hitTestNodes,
-  hitTestPortAt,
-  isFixedSizeNodeKind,
   isNodeContentMode,
-  marqueeNodeIds,
   mergeAutoHeights, mergeOutputsToDocument,
   nodeScreenRect,
   nodeSizeOf,
@@ -185,13 +178,7 @@ export interface CanvasDocSource {
   readonly readSnapshot: (path: string) => Promise<string>;
 }
 
-export interface CanvasDragTelemetry {
-  /** 节点拖拽输入对应的绘制帧：输入回调 JS + draw JS，单位 ms。 */
-  readonly dragJsSamples: readonly number[];
-  /** 每次 hitTarget 的端口→节点→连线命中总耗时，单位 ms。 */
-  readonly hitTestSamples: readonly number[];
-  readonly dragFrames: number;
-}
+export type { CanvasDragTelemetry } from './engine-telemetry.ts';
 
 export type { CanvasNotice, CanvasNoticeCode } from './notice.ts';
 
@@ -219,8 +206,7 @@ export type CanvasEngineEvent =
     };
 
 // CR-20261119-11：常量归 consts.ts，消除与 resize-math.ts 的 ESM 循环。
-import { RESIZE_HANDLE_HIT } from './consts.ts';
-import { cursorForResizeDir, resolveResizeZone, type ResizeDir } from './resize-math.ts';
+import { CanvasPointerController } from './engine-pointer.ts';
 
 /** CSS Modules 的索引签名在 noUncheckedIndexedAccess 下是 string | undefined。 */
 function classOf(name: string): string {
@@ -237,17 +223,6 @@ const WHEEL_ZOOM_RATE = 0.0015;
 /** CR-20261119-05：事件目标是否位于文档节点的内容滚动容器内（不被 CSS Modules 类名耦合）。 */
 function isInsideNodeContent(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[data-node-scroll]') !== null;
-}
-
-/** CR-20261121-48：媒体画面单击切换播放。pointerup 属于用户激活事件，play() 可正常启动。 */
-function toggleMediaPlayback(media: HTMLMediaElement): void {
-  if (!media.paused) {
-    media.pause();
-    return;
-  }
-  const started: Promise<void> | undefined = media.play();
-  // 解码/加载失败由元素自身 error 事件回退为占位，这里只吞掉未处理的 Promise 拒绝。
-  void started?.catch(() => undefined);
 }
 
 export class CanvasEngine {
@@ -312,19 +287,7 @@ export class CanvasEngine {
   private clipboard: readonly CanvasNodeInput[] = [];
   private pasteCount = 0;
   private edgeWarning: EdgeDrawWarning | null = null;
-  private readonly frameState = createFrameState();
   private readonly gridInvalidation = createGridInvalidation();
-  private activePointerId: number | null = null;
-  /** CR-20261121-48：媒体画面按压快照。press 落在播放器画面（非控件条）时记录，
-   *  pointerup 位移未超阈值即视为单击，由画布层切换播放/暂停（pointerdown 的
-   *  preventDefault + pointer capture 会吞掉原生 click，不能依赖原生播放封面按钮）。 */
-  private mediaPress: {
-    readonly player: HTMLMediaElement;
-    readonly x: number;
-    readonly y: number;
-    moved: boolean;
-  } | null = null;
-  private spaceDown = false;
   private marqueeElement: HTMLDivElement | null = null;
   private draftElement: SVGSVGElement | null = null;
   private draftPath: SVGPathElement | null = null;
@@ -333,13 +296,14 @@ export class CanvasEngine {
   private readonly onceNotices = new Set<CanvasNoticeCode>();
   /** C0-D：contextmenu / doubleClickNode 等事件通道。 */
   private readonly engineEventListeners = new Set<(event: CanvasEngineEvent) => void>();
-  private dragMeasuring = false;
+  /** 帧分档 / 拖拽 / 命中采样；纯逻辑，见 engine-telemetry.ts。 */
+  private readonly telemetry = new CanvasEngineTelemetry();
+  /** 指针交互层（组合）；engine 只转发公开 API 与事件接线。 */
+  private readonly pointer: CanvasPointerController;
+  /** 渲染编排上下文（组合）；draw 逻辑见 engine-draw.ts。 */
+  private readonly drawContext: DrawContext;
   /** 主题切换（data-theme / 系统外观）时重绘网格背景。 */
   private unsubscribeTheme: (() => void) | null = null;
-  private dragInputMs = 0;
-  private dragFramePending = false;
-  private readonly dragJsSamples: number[] = [];
-  private readonly hitTestSamples: number[] = [];
 
   constructor(options: CanvasEngineOptions) {
     this.host = options.host;
@@ -413,6 +377,67 @@ export class CanvasEngine {
         options.onOpenReadMode?.({ docPath: node.docPath, title: node.label, sourceNodeId: node.id });
       },
     });
+    this.pointer = new CanvasPointerController({
+      host: this.host,
+      nodes: this.nodes,
+      telemetry: this.telemetry,
+      isMounted: () => this.mounted,
+      isInteractionLocked: () => this.interactionLocked,
+      isReadOnly: () => this.isReadOnly(),
+      getInteraction: () => this.interaction,
+      setInteraction: (state) => {
+        this.interaction = state;
+      },
+      getNodeViews: () => this.nodeViews,
+      getTransform: () => this.transform,
+      applyEffects: (effects) => {
+        this.applyEffects(effects);
+      },
+      finishInitialFit: () => {
+        this.finishInitialFit();
+      },
+      hitTestEdge: (point) => this.hitTestEdge(point),
+    });
+    this.drawContext = {
+      ctx: this.ctx,
+      nodes: this.nodes,
+      edges: this.edges,
+      pulse: this.pulse,
+      highlight: this.highlight,
+      gridInvalidation: this.gridInvalidation,
+      telemetry: this.telemetry,
+      dirtyNodeIds: this.dirtyNodeIds,
+      pendingMeasureIds: this.pendingMeasureIds,
+      pendingAutoEdgeIds: this.pendingAutoEdgeIds,
+      beginFrame: () => {
+        this.pointer.beginFrame();
+      },
+      getDpr: () => this.dpr,
+      getTransform: () => this.transform,
+      getSize: () => this.size,
+      getNodeViews: () => this.nodeViews,
+      getEdgeViews: () => this.edgeViews,
+      getScreenEdges: () => this.screenEdges,
+      getSelection: () => this.interaction.selection,
+      getGridPalette: () => this.gridPalette(),
+      isNodeLayerDirty: () => this.nodeLayerDirty,
+      setNodeLayerDirty: (dirty) => {
+        this.nodeLayerDirty = dirty;
+      },
+      setEdgeWarning: (warning) => {
+        this.edgeWarning = warning;
+      },
+      updateScreenEdges: (movedNodeIds) => this.updateScreenEdges(movedNodeIds),
+      syncDocPreviews: () => {
+        this.syncDocPreviews();
+      },
+      syncPortHighlight: () => {
+        this.syncPortHighlight();
+      },
+      applyInitialFit: () => {
+        this.applyInitialFit();
+      },
+    };
   }
 
   mount(): Promise<void> {
@@ -604,15 +629,11 @@ export class CanvasEngine {
   }
 
   getFrameStats(): CanvasFrameStats {
-    return this.frameState.getStats();
+    return this.telemetry.getFrameStats();
   }
 
   getDragTelemetry(): CanvasDragTelemetry {
-    return {
-      dragJsSamples: [...this.dragJsSamples],
-      hitTestSamples: [...this.hitTestSamples],
-      dragFrames: this.dragJsSamples.length,
-    };
+    return this.telemetry.getDragTelemetry();
   }
 
   getCanvasStatus(): CanvasNotice | null {
@@ -711,7 +732,7 @@ export class CanvasEngine {
     this.edgeViews = view.edgeViews;
     // S1：外部版本替换后同样按新投影收敛选中集（视图工厂已给空集合，此处是显式双保险）。
     this.interaction = pruneInteraction(view.interaction, document);
-    this.activePointerId = null;
+    this.pointer.resetActivePointer();
     this.updateMarquee(null);
     this.clearDraftLine();
     this.dirtyNodeIds.clear();
@@ -735,22 +756,7 @@ export class CanvasEngine {
     this.scheduleFrame();
   }
 
-  /** 破坏性清理：只用于确定不再复用的实例；不 flush、不 beginClosing。 */
-  private lastHoverNodeId: string | null = null;
   private lastPortHighlightKey = '';
-
-  /** CR-20261121-45 项4：命中最上层节点（屏幕矩形包含点）。 */
-  private hitNode(point: { readonly x: number; readonly y: number }): CanvasNodeView | null {
-    for (let i = this.nodeViews.length - 1; i >= 0; i--) {
-      const node = this.nodeViews[i];
-      if (node === undefined) continue;
-      const rect = nodeScreenRect(node, this.transform);
-      if (point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom) {
-        return node;
-      }
-    }
-    return null;
-  }
 
   /** CR-20261121-45 项4：选中连线的端点节点 → 端口高亮（变化才下发）。 */
   private syncPortHighlight(): void {
@@ -827,11 +833,11 @@ export class CanvasEngine {
 
   private attachEvents(): void {
     const signal = this.listeners.signal;
-    this.host.addEventListener('pointerdown', this.onPointerDown, { signal });
-    this.host.addEventListener('pointermove', this.onPointerMove, { signal });
-    this.host.addEventListener('pointerup', this.onPointerUp, { signal });
-    this.host.addEventListener('pointercancel', this.onPointerCancel, { signal });
-    this.host.addEventListener('pointerleave', this.onPointerLeave, { signal });
+    this.host.addEventListener('pointerdown', this.pointer.onPointerDown, { signal });
+    this.host.addEventListener('pointermove', this.pointer.onPointerMove, { signal });
+    this.host.addEventListener('pointerup', this.pointer.onPointerUp, { signal });
+    this.host.addEventListener('pointercancel', this.pointer.onPointerCancel, { signal });
+    this.host.addEventListener('pointerleave', this.pointer.onPointerLeave, { signal });
     this.host.addEventListener('wheel', this.onWheel, { passive: false, signal });
     this.host.addEventListener('keydown', this.onKeyDown, { signal });
     this.host.addEventListener('keyup', this.onKeyUp, { signal });
@@ -840,7 +846,7 @@ export class CanvasEngine {
     this.host.addEventListener('contextmenu', this.onContextMenu, { signal });
     this.host.addEventListener('dblclick', this.onDoubleClick, { signal });
     // 2026-11-23：指针在画布 DOM 外松开时也要收尾；host 已处理则 activePointerId 已清空。
-    if (typeof window !== 'undefined') window.addEventListener('pointerup', this.onWindowPointerUp);
+    if (typeof window !== 'undefined') window.addEventListener('pointerup', this.pointer.onWindowPointerUp);
 
     // 主题令牌失效后强制重绘网格：Canvas 2D 背景色是绘制时快照，不会随 CSS 自动更新。
     this.unsubscribeTheme = onThemeColorsChange(() => {
@@ -863,7 +869,7 @@ export class CanvasEngine {
     this.mounted = false;
     this.initialFit = null;
     this.listeners.abort();
-    if (typeof window !== 'undefined') window.removeEventListener('pointerup', this.onWindowPointerUp);
+    if (typeof window !== 'undefined') window.removeEventListener('pointerup', this.pointer.onWindowPointerUp);
     this.unsubscribeTheme?.();
     this.unsubscribeTheme = null;
     this.resizeObserver?.disconnect();
@@ -886,352 +892,14 @@ export class CanvasEngine {
     this.transient.clear();
   }
 
-  private localPoint(event: PointerEvent | WheelEvent): Point {
-    const rect = this.host.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-  }
-
-  /** H4：命中结果短时缓存，同一帧内 pointermove / hover / 光标复用同一结果。 */
-  private frameSeq = 0;
-  private hitCache: { frame: number; point: Point; result: CanvasHitTarget } | null = null;
-
   /** 公开命中入口：供 pointermove、hover 与浏览器基准共用。 */
   hitTest(point: Point): CanvasHitTarget {
-    return this.hitTarget(point);
-  }
-
-  private hitTarget(point: Point, allowResize = false): CanvasHitTarget {
-    if (
-      !allowResize &&
-      this.hitCache !== null &&
-      this.hitCache.frame === this.frameSeq &&
-      this.hitCache.point.x === point.x &&
-      this.hitCache.point.y === point.y
-    ) {
-      return this.hitCache.result;
-    }
-    const result = this.hitTargetUncached(point, allowResize);
-    if (!allowResize) this.hitCache = { frame: this.frameSeq, point, result };
-    return result;
-  }
-
-  private hitTargetUncached(point: Point, allowResize = false): CanvasHitTarget {
-    const started = performance.now();
-    try {
-      // CR-20261119-11：8 方向缩放 zone 优先于端口/节点命中。
-      if (allowResize) {
-        const zone = this.hitResizeHandle(point);
-        if (zone !== null) return { kind: 'resize', id: zone.id, direction: zone.dir };
-      }
-      // C0-D：port 在 node 和 edge 前查，因为端口在节点边缘上。
-      const port = this.hitTestPort(point);
-      if (port !== null) return { kind: 'port', port };
-      const node = hitTestNodes(this.nodeViews, this.transform, point);
-      if (node !== null) return { kind: 'node', id: node.id };
-      const edge = this.hitTestEdge(point);
-      return edge === null ? { kind: 'blank' } : { kind: 'edge', id: edge.edgeId };
-    } finally {
-      pushSample(this.hitTestSamples, performance.now() - started, TELEMETRY_MAX_SAMPLES);
-    }
-  }
-
-  /** CR-20261119-11：8 方向无边框缩放 zone；只读/多选不命中；端口 zone 让给 hitTarget 的 port 分支。 */
-  private hitResizeHandle(point: Point): { readonly id: string; readonly dir: ResizeDir } | null {
-    if (this.isReadOnly()) return null;
-    const selection = this.interaction.selection.nodes;
-    if (selection.size !== 1) return null;
-    const id = [...selection][0];
-    if (id === undefined) return null;
-    const node = this.nodeViews.find((item) => item.id === id);
-    if (node === undefined) return null;
-    // 用户 2026-11-23：AI / 提示词节点尺寸固定，不提供缩放手柄。
-    if (isFixedSizeNodeKind(node.kind)) return null;
-    const rect = nodeScreenRect(node, this.transform);
-    const zone = resolveResizeZone(rect, point, RESIZE_HANDLE_HIT);
-    if (zone.dir === null) return null;  // 端口 zone 或无 zone
-    return { id, dir: zone.dir };
-  }
-
-  /** CR-20261119-11：8 方向光标。hover 时按 resolveResizeZone 拿方向，拖拽时按 gesture.direction。 */
-  private updateResizeCursor(point: Point | null, allowHover: boolean): void {
-    const gesture = this.interaction.gesture;
-    if (gesture !== null && gesture.kind === 'resize') {
-      this.host.style.cursor = cursorForResizeDir(gesture.direction);
-      return;
-    }
-    if (allowHover && gesture === null && point !== null) {
-      const zone = this.hitResizeHandle(point);
-      if (zone !== null) {
-        this.host.style.cursor = cursorForResizeDir(zone.dir);
-        return;
-      }
-    }
-    this.host.style.cursor = '';
-  }
-
-  /** C0-D：默认端口位置（in 左 / out 右），热区 ±PORT_HALF_HIT。 */
-  private hitTestPort(point: Point): CanvasPortHit | null {
-    return hitTestPortAt(this.nodeViews, this.transform, point);
-  }
-
-  /**
-   * CR-20261121-46：媒体播放控件区命中（DOM 提取部分，纯判定在 interaction.isMediaChromePress）。
-   * node-layer 在控件区标 `data-media-player`：视频在 `<video>` 元素上（只让出底部
-   * 控件条），CR-20261121-56 起音频在自定义控件条容器上（条形区域整行让位）。
-   * 命中 → 控件接管（不建手势/不捕获/不 preventDefault）；其余放行给画布手势。
-   */
-  private isMediaChromePress(event: PointerEvent): boolean {
-    const region = this.mediaPlayerRegion(event);
-    if (region === null) return false;
-    const kind = region.getAttribute('data-media-player');
-    const rect = region.getBoundingClientRect();
-    // width/height 全 0 = 测试假 DOM 或未布局元素，视为拿不到 rect。
-    const hasRect = rect.width > 0 || rect.height > 0;
-    return isMediaChromePress(
-      kind,
-      hasRect ? { top: rect.top, bottom: rect.bottom } : null,
-      event.clientY,
-    );
-  }
-
-  /** 事件目标所在的控件区元素（node-layer 的 data-media-player 标记；任意元素）。 */
-  private mediaPlayerRegion(event: PointerEvent): Element | null {
-    const target = event.target;
-    if (!(target instanceof Element)) return null;
-    return target.closest('[data-media-player]');
-  }
-
-  /** CR-48 视频画面本体的待单击判定：仍是 HTMLMediaElement 能力判定（音频条容器会被排除）。 */
-  private mediaPlayerElement(event: PointerEvent): HTMLMediaElement | null {
-    const region = this.mediaPlayerRegion(event);
-    if (region === null) return null;
-    // 用能力判定代替 HTMLMediaElement instanceof：无 DOM 全局的测试环境安全。
-    return typeof (region as Partial<HTMLMediaElement>).play === 'function'
-      ? (region as HTMLMediaElement)
-      : null;
-  }
-
-  private readonly onPointerDown = (event: PointerEvent): void => {
-    if (
-      !this.mounted ||
-      this.interactionLocked ||
-      this.activePointerId !== null ||
-      (event.button !== 0 && event.button !== 1)
-    ) {
-      return;
-    }
-    this.finishInitialFit();
-    // CR-20261121-46：控件区按压交给原生播放控件；必须在 preventDefault 之前早退。
-    if (this.isMediaChromePress(event)) {
-      this.mediaPress = null;
-      return;
-    }
-    // CR-20261121-59：节点内置控件（提示词 ▶ 开始钮等，data-node-control 标记）——
-    // 按压让给控件自身：不早退会建节点拖拽手势，click 被手势吞掉、按钮失灵。
-    if (event.target instanceof Element && event.target.closest('[data-node-control]') !== null) {
-      return;
-    }
-    // CR-20261121-48：画面本体按压记为「待单击」，pointerup 未拖拽时切换播放。
-    const player = event.button === 0 ? this.mediaPlayerElement(event) : null;
-    this.mediaPress =
-      player === null
-        ? null
-        : { player, x: event.clientX, y: event.clientY, moved: false };
-    const started = performance.now();
-    try {
-      event.preventDefault();
-      this.host.focus({ preventScroll: true });
-      const point = this.localPoint(event);
-      const pan = event.button === 1 || (event.button === 0 && this.spaceDown);
-      const allowResize =
-        event.button === 0 &&
-        !event.shiftKey &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey;
-      const target: CanvasHitTarget = pan ? { kind: 'blank' } : this.hitTarget(point, allowResize);
-      if (target.kind === 'node') {
-        this.dragMeasuring = true;
-        this.dragInputMs = 0;
-      }
-      const result = reduceInteraction(this.interaction, {
-        type: 'pointerDown',
-        point,
-        button: event.button,
-        shiftKey: event.shiftKey,
-        toggleKey: event.metaKey || event.ctrlKey,
-        altKey: event.altKey,
-        pan,
-        target,
-        nodes: this.nodeViews,
-        readOnly: this.isReadOnly(),
-      });
-      this.interaction = result.state;
-      this.applyEffects(result.effects);
-      this.updateResizeCursor(point, false);
-      this.activePointerId = event.pointerId;
-      this.host.setPointerCapture(event.pointerId);
-    } finally {
-      if (this.dragMeasuring) this.dragInputMs += performance.now() - started;
-    }
-  };
-
-  private readonly onPointerMove = (event: PointerEvent): void => {
-    if (!this.mounted) return;
-    const point = this.localPoint(event);
-    if (event.pointerId !== this.activePointerId) {
-      if (this.activePointerId === null && !this.interactionLocked) {
-        this.updateResizeCursor(point, true);
-        // CR-20261121-45 项4：悬停节点 → 端口圆点显现（仅 hover 集变化时下发）
-        const node = this.hitNode(point);
-        const hoverId = node?.id ?? null;
-        if (hoverId !== this.lastHoverNodeId) {
-          this.lastHoverNodeId = hoverId;
-          this.nodes.setHoverNode(hoverId);
-        }
-      }
-      return;
-    }
-    if (this.lastHoverNodeId !== null) {
-      this.lastHoverNodeId = null;
-      this.nodes.setHoverNode(null);
-    }
-    // 媒体画面按压超过 3px 视为拖拽，pointerup 不再触发播放切换。
-    const press = this.mediaPress;
-    if (press !== null && !press.moved) {
-      const dx = event.clientX - press.x;
-      const dy = event.clientY - press.y;
-      if (dx * dx + dy * dy > 9) press.moved = true;
-    }
-    const started = performance.now();
-    try {
-      const nodeDrag = this.interaction.gesture?.kind === 'node';
-      const result = reduceInteraction(this.interaction, {
-        type: 'pointerMove',
-        point,
-        scale: this.transform.scale,
-        // C0-D：连线过程中实时检查指针下方是否有端口。
-        target: this.hitTarget(point),
-      });
-      this.interaction = result.state;
-      this.applyEffects(result.effects);
-      this.updateResizeCursor(point, false);
-      if (nodeDrag) this.dragFramePending = true;
-    } finally {
-      if (this.dragMeasuring) this.dragInputMs += performance.now() - started;
-    }
-  };
-
-  private readonly onPointerUp = (event: PointerEvent): void => {
-    if (event.pointerId !== this.activePointerId) return;
-    const mediaPress = this.mediaPress;
-    this.mediaPress = null;
-    const started = performance.now();
-    const nodeDrag = this.interaction.gesture?.kind === 'node';
-    try {
-      const gesture = this.interaction.gesture;
-      const point = this.localPoint(event);
-      const marquee = gesture?.kind === 'marquee' && gesture.active
-        ? marqueeNodeIds(
-            this.nodeViews,
-            this.transform,
-            {
-              left: Math.min(gesture.start.x, point.x),
-              top: Math.min(gesture.start.y, point.y),
-              right: Math.max(gesture.start.x, point.x),
-              bottom: Math.max(gesture.start.y, point.y),
-            },
-          )
-        : [];
-      const editorWindowId = document
-        .elementFromPoint(event.clientX, event.clientY)
-        ?.closest<HTMLElement>('[data-editor-window-id]')?.dataset.editorWindowId;
-      const result = reduceInteraction(this.interaction, {
-        type: 'pointerUp',
-        point,
-        scale: this.transform.scale,
-        target: this.hitTarget(point),
-        marqueeNodeIds: marquee,
-        ...(gesture?.kind === 'node' && editorWindowId !== undefined
-          ? {
-              editorDrop: {
-                windowId: editorWindowId,
-                clientPoint: { x: event.clientX, y: event.clientY },
-              },
-            }
-          : {}),
-      });
-      this.interaction = result.state;
-      this.applyEffects(result.effects);
-      // CR-20261121-48：画面单击（未拖拽）切换播放/暂停；拖拽节点不触发。
-      if (mediaPress !== null && !mediaPress.moved) toggleMediaPlayback(mediaPress.player);
-      this.updateResizeCursor(point, !this.interactionLocked);
-      if (nodeDrag) this.dragFramePending = true;
-    } finally {
-      if (this.dragMeasuring) this.dragInputMs += performance.now() - started;
-      if (nodeDrag) this.dragMeasuring = false;
-      this.releasePointer(event.pointerId);
-    }
-  };
-
-  /**
-   * 2026-11-23：host 的 pointerup 没收到（指针在画布 DOM 外松开）时的兜底。
-   * host 已处理时 activePointerId 已在 releasePointer 中清空，这里直接跳过。
-   */
-  private readonly onWindowPointerUp = (event: PointerEvent): void => {
-    if (!this.mounted || event.pointerId !== this.activePointerId) return;
-    if (this.interaction.gesture?.kind !== 'connection') return;
-    const rect = this.host.getBoundingClientRect();
-    const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-    const result = reduceInteraction(this.interaction, {
-      type: 'pointerUp',
-      point,
-      scale: this.transform.scale,
-      target: { kind: 'blank' },
-    });
-    this.interaction = result.state;
-    this.applyEffects(result.effects);
-    this.releasePointer(event.pointerId);
-  };
-
-  private readonly onPointerCancel = (event: PointerEvent): void => {
-    if (event.pointerId !== this.activePointerId) return;
-    this.cancelGesture();
-    this.releasePointer(event.pointerId);
-  };
-
-  private readonly onPointerLeave = (): void => {
-    // 空闲离开即还原；resize 捕获指针期间即使移出热区也保持 nwse-resize。
-    this.updateResizeCursor(null, false);
-    // 用户 2026-11-24：指针离画布后不再有 move 事件把 hover 清掉，显式复位，
-    // 否则最后悬停节点的端口常亮（data-hover 与拖拽悬停同款式）。
-    if (this.lastHoverNodeId !== null) {
-      this.lastHoverNodeId = null;
-      this.nodes.setHoverNode(null);
-    }
-  };
-
-  private releasePointer(pointerId: number): void {
-    if (this.host.hasPointerCapture(pointerId)) this.host.releasePointerCapture(pointerId);
-    this.activePointerId = null;
+    return this.pointer.hitTest(point);
   }
 
   /** @internal CR-20261119-13：命令总线可调用；暴露给 CanvasViewController 委托层。 */
   cancelGesture(): void {
-    this.mediaPress = null;
-    const nodeDrag = this.interaction.gesture?.kind === 'node';
-    const result = reduceInteraction(this.interaction, { type: 'cancel' });
-    this.interaction = result.state;
-    this.applyEffects(result.effects);
-    this.updateResizeCursor(null, false);
-    if (nodeDrag) {
-      this.dragFramePending = true;
-      this.dragMeasuring = false;
-    }
-    if (this.activePointerId !== null && this.host.hasPointerCapture(this.activePointerId)) {
-      this.host.releasePointerCapture(this.activePointerId);
-    }
-    this.activePointerId = null;
+    this.pointer.cancelGesture();
   }
 
   /** @internal CR-20261119-13：重置缩放/平移到默认（scale=1.0, origin=(0,0)）。 */
@@ -1242,7 +910,7 @@ export class CanvasEngine {
 
   /** @internal CR-20261119-13：是否有 in-progress gesture。 */
   hasActiveGesture(): boolean {
-    return this.interaction.gesture !== null;
+    return this.pointer.hasActiveGesture();
   }
 
   /** @internal CR-20261119-13：是否有选中节点或边。 */
@@ -1381,7 +1049,7 @@ export class CanvasEngine {
           if (this.isReadOnly()) break;
           this.updateDraftLine(effect.from, effect.current, effect.reverse);
           // CR-20261121-59：拖拽经过端口 → 圆点放大+主题色（吸附反馈）；离开恢复选区高亮。
-          const hovered = this.hitTestPort(effect.current);
+          const hovered = this.pointer.hitTestPort(effect.current);
           if (hovered !== null) {
             this.nodes.setPortHighlight(new Set([hovered.nodeId]));
           } else {
@@ -1478,7 +1146,7 @@ export class CanvasEngine {
     if (isInsideNodeContent(event.target)) return;
     event.preventDefault();
     const factor = Math.exp(-event.deltaY * WHEEL_ZOOM_RATE);
-    this.applyTransform(zoomAt(this.transform, this.localPoint(event), factor));
+    this.applyTransform(zoomAt(this.transform, this.pointer.localPoint(event), factor));
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
@@ -1499,7 +1167,7 @@ export class CanvasEngine {
     }
     if (event.key === ' ' || event.code === 'Space') {
       event.preventDefault();
-      this.spaceDown = true;
+      this.pointer.setSpaceDown(true);
       return;
     }
     if (event.key === 'Escape') {
@@ -1632,11 +1300,11 @@ export class CanvasEngine {
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
-    if (event.key === ' ' || event.code === 'Space') this.spaceDown = false;
+    if (event.key === ' ' || event.code === 'Space') this.pointer.setSpaceDown(false);
   };
 
   private readonly onBlur = (): void => {
-    this.spaceDown = false;
+    this.pointer.setSpaceDown(false);
     // B3：窗口失焦时取消活动手势，避免 pointerup 丢失后残留拖拽/框选。
     this.cancelGesture();
   };
@@ -1647,14 +1315,14 @@ export class CanvasEngine {
       !this.mounted ||
       this.interactionLocked ||
       this.interaction.gesture !== null ||
-      this.activePointerId !== null
+      this.pointer.isPointerActive()
     ) {
       return;
     }
     event.preventDefault();
     const rect = this.host.getBoundingClientRect();
     const screenPoint = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-    const target = this.hitTarget(screenPoint);
+    const target = this.pointer.hitTarget(screenPoint);
     this.emitEngineEvent({ kind: 'contextMenu', screenPoint, target });
   };
 
@@ -1936,7 +1604,7 @@ export class CanvasEngine {
       this.gridInvalidation.invalidate();
     }
     this.transform = next;
-    this.frameState.measureWorld(() => {
+    this.telemetry.frameState.measureWorld(() => {
       this.world.apply(next);
     });
     if (originChanged || next.scale !== previous.scale) {
@@ -2143,66 +1811,7 @@ export class CanvasEngine {
   }
 
   private draw(): void {
-    this.frameSeq += 1;
-    const drawStarted = performance.now();
-    this.syncDocPreviews();
-    let gridMs = 0;
-    const gridDrawn = this.gridInvalidation.consume();
-    if (gridDrawn) {
-      const gridStart = performance.now();
-      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      drawGrid(this.ctx, this.transform, this.size, this.dpr, this.gridPalette());
-      gridMs = performance.now() - gridStart;
-    }
-
-    this.syncPortHighlight();
-    const movedNodeIds = new Set(this.dirtyNodeIds);
-    // CR-20261119-09：nodeLayerDirty 让非空→空 场景也触发 setNodes([])，清 node-layer ghost。
-    if (shouldSyncNodeLayer(this.nodeLayerDirty, movedNodeIds.size)) {
-      // C2：视图整体重建（nodeLayerDirty）时走全量；仅少数节点 dirty 时只重绘这些节点。
-      const dirty = this.nodeLayerDirty ? undefined : movedNodeIds;
-      this.frameState.measureNodes(() => {
-        this.nodes.setNodes(this.nodeViews, this.transform, this.size, dirty);
-      });
-      // 只有 setNodes 成功后才复位；抛错时保留 dirty，让下一帧重试。
-      this.nodeLayerDirty = false;
-    }
-
-    // CR-20261119-12：测量相位——独立于 shouldSyncNodeLayer，pending 非空就必跑。
-    // 字体加载 / 仅元数据到达 这些路径没有 dirty，这里也能消费 pendingMeasureIds。
-    if (this.pendingMeasureIds.size > 0) {
-      const toMeasure = this.pendingMeasureIds;
-      this.frameState.measureNodes(() => {
-        this.nodes.measure(toMeasure);
-      });
-      this.pendingMeasureIds.clear();
-    }
-
-    // CR-20261119-12：autoH 变化的 id 并入本帧 movedNodeIds——不拖到下一帧。
-    if (this.pendingAutoEdgeIds.size > 0) {
-      for (const id of this.pendingAutoEdgeIds) movedNodeIds.add(id);
-      this.pendingAutoEdgeIds.clear();
-    }
-
-    // CR-20261122-63：autoH 已合入 nodeViews，先适配再用新 transform 计算连线。
-    this.applyInitialFit();
-
-    const edgeStart = performance.now();
-    const degenerated = this.updateScreenEdges(movedNodeIds);
-    const plan = planEdgeDraw(this.screenEdges, this.size);
-    this.edges.draw(plan); this.pulse.setEdges(plan.edges);
-    this.edgeWarning = plan.warning;
-    this.highlight.drawSelectionHighlight(this.screenEdges, this.edgeViews, this.interaction.selection);
-    const edgeMs = performance.now() - edgeStart;
-
-    this.dirtyNodeIds.clear();
-    this.frameState.completeFrame(gridMs, edgeMs, gridDrawn, degenerated);
-    const drawMs = performance.now() - drawStarted;
-    if (this.dragFramePending) {
-      pushSample(this.dragJsSamples, this.dragInputMs + drawMs, TELEMETRY_MAX_SAMPLES);
-      this.dragInputMs = 0;
-      this.dragFramePending = false;
-    }
+    drawCanvas(this.drawContext);
   }
 
   private resize(): void {

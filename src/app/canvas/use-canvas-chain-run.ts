@@ -16,15 +16,13 @@ import {
   CHAIN_HISTORY_NUDGE,
   chainRelinkCommands,
   planChain,
-  type ChainAiStep,
   type ChainLink,
   type ChainPlan,
   type ChainRelinkArchive,
 } from './chain-plan.ts';
+import { CHAIN_FAILURE_HOLD_MS, canStartChain, runChain } from './chain-run.ts';
 import type { AiRunOptions, AiRunOutcome } from './use-canvas-ai-runs.ts';
 import type { CanvasEngine } from './engine.ts';
-
-export const CHAIN_FAILURE_HOLD_MS = 1200;
 
 export interface UseCanvasChainRunOptions {
   readonly getEngine: () => CanvasEngine | null;
@@ -111,18 +109,6 @@ function relink(engine: CanvasEngine, link: ChainLink, resultNodeId: string): st
   return ok ? newEdgeId : null;
 }
 
-function chainStopNotice(
-  step: ChainAiStep,
-  index: number,
-  total: number,
-  produced: number,
-): string {
-  const where = `整链在第 ${index + 1}/${total} 步「${step.title}」中断`;
-  return produced === 0
-    ? `${where}；未生成中间结果`
-    : `${where}；此前 ${produced} 个中间结果已保留在画布上`;
-}
-
 export function useCanvasChainRun(options: UseCanvasChainRunOptions): CanvasChainRun {
   const { getEngine, readOnly, runAiNode, flashFailure } = options;
   const [preflight, setPreflight] = useState<ChainPlan | null>(null);
@@ -155,7 +141,7 @@ export function useCanvasChainRun(options: UseCanvasChainRunOptions): CanvasChai
         pushNotice('画布只读，无法运行整链', 'warning');
         return;
       }
-      if (busyRef.current) {
+      if (!canStartChain(busyRef.current)) {
         pushNotice('已有整链在执行，请等待完成', 'warning');
         return;
       }
@@ -180,84 +166,39 @@ export function useCanvasChainRun(options: UseCanvasChainRunOptions): CanvasChai
     if (plan === null || !plan.ok) return;
     const engine = getEngine();
     if (engine === null) return;
-    if (busyRef.current) {
+    if (!canStartChain(busyRef.current)) {
       pushNotice('已有整链在执行，请等待完成', 'warning');
       return;
     }
     busyRef.current = true;
     setBusy(true);
     clearHoldTimer();
-    const total = plan.aiSteps.length;
-    let produced = 0;
-    let inboundEdgeId = plan.headInputEdgeId;
     try {
-      for (let index = 0; index < total; index += 1) {
-        const step = plan.aiSteps[index];
-        if (step === undefined) break;
-        if (inboundEdgeId !== null) {
-          const reached = await engine.playChainFlame(inboundEdgeId);
-          // 视口切换导致连线暂不可见时也要继续执行，只是没有火焰段可画。
-          if (!reached) engine.stopChainFlame();
-        }
-        let resultNodeId: string | null = null;
-        const outcome = await runAiNode(step.id, {
-          onResultNode: (nodeId) => {
-            resultNodeId = nodeId;
-          },
-        });
-        if (outcome === 'ok') {
-          produced += 1;
-          engine.stopChainFlame();
-          if (index === total - 1) break;
-          const link = plan.aiLinks[index];
-          const next = plan.aiSteps[index + 1];
-          if (link === undefined || next === undefined || resultNodeId === null) {
-            pushNotice(
-              `第 ${index + 1} 步「${step.title}」已产出结果，但缺少可接的下一段连线，整链停在这里`,
-              'warning',
-            );
-            return;
-          }
-          const nextEdgeId = relink(engine, link, resultNodeId);
-          if (nextEdgeId === null) {
-            pushNotice(
-              `第 ${index + 1} 步「${step.title}」的结果已生成，但连线改写失败，整链停在这里`,
-              'error',
-            );
-            return;
-          }
-          inboundEdgeId = nextEdgeId;
-          await waitForPaint();
-          continue;
-        }
-        if (outcome === 'error') {
-          flashFailure(step.id);
-          engine.holdChainFlame();
+      await runChain(plan, {
+        playFlame: (edgeId) => engine.playChainFlame(edgeId),
+        stopFlame: () => engine.stopChainFlame(),
+        holdFlame: () => engine.holdChainFlame(),
+        waitForPaint,
+        runStep: async (aiNodeId) => {
+          let resultNodeId: string | null = null;
+          const outcome = await runAiNode(aiNodeId, {
+            onResultNode: (nodeId) => {
+              resultNodeId = nodeId;
+            },
+          });
+          return { outcome, resultNodeId };
+        },
+        relink: (link, resultNodeId) => relink(engine, link, resultNodeId),
+        notify: (message, tone) => pushNotice(message, tone),
+        flashFailure,
+        holdMs: CHAIN_FAILURE_HOLD_MS,
+        schedule: (fn, ms) => {
           holdTimerRef.current = setTimeout(() => {
             holdTimerRef.current = null;
-            engine.stopChainFlame();
-          }, CHAIN_FAILURE_HOLD_MS);
-          if (total > 1) {
-            pushNotice(chainStopNotice(step, index, total, produced), 'error');
-          }
-          return;
-        }
-        // skipped：未进入生成（只读/空输入/已有执行），runner 已给出原因。
-        engine.stopChainFlame();
-        if (total > 1 && produced > 0) {
-          pushNotice(
-            `整链在第 ${index + 1} 步「${step.title}」停止；此前 ${produced} 个中间结果已保留在画布上`,
-            'warning',
-          );
-        }
-        return;
-      }
-      if (total > 1) {
-        pushNotice(
-          `整链完成：${total} 个 AI 节点依次运行，${produced - 1} 个中间结果已保留在画布上`,
-          'info',
-        );
-      }
+            fn();
+          }, ms);
+        },
+      });
     } finally {
       busyRef.current = false;
       setBusy(false);

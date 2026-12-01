@@ -14,6 +14,7 @@ import { test } from 'node:test';
 const ROOT = process.cwd();
 const view = readFileSync(join(ROOT, 'src/app/canvas/CanvasView.tsx'), 'utf8');
 const engine = readFileSync(join(ROOT, 'src/app/canvas/engine.ts'), 'utf8');
+const pointer = readFileSync(join(ROOT, 'src/app/canvas/engine-pointer.ts'), 'utf8');
 const interaction = readFileSync(join(ROOT, 'src/app/canvas/interaction.ts'), 'utf8');
 
 function closeConnectionMenuBody(): string {
@@ -79,9 +80,9 @@ void test('复位实现强制重发，不依赖 key 去重', () => {
 });
 
 void test('指针离开画布时补清 hover，端口不再常亮', () => {
-  const leaveStart = engine.indexOf('private readonly onPointerLeave');
+  const leaveStart = pointer.indexOf('readonly onPointerLeave');
   assert.notEqual(leaveStart, -1);
-  const leaveEnd = engine.indexOf('\n  };', leaveStart);
-  const body = engine.slice(leaveStart, leaveEnd);
+  const leaveEnd = pointer.indexOf('\n  };', leaveStart);
+  const body = pointer.slice(leaveStart, leaveEnd);
   assert.match(body, /setHoverNode\(null\)/);
 });

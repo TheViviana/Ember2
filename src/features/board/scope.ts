@@ -8,6 +8,7 @@
  * range 与下钻同时存在时取交集；快捷筛选中的 stale 需要全库（不含 range）才有意义。
  */
 import { DAY_MS, localDateKey } from './model.ts';
+import { boardRangeOf, rangeStart } from './board-scope.ts';
 
 export const BOARD_STALE_DAYS = 90;
 export const BOARD_WEEK_DAYS = 7;
@@ -28,7 +29,8 @@ export function filterBoardDocs<T extends { readonly modifiedMs: number }>(
   const rangeDays = options.rangeDays ?? null;
   const activeDate = options.activeDate ?? null;
   const quickFilter = options.quickFilter ?? null;
-  const rangeCutoff = rangeDays === null ? -Infinity : options.now - rangeDays * DAY_MS;
+  const windowStart = rangeStart(new Date(options.now), boardRangeOf(rangeDays));
+  const rangeCutoff = windowStart === null ? -Infinity : windowStart.getTime();
   const weekCutoff = options.now - BOARD_WEEK_DAYS * DAY_MS;
   const staleCutoff = options.now - BOARD_STALE_DAYS * DAY_MS;
   const out: T[] = [];

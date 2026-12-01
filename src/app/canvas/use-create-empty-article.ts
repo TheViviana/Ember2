@@ -35,7 +35,7 @@ export type CreateEmptyArticleAt = (
   reverse?: boolean,
 ) => Promise<void>;
 
-function createDocumentNode(
+export function createDocumentNode(
   x: number,
   y: number,
   rel: string,
@@ -53,7 +53,7 @@ function createDocumentNode(
 }
 
 /** 在库根创建唯一文件名；已存在只换名，其它错误直接通知。 */
-async function createUniqueArticle(baseName: string): Promise<string | null> {
+export async function createUniqueArticle(baseName: string): Promise<string | null> {
   const store = useEmberStore.getState();
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const candidate = attempt === 0 ? `${baseName}.md` : `${baseName}-${attempt + 1}.md`;

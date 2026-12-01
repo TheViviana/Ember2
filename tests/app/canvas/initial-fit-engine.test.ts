@@ -6,12 +6,19 @@ const source = readFileSync(
   new URL('../../../src/app/canvas/engine.ts', import.meta.url),
   'utf8',
 );
+const pointerSource = readFileSync(
+  new URL('../../../src/app/canvas/engine-pointer.ts', import.meta.url),
+  'utf8',
+);
+const drawSource = readFileSync(
+  new URL('../../../src/app/canvas/engine-draw.ts', import.meta.url),
+  'utf8',
+);
 
 void test('初始适配在节点测量之后、屏幕连线计算之前执行', () => {
-  const draw = source.slice(source.indexOf('  private draw(): void {'));
-  const measure = draw.indexOf('this.nodes.measure(toMeasure)');
-  const fit = draw.indexOf('this.applyInitialFit()');
-  const edges = draw.indexOf('this.updateScreenEdges(movedNodeIds)');
+  const measure = drawSource.indexOf('context.nodes.measure(toMeasure)');
+  const fit = drawSource.indexOf('context.applyInitialFit()');
+  const edges = drawSource.indexOf('context.updateScreenEdges(movedNodeIds)');
   assert.ok(measure >= 0 && fit > measure && edges > fit);
 });
 
@@ -28,10 +35,11 @@ void test('初始适配等待字体/测量/预览，并在连续稳定后关闭'
 
 void test('指针、滚轮、键盘与重置/缩放命令都会优先结束初始适配', () => {
   for (const handler of ['onPointerDown', 'onWheel', 'onKeyDown']) {
-    const start = source.indexOf(`private readonly ${handler}`);
+    const scanned = handler === 'onPointerDown' ? pointerSource : source;
+    const start = scanned.indexOf(`readonly ${handler}`);
     assert.ok(start >= 0, `缺少 ${handler}`);
-    const body = source.slice(start, start + 700);
-    assert.match(body, /this\.finishInitialFit\(\)/, `${handler} 应结束初始适配`);
+    const body = scanned.slice(start, start + 700);
+    assert.match(body, /finishInitialFit\(\)/, `${handler} 应结束初始适配`);
   }
   for (const method of ['resetPrecisionView', 'resetView', 'zoomAtCenter', 'fitAllNodes']) {
     const start = source.indexOf(`  ${method}(`);
