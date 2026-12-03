@@ -36,6 +36,7 @@ pub fn run() {
         vault::commands::vault_rename,
         vault::commands::vault_list,
         vault::commands::vault_scan,
+        vault::commands::vault_scan_page,
         vault::commands::vault_scan_meta,
         vault::commands::vault_stat,
         vault::commands::list_canvases,

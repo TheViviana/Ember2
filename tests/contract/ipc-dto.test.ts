@@ -29,6 +29,7 @@ import type {
   ReadingWriteDto,
   ScanDocDto,
   ScanMetaDto,
+  ScanPageDto,
   StatDto,
   TrashResultDto,
   VaultConstantsDto,
@@ -101,6 +102,15 @@ const samples = {
     bytes: 24,
     modifiedMs: 1_763_000_000_000,
   } satisfies ScanMetaDto,
+  ScanPageDto: {
+    items: [{
+      path: 'documents/note.md',
+      bytes: 24,
+      sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      modifiedMs: 1_763_000_000_000,
+    }],
+    nextCursor: 'v1.c2Nhbi12MToy',
+  } satisfies ScanPageDto,
   TrashResultDto: {
     via: 'workbench',
     trashId: '01J8Z9K3Q7V5N2M4X6C8B0D1F2',

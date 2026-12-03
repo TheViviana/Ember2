@@ -72,6 +72,7 @@ import type {
   ReplaceDocDto,
   ScanDocDto,
   ScanMetaDto,
+  ScanPageDto,
   StatDto,
   TrashCleanupDto,
   TrashCleanupRequest,
@@ -133,6 +134,7 @@ export interface IpcCommandMap {
   vault_rename: { args: VaultRenameRequest; result: WriteDocDto };
   vault_list: { args: VaultListRequest; result: DirEntryDto[] };
   vault_scan: { args: undefined; result: ScanDocDto[] };
+  vault_scan_page: { args: { cursor?: string | null; limit?: number | null }; result: ScanPageDto };
   vault_scan_meta: { args: undefined; result: ScanMetaDto[] };
   vault_stat: { args: VaultStatRequest; result: StatDto };
   list_canvases: { args: undefined; result: CanvasEntryDto[] };

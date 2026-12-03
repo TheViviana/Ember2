@@ -118,6 +118,14 @@ pub struct ScanDocDto {
     pub modified_ms: u64,
 }
 
+/// `vault_scan_page` 的一页；`next_cursor=None` 表示已到末页。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanPageDto {
+    pub items: Vec<ScanDocDto>,
+    pub next_cursor: Option<String>,
+}
+
 /// `vault_scan_meta` 的单项：只含元数据，不读正文；SHA 未知由前端用空串表示。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

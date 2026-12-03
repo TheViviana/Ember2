@@ -176,7 +176,7 @@ export interface ScanDocDto {
   sha256: string;
   modifiedMs: number;
 }
-
+export interface ScanPageDto { items: ScanDocDto[]; nextCursor: string | null; }
 /** `vault_scan_meta`：只含元数据，不读正文；SHA 未知由前端用空串表示。 */
 export interface ScanMetaDto { path: string; bytes: number; modifiedMs: number; }
 

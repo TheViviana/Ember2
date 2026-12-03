@@ -304,15 +304,6 @@ pub fn vault_reveal(state: State<'_, VaultState>, path: String) -> Result<(), Er
     run_reveal(&mut reveal_command(root, &path)?, &path)
 }
 
-#[tauri::command]
-pub fn vault_scan(state: State<'_, VaultState>) -> Result<Vec<ScanDocDto>, ErrorPayload> {
-    let slot = state.read();
-    let root = root_of(&slot.session)?;
-    scan::scan(root)
-        .map(|docs| docs.into_iter().map(ScanDocDto::from).collect())
-        .map_err(ErrorPayload::from)
-}
-
 /// 只读元数据的启动扫描：不读正文、不计算 SHA，供前端快速建立初始索引。
 #[tauri::command]
 pub fn vault_scan_meta(state: State<'_, VaultState>) -> Result<Vec<ScanMetaDto>, ErrorPayload> {
