@@ -28,6 +28,7 @@
     "test": "node --import ./tests/helpers/css-hooks.mjs --test \"tests/**/*.test.ts\"",
     "test:coverage": "node --import ./tests/helpers/css-hooks.mjs --test --experimental-test-coverage \"tests/**/*.test.ts\"",
     "gate": "node scripts/gates/all.mjs",
+    "gate:file-size": "node scripts/gates/file-size.mjs",
     "audit:tokens": "node scripts/audit-tokens.mjs",
     "audit:deps": "pnpm audit --audit-level=high --registry=https://registry.npmjs.org/",
     "audit:cargo": "cd src-tauri && cargo audit",

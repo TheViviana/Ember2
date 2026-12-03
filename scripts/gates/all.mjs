@@ -13,6 +13,7 @@ for (const gate of [
   'command-registry.mjs',
   'spacing.mjs',
   'z-index.mjs',
+  'file-size.mjs',
 ]) {
   const r = spawnSync('node', [join(here, gate)], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);

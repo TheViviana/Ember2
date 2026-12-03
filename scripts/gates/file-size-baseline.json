@@ -1,0 +1,185 @@
+{
+  "_note": "行数棘轮 baseline：16 条旧 size-budget 原值迁移 + 既有超标文件当前行数；只允许下调，删除/改名必须显式同步。",
+  "files": [
+    {
+      "path": "packages/canvas-format/src/document.ts",
+      "budget": 732
+    },
+    {
+      "path": "packages/canvas-format/src/mutate.ts",
+      "budget": 716
+    },
+    {
+      "path": "src-tauri/src/ai/client.rs",
+      "budget": 1190
+    },
+    {
+      "path": "src-tauri/src/ai/commands.rs",
+      "budget": 823
+    },
+    {
+      "path": "src-tauri/src/net/fetch.rs",
+      "budget": 858
+    },
+    {
+      "path": "src-tauri/src/translate.rs",
+      "budget": 976
+    },
+    {
+      "path": "src-tauri/src/vault/backup.rs",
+      "budget": 773
+    },
+    {
+      "path": "src-tauri/src/vault/canvas.rs",
+      "budget": 1097
+    },
+    {
+      "path": "src-tauri/src/vault/doc.rs",
+      "budget": 610
+    },
+    {
+      "path": "src-tauri/src/vault/history.rs",
+      "budget": 891
+    },
+    {
+      "path": "src-tauri/src/vault/media.rs",
+      "budget": 824
+    },
+    {
+      "path": "src-tauri/src/vault/protocol.rs",
+      "budget": 661
+    },
+    {
+      "path": "src-tauri/src/vault/reading.rs",
+      "budget": 623
+    },
+    {
+      "path": "src-tauri/src/vault/trash.rs",
+      "budget": 1487
+    },
+    {
+      "path": "src-tauri/src/vault/watch.rs",
+      "budget": 889
+    },
+    {
+      "path": "src/app/canvas/canvas-interactions.ts",
+      "budget": 728
+    },
+    {
+      "path": "src/app/canvas/CanvasMenus.tsx",
+      "budget": 921
+    },
+    {
+      "path": "src/app/canvas/CanvasOverlays.tsx",
+      "budget": 352
+    },
+    {
+      "path": "src/app/canvas/CanvasView.tsx",
+      "budget": 1852
+    },
+    {
+      "path": "src/app/canvas/chain-run.ts",
+      "budget": 132
+    },
+    {
+      "path": "src/app/canvas/edge-layout.ts",
+      "budget": 649
+    },
+    {
+      "path": "src/app/canvas/engine-draw.ts",
+      "budget": 131
+    },
+    {
+      "path": "src/app/canvas/engine-pointer.ts",
+      "budget": 462
+    },
+    {
+      "path": "src/app/canvas/engine-telemetry.ts",
+      "budget": 80
+    },
+    {
+      "path": "src/app/canvas/engine.ts",
+      "budget": 1858
+    },
+    {
+      "path": "src/app/canvas/interaction.ts",
+      "budget": 723
+    },
+    {
+      "path": "src/app/canvas/node-layer.ts",
+      "budget": 1916
+    },
+    {
+      "path": "src/app/canvas/node-registry.ts",
+      "budget": 374
+    },
+    {
+      "path": "src/app/canvas/use-ai-run-announcement.ts",
+      "budget": 30
+    },
+    {
+      "path": "src/app/canvas/use-canvas-ai-runs.ts",
+      "budget": 677
+    },
+    {
+      "path": "src/app/canvas/use-canvas-session.ts",
+      "budget": 420
+    },
+    {
+      "path": "src/app/panels/DocumentList.tsx",
+      "budget": 748
+    },
+    {
+      "path": "src/app/panels/KnowledgeLibraryBody.tsx",
+      "budget": 1066
+    },
+    {
+      "path": "src/app/panels/reading/EpubReaderView.tsx",
+      "budget": 931
+    },
+    {
+      "path": "src/app/panels/reading/ReaderWindow.tsx",
+      "budget": 542
+    },
+    {
+      "path": "src/app/shell/AppShell.tsx",
+      "budget": 1004
+    },
+    {
+      "path": "src/app/window-close-flow.ts",
+      "budget": 646
+    },
+    {
+      "path": "src/editor/EditorView.tsx",
+      "budget": 799
+    },
+    {
+      "path": "src/features/ai/AiSettingsBody.tsx",
+      "budget": 540
+    },
+    {
+      "path": "src/features/board/board-scope.ts",
+      "budget": 80
+    },
+    {
+      "path": "src/features/board/BoardCharts.tsx",
+      "budget": 505
+    },
+    {
+      "path": "src/features/board/BoardSuggestions.tsx",
+      "budget": 91
+    },
+    {
+      "path": "src/features/board/BoardView.tsx",
+      "budget": 1632
+    },
+    {
+      "path": "src/features/board/network.ts",
+      "budget": 760
+    },
+    {
+      "path": "src/types/ipc.ts",
+      "budget": 877
+    }
+  ]
+}
