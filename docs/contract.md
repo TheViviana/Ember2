@@ -123,6 +123,7 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 | `vault_rename` | `{ from, to }` | `WriteDocDto { path, bytes, sha256 }` | `E_READONLY` `E_INVALID_ARG`（目标已存在 / 文件非 `.md` / 移入自身）`E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_DISK_FULL` `E_IO` |
 | `vault_list` | `{ path? }`（缺省为库根） | `DirEntryDto[] { name, path, kind: "dir"\|"file", bytes, modifiedMs }` | `E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_INVALID_ARG` `E_IO` |
 | `vault_scan` | 无 | `ScanDocDto[] { path, bytes, sha256, modifiedMs }` | `E_PATH_ESCAPE` `E_IO`（遇 I/O 错误整体失败，不静默跳过） |
+| `vault_scan_page` | `{ cursor?: string \| null, limit?: number \| null }`（`vault_scan` 的按偏移分页变体） | `ScanPageDto { items: ScanDocDto[], nextCursor: string \| null }` | `E_PATH_ESCAPE` `E_IO`（扫描 I/O 或 JoinError）`E_INVALID_ARG`（cursor 非法 / 超出扫描范围，或 limit 不在 1–500）；完整扫描后按偏移切片，不降低扫描总成本 |
 | `vault_scan_meta` | 无 | `ScanMetaDto[] { path, bytes, modifiedMs }`（只读元数据，不读正文、不算 SHA） | `E_PATH_ESCAPE` `E_IO`（遇 I/O 错误整体失败，不静默跳过） |
 | `vault_stat` | `{ path }` | `StatDto { path, bytes, sha256, modifiedMs }` | `E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_INVALID_ARG` `E_IO` |
 | `list_canvases` | 无 | `CanvasEntryDto[] { id, valid, reason?, path?, bytes?, modifiedMs? }`（见 §III canvas） | `E_IO` |
