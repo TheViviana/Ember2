@@ -9,6 +9,7 @@ use tauri::AppHandle;
 
 use crate::recall::embed::{self, CandleEmbedder, Embedder, LexicalEmbedder, ENGINE_LOCAL};
 use crate::recall::pipeline::Progress;
+use crate::recall::store::LoadedIndex;
 
 /// 启动时解析的首选引擎信息（命令层据此判断 stale / 选择嵌入器）。
 #[derive(Debug, Clone)]
@@ -58,10 +59,18 @@ pub struct JobSnapshot {
     pub error: Option<String>,
 }
 
+/// 已解析索引缓存：只按索引目录与 manifest 内容指纹失效。
+pub(crate) struct CachedIndex {
+    pub index_dir: PathBuf,
+    pub manifest_fingerprint: String,
+    pub index: LoadedIndex,
+}
+
 pub struct RecallState {
     job: Mutex<Option<Job>>,
     embedders: Mutex<HashMap<String, Arc<dyn Embedder>>>,
     engine: Mutex<EngineInfo>,
+    pub(crate) index_cache: Mutex<Option<CachedIndex>>,
 }
 
 impl RecallState {
@@ -75,6 +84,7 @@ impl RecallState {
                 model_available: false,
                 model_dir: None,
             }),
+            index_cache: Mutex::new(None),
         }
     }
 
