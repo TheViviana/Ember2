@@ -62,15 +62,6 @@ pub fn vault_constants() -> VaultConstantsDto {
     constants::snapshot()
 }
 
-#[tauri::command]
-pub fn vault_read(state: State<'_, VaultState>, path: String) -> Result<ReadDocDto, ErrorPayload> {
-    let slot = state.read();
-    let root = root_of(&slot.session)?;
-    doc::read(root, &path)
-        .map(ReadDocDto::from)
-        .map_err(ErrorPayload::from)
-}
-
 /// 批量读正文：持有读锁到整批结束，保证全部条目来自同一库根。
 #[tauri::command]
 pub fn vault_read_many(

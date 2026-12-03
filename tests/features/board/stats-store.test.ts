@@ -3,6 +3,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { docApi } from '../../../src/data/app-api.ts';
+import { createIpcClient, ipcClient } from '../../../src/data/ipc-client.ts';
+import { EmberIpcError } from '../../../src/core/errors.ts';
 import { MAX_STAT_BYTES } from '../../../src/features/board/model.ts';
 import {
   buildBoardStats,
@@ -228,6 +231,65 @@ void test('读取途中取消：丢弃已返回结果并标记取消', async () 
   });
   assert.equal(result.cancelled, true);
   assert.deepEqual(result.stats, []);
+});
+
+void test('board 注入真实 docApi.read：完整 DTO 的 sha256/text 行为不变', async (context) => {
+  const requests: { readonly command: string; readonly args: unknown }[] = [];
+  const docs = [target(1, { sha256: 'disk-sha-1' }), target(2, { sha256: 'disk-sha-2' })];
+  const payloads: Record<string, {
+    path: string;
+    text: string;
+    bytes: number;
+    sha256: string;
+    modifiedMs: number;
+  }> = {
+    'd1.md': {
+      path: 'd1.md',
+      text: '---\ntitle: 看板一\ntags: [alpha]\n---\n正文一',
+      bytes: 48,
+      sha256: 'read-sha-1',
+      modifiedMs: 1001,
+    },
+    'd2.md': {
+      path: 'd2.md',
+      text: '---\ntitle: 看板二\n---\n正文二',
+      bytes: 36,
+      sha256: 'read-sha-2',
+      modifiedMs: 1002,
+    },
+  };
+  const client = createIpcClient({
+    invoke: async <T,>(command: string, args?: unknown): Promise<T> => {
+      requests.push({ command, args });
+      const path = (args as { path: string }).path;
+      if (path === 'missing.md') {
+        return Promise.reject({ code: 'E_NOT_FOUND', message: '目标不存在' }) as Promise<T>;
+      }
+      return structuredClone(payloads[path]) as T;
+    },
+  });
+  context.mock.method(ipcClient, 'invoke', client.invoke);
+  // 直接使用 AppShell 注入的同一个 docApi.read，不重写适配逻辑。
+  const readDoc = docApi.read;
+  const result = await buildBoardStats({ docs, read: readDoc, concurrency: 2 });
+  assert.equal(result.cancelled, false);
+  assert.deepEqual(result.failures, []);
+  assert.deepEqual(requests, [
+    { command: 'vault_read', args: { path: 'd1.md' } },
+    { command: 'vault_read', args: { path: 'd2.md' } },
+  ]);
+  assert.deepEqual(result.stats.map((stat) => stat.path), ['d1.md', 'd2.md']);
+  assert.deepEqual(result.stats.map((stat) => stat.sha256), ['read-sha-1', 'read-sha-2']);
+  assert.deepEqual(result.stats.map((stat) => stat.title), ['看板一', '看板二']);
+  assert.deepEqual(result.stats.map((stat) => stat.tags), [['alpha'], []]);
+
+  const missingError = await docApi.read('missing.md').then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert.ok(missingError instanceof EmberIpcError);
+  assert.equal(missingError.command, 'vault_read');
+  assert.equal(missingError.code, 'E_NOT_FOUND');
 });
 
 void test('reader 抛 AbortError 视为取消而非失败', async () => {

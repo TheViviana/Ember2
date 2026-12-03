@@ -9,8 +9,11 @@ mod backup;
 mod canvas;
 mod conflict;
 mod doc;
+mod doc_read;
 #[cfg(test)]
 mod doc_read_many_tests;
+#[cfg(test)]
+mod doc_read_tests;
 mod doc_scan;
 #[cfg(test)]
 mod doc_scan_tests;
@@ -26,6 +29,7 @@ pub use backup::*;
 pub use canvas::*;
 pub use conflict::*;
 pub use doc::*;
+pub use doc_read::*;
 pub use doc_scan::*;
 pub use doc_write::*;
 pub use history::*;
