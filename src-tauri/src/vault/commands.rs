@@ -22,6 +22,8 @@ mod doc_write;
 mod doc_write_tests;
 mod history;
 mod media;
+#[cfg(test)]
+mod media_save_tests;
 mod reading;
 mod trash;
 
