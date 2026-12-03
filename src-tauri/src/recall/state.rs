@@ -167,6 +167,12 @@ impl RecallState {
         Ok(cache.entry(engine.to_string()).or_insert(created).clone())
     }
 
+    /// 测试注入计数 embedder，避免加载真实 BGE 模型。
+    #[cfg(test)]
+    pub fn install_embedder_for_test(&self, engine: &str, embedder: Arc<dyn Embedder>) {
+        lock(&self.embedders).insert(engine.to_string(), embedder);
+    }
+
     /// 模型加载失败后把首选引擎降级为词法，后续构建/检索据此走同维空间。
     fn downgrade_to_lexical(&self) {
         let mut info = lock(&self.engine);
