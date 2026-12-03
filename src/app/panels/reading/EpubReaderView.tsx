@@ -37,6 +37,7 @@ import {
 import { SelectionToolbar } from './SelectionToolbar.tsx';
 import { useAnnotationSidebarWidth } from './use-annotation-sidebar-width.ts';
 import { useReadingExport } from './use-reading-export.ts';
+import { useReadingWindowFlush } from './use-reading-window-flush.ts';
 import { ExportConflictDialog } from './ExportConflictDialog.tsx';
 import styles from './reader.module.css';
 
@@ -66,6 +67,8 @@ const SAVE_DEBOUNCE_MS = 600;
 export interface EpubReaderViewProps {
   readonly record: ReadingRecordV1;
   readonly sha256: string;
+  /** 阅读器浮窗 id；用于关窗 flush 注册。 */
+  readonly windowId: string;
 }
 
 function loadErrorMessage(error: unknown): string {
@@ -162,7 +165,7 @@ function groupEpubAnnotations(
   return result;
 }
 
-export function EpubReaderView({ record, sha256 }: EpubReaderViewProps) {
+export function EpubReaderView({ record, sha256, windowId }: EpubReaderViewProps) {
   const hash = record.media.hash;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const sessionRef = useRef<EpubSession | null>(null);
@@ -196,7 +199,7 @@ export function EpubReaderView({ record, sha256 }: EpubReaderViewProps) {
   const savingRef = useRef(false);
   const queuedRef = useRef(false);
   const dirtyRef = useRef(false);
-  const saveNowRef = useRef<() => void>(() => {});
+  const saveNowRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const backfillTriedRef = useRef(false);
   const refreshHighlightsTimerRef = useRef<number | null>(null);
   /** 应用解析后的实际主题；订阅 data-theme 与系统偏好变化，热切换 iframe 样式。 */
@@ -226,14 +229,14 @@ export function EpubReaderView({ record, sha256 }: EpubReaderViewProps) {
     },
   });
 
-  function saveNow(): void {
+  function saveNow(): Promise<void> {
     const cfi = pendingCfiRef.current;
-    if (cfi === null && !dirtyRef.current) return;
+    if (cfi === null && !dirtyRef.current) return Promise.resolve();
     pendingCfiRef.current = null;
     if (savingRef.current) {
       queuedRef.current = true;
       if (cfi !== null) queuedCfiRef.current = cfi;
-      return;
+      return Promise.resolve();
     }
     savingRef.current = true;
     const annotationsChanged = dirtyRef.current;
@@ -268,7 +271,7 @@ export function EpubReaderView({ record, sha256 }: EpubReaderViewProps) {
       if (readonlyHint) return '知识库为只读，本次标注修改未保存，已恢复上次内容';
       return retried ? '标注保存失败（已重试一次），已恢复上次内容' : '标注保存失败，已恢复上次内容';
     };
-    readingApi
+    return readingApi
       .write(hash, next, shaRef.current)
       .then((result) => {
         shaRef.current = result.sha256;
@@ -322,7 +325,7 @@ export function EpubReaderView({ record, sha256 }: EpubReaderViewProps) {
         const queued = queuedCfiRef.current;
         queuedCfiRef.current = null;
         if (queued !== null) pendingCfiRef.current = queued;
-        saveNowRef.current();
+        void saveNowRef.current();
       });
   }
   saveNowRef.current = saveNow;
@@ -331,7 +334,7 @@ export function EpubReaderView({ record, sha256 }: EpubReaderViewProps) {
     if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
       saveTimerRef.current = null;
-      saveNowRef.current();
+      void saveNowRef.current();
     }, SAVE_DEBOUNCE_MS);
   }, []);
 
@@ -594,17 +597,14 @@ export function EpubReaderView({ record, sha256 }: EpubReaderViewProps) {
     };
   }, [scheduleHighlightRefresh]);
 
-  // 卸载：清定时器，有未保存位置或标注时补写一次。
-  useEffect(
-    () => () => {
-      if (saveTimerRef.current !== null) {
-        window.clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      if (pendingCfiRef.current !== null || dirtyRef.current) saveNowRef.current();
-    },
-    [],
-  );
+  useReadingWindowFlush({
+    windowId,
+    timerRef: saveTimerRef,
+    savingRef,
+    queuedRef,
+    saveNowRef,
+    shouldSaveOnUnmount: () => pendingCfiRef.current !== null || dirtyRef.current,
+  });
 
   // 墓碑仍留在记录里参与合并，渲染与计数只看未删除的条目。
   const visibleAnnotations = useMemo(

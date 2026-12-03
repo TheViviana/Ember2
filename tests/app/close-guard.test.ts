@@ -345,3 +345,88 @@ void test('退订：注册完成后调用 unlisten，注册未完成则补调', 
   await Promise.resolve();
   assert.ok(pending.calls.includes('unlisten'));
 });
+
+void test('reading flush 在 close 前完成，canvas 失败仍执行 reading', async () => {
+  const sequence: string[] = [];
+  const messages: string[] = [];
+  const gate: { release: (() => void) | null } = { release: null };
+  const opened = new Promise<void>((resolve) => {
+    gate.release = resolve;
+  });
+  const { port, calls, fire } = createPort();
+  installCloseGuard(port, {
+    ...quiet,
+    flush: () => {
+      sequence.push('flush-docs');
+      return Promise.resolve();
+    },
+    canvas: {
+      lock: () => sequence.push('canvas-lock'),
+      resume: () => sequence.push('canvas-resume'),
+      flush: () => {
+        sequence.push('canvas-flush');
+        return Promise.reject(new Error('canvas failed'));
+      },
+      seal: () => sequence.push('canvas-seal'),
+      cancelSeal: () => sequence.push('canvas-cancel'),
+    },
+    reading: {
+      flush: () => {
+        sequence.push('reading-flush');
+        return opened;
+      },
+    },
+    onFlushError: (message) => messages.push(message),
+  });
+
+  const running = fire(createEvent().event);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(sequence, [
+    'canvas-lock',
+    'flush-docs',
+    'canvas-flush',
+    'reading-flush',
+  ]);
+  assert.equal(calls.includes('close'), false);
+  assert.deepEqual(messages, []);
+
+  gate.release?.();
+  await running;
+
+  assert.deepEqual(sequence, [
+    'canvas-lock',
+    'flush-docs',
+    'canvas-flush',
+    'reading-flush',
+    'canvas-resume',
+  ]);
+  assert.equal(calls.includes('close'), false);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0] ?? '', /canvas failed/);
+});
+
+void test('reading flush 失败：取消关闭并允许下次重试', async () => {
+  const messages: string[] = [];
+  const { port, calls, fire } = createPort();
+  let attempts = 0;
+  installCloseGuard(port, {
+    ...quiet,
+    reading: {
+      flush: () => {
+        attempts += 1;
+        if (attempts === 1) return Promise.reject(new Error('reading failed'));
+        return Promise.resolve();
+      },
+    },
+    onFlushError: (message) => messages.push(message),
+  });
+
+  await fire(createEvent().event);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0] ?? '', /reading failed/);
+  assert.equal(calls.includes('close'), false);
+
+  await fire(createEvent().event);
+  assert.equal(calls.filter((call) => call === 'close').length, 1);
+});

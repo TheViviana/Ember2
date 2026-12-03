@@ -1,9 +1,9 @@
 /**
- * 关窗守卫：先 flush 所有防抖中的脏文档与当前画布，成功后才放行关闭。
+ * 关窗守卫：先 flush 所有防抖中的脏文档、当前画布与阅读器写盘，成功后才放行关闭。
  * 不依赖 React 与 Tauri，用 Fake port 即可在 Node 环境覆盖失败分支。
  *
- * C0-B B5：文档 flush 与画布 lock→beforeFlush→store.flush 两阶段都尝试并收集
- * 全部错误；任一失败恢复画布交互、不 seal。seal 后首次 close / unlisten /
+ * C0-B B5：文档 flush、画布 lock→beforeFlush→store.flush 与阅读器 flush 都尝试
+ * 并收集全部错误；任一失败恢复画布交互、不 seal。seal 后首次 close / unlisten /
  * 二次 close 任一路径失败都取消 seal 并恢复画布。
  *
  * 2026-11-19：flush 前同时锁定编辑器（`editors`），避免“旧正文保存完、新输入
@@ -39,6 +39,11 @@ export interface CloseGuardEditors {
   resume(): void;
 }
 
+/** 阅读器侧关窗钩子：await 所有已打开阅读器的防抖写盘。 */
+export interface CloseGuardReading {
+  flush(): Promise<void>;
+}
+
 export interface CloseGuardHandlers {
   readonly flush: () => Promise<void>;
   /** flush 失败：窗口保持打开。 */
@@ -48,6 +53,8 @@ export interface CloseGuardHandlers {
   readonly canvas?: CloseGuardCanvas;
   /** 不传表示没有已就绪的编辑器；实现见 app/editor-lock-registry.ts。 */
   readonly editors?: CloseGuardEditors;
+  /** 不传表示没有已打开的阅读器；实现见 app/reading-flush-registry.ts。 */
+  readonly reading?: CloseGuardReading;
 }
 
 /**
@@ -143,6 +150,11 @@ export function installCloseGuard(
       }
       try {
         await handlers.canvas?.flush();
+      } catch (error: unknown) {
+        failures.push(formatUnknownError(error, '未知错误'));
+      }
+      try {
+        await handlers.reading?.flush();
       } catch (error: unknown) {
         failures.push(formatUnknownError(error, '未知错误'));
       }

@@ -108,3 +108,30 @@ void test('reader 抛错时状态转 error 且不保留索引', { timeout: 5000 
   await waitForStatus('error');
   assert.equal(useEmberStore.getState().linkIndex, null);
 });
+
+void test('构建中 disposeCore：旧批次结果被丢弃，不写回新会话', { timeout: 5000 }, async () => {
+  seedIndex();
+  const gate: { open: (() => void) | null } = { open: null };
+  const opened = new Promise<void>((resolve) => {
+    gate.open = resolve;
+  });
+  const reader: Reader = async (path) => {
+    await opened;
+    const doc = DOCUMENTS.find((entry) => entry.path === path);
+    if (doc === undefined) throw new Error(`未知路径：${path}`);
+    return { sha256: `${path}-sha`, text: doc.text };
+  };
+
+  useEmberStore.getState().ensureLinkIndex(reader);
+  assert.equal(useEmberStore.getState().linkIndexStatus, 'building');
+
+  await useEmberStore.getState().disposeCore();
+  gate.open?.();
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+
+  const state = useEmberStore.getState();
+  assert.equal(state.linkIndex, null);
+  assert.equal(state.linkIndexStatus, 'idle');
+});

@@ -38,6 +38,7 @@ import { SelectionToolbar } from './SelectionToolbar.tsx';
 import { AnnotationSidebar } from './AnnotationSidebar.tsx';
 import { EpubReaderView } from './EpubReaderView.tsx';
 import { useReadingExport } from './use-reading-export.ts';
+import { useReadingWindowFlush } from './use-reading-window-flush.ts';
 import { ExportConflictDialog } from './ExportConflictDialog.tsx';
 import styles from './reader.module.css';
 
@@ -128,7 +129,7 @@ export function ReaderWindow({ record }: WindowContentProps) {
   }
 
   if (dto.record.media.format === 'epub') {
-    return <EpubReaderView record={dto.record} sha256={dto.sha256} />;
+    return <EpubReaderView record={dto.record} sha256={dto.sha256} windowId={record.id} />;
   }
 
   return <PdfReaderWindow record={record} />;
@@ -326,17 +327,14 @@ function PdfReaderWindow({ record }: WindowContentProps) {
     scheduleSave();
   }, [state.page, state.status, scheduleSave]);
 
-  // 卸载：清定时器；有未保存改动时补写一次。
-  useEffect(
-    () => () => {
-      if (saveTimerRef.current !== null) {
-        window.clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      if (dirtyRef.current) void saveNowRef.current();
-    },
-    [],
-  );
+  useReadingWindowFlush({
+    windowId: record.id,
+    timerRef: saveTimerRef,
+    savingRef,
+    queuedRef,
+    saveNowRef,
+    shouldSaveOnUnmount: () => dirtyRef.current,
+  });
 
   useEffect(() => {
     if (warning === null) return;

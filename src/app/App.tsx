@@ -8,6 +8,7 @@ import { SplashScreen } from './chrome/SplashScreen';
 import { createCanvasCloseHooks } from './canvas/close-hooks';
 import { installCloseGuard } from './close-guard';
 import { lockAllEditors, resumeAllEditors } from './editor-lock-registry';
+import { flushAllReadings } from './reading-flush-registry';
 import { AppShell } from './shell/AppShell';
 import { SpatialWorkspaceHost } from '../features/spatial/SpatialWorkspaceHost.tsx';
 import { useEmberStore } from './stores/ember-store';
@@ -74,6 +75,8 @@ export function App() {
       }),
       // flush 前锁住所有已就绪编辑器：防抖窗口里的新输入不能落到关闭之后。
       editors: { lock: lockAllEditors, resume: resumeAllEditors },
+      // 阅读器写盘：await 所有已打开阅读器的 saveNow，避免退出丢标注/进度。
+      reading: { flush: flushAllReadings },
       onFlushError: (message) => setCloseError(`保存未完成，已取消关闭：${message}`),
       onRegisterError: (message) =>
         setGuardError(`关窗自动保存失败，请手动保存（${message}）`),

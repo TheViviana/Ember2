@@ -23,7 +23,7 @@ import type { CreateDocResult, WriteDocTextResult } from '../../core/core';
 import type { EmberIpcError } from '../../core/errors';
 import type { CoreEvent, EventBus } from '../../core/events';
 import { createSystemClock, type Unsubscribe } from '../../core/ports';
-import type { VaultIndexSnapshot } from '../../core/vault-index';
+import { createIndex, type VaultIndexSnapshot } from '../../core/vault-index';
 import { buildLinkIndex, type LinkIndex } from '../../core/link-index';
 import type { CanvasEntryDto, VaultConstantsDto, VaultIdentityDto } from '../../types/ipc';
 import { canvasPort, docApi } from '../../data/app-api.ts';
@@ -32,6 +32,10 @@ import { createTauriVaultPort } from '../../data/vault-port';
 import { createCanvasEngineRegistry, type CanvasEngineRegistry } from '../canvas/registry';
 import { readDocSnapshot } from '../doc-text.ts';
 import { pushNotice } from './notice-store';
+import { useLibraryDataStore } from './library-data-store';
+
+/** 会话代际：disposeCore / rebuildCore 递增；只在模块内部使用，不导出。 */
+const sessionGeneration = { value: 0 };
 
 /** core 一次性事件桥：仅错误进入常驻通知，ready/disposed 不产生 UI 噪声。
  * 纯函数，独立于 factory；测试与 factory 内部共同复用。 */
@@ -70,6 +74,8 @@ function createCoreFactory() {
 
   let bridgeOff: Unsubscribe | null = null;
   const subscribeOffs: Unsubscribe[] = [];
+  // 只在 factory 创建时初始化一次；重新订阅时不能重置，否则首帧判不出代际变化。
+  let lastIndexGeneration = sessionGeneration.value;
 
   function subscribeAll(): void {
     subscribeOffs.push(
@@ -82,12 +88,14 @@ function createCoreFactory() {
         });
       }),
     );
-    let lastVaultIndex: VaultIndexSnapshot | null = null;
     subscribeOffs.push(
       core.subscribeIndex((index) => {
         // CR-20261121-56：库索引变化（扫描/外部变更/切库）→ 链接索引失效，下次挂载画布重建。
-        const changed = lastVaultIndex !== null && index !== lastVaultIndex;
-        lastVaultIndex = index;
+        // 代际变化即切库/重建；同一会话内的扫描/外部变更仍按索引对象变化处理。
+        const changed =
+          lastIndexGeneration !== sessionGeneration.value ||
+          index !== useEmberStore.getState().index;
+        lastIndexGeneration = sessionGeneration.value;
         useEmberStore.setState(
           changed ? { index, linkIndex: null, linkIndexStatus: 'idle' } : { index },
         );
@@ -126,14 +134,27 @@ function createCoreFactory() {
     disposeCore(): Promise<void> {
       disposeSubscriptions();
       core.dispose();
+      sessionGeneration.value += 1;
       canvasRegistry = createCanvasEngineRegistry();
-      useEmberStore.setState({ canvasRegistry });
+      useLibraryDataStore.getState().reset();
+      useEmberStore.setState({
+        status: 'starting',
+        identity: null,
+        constants: null,
+        lastError: null,
+        index: createIndex([]),
+        docs: new Map(),
+        linkIndex: null,
+        linkIndexStatus: 'idle',
+        canvasRegistry,
+      });
       return Promise.resolve();
     },
     /** rebuild 新 core：dispose 旧的 → 创建新的 → 重新桥 + 订阅 → 同步初始快照 → start()。 */
     async rebuildCore(): Promise<void> {
       disposeSubscriptions();
       core.dispose();
+      sessionGeneration.value += 1;
 
       core = createEmberCore({
         vault: createTauriVaultPort(),
@@ -154,6 +175,8 @@ function createCoreFactory() {
         lastError: snap.lastError,
         index: core.getIndex(),
         docs: core.getDocuments(),
+        linkIndex: null,
+        linkIndexStatus: 'idle',
         canvasRegistry,
       });
 
@@ -241,6 +264,7 @@ export const useEmberStore = create<EmberAppState>()(() => ({
     const state = useEmberStore.getState();
     if (state.linkIndexStatus === 'building' || state.linkIndexStatus === 'ready') return;
     if (state.index.docs.size === 0) return;
+    const generation = sessionGeneration.value;
     useEmberStore.setState({ linkIndexStatus: 'building' });
     void (async () => {
       try {
@@ -253,8 +277,12 @@ export const useEmberStore = create<EmberAppState>()(() => ({
             return { path: relativePath, sha256: dto.sha256, text: dto.text };
           }),
         );
+        // 切库/重建后旧批次直接丢弃，不写任何状态。
+        if (sessionGeneration.value !== generation) return;
         useEmberStore.setState({ linkIndex: buildLinkIndex(sources), linkIndexStatus: 'ready' });
       } catch {
+        // 同样先判代际：旧会话失败不再污染新库状态。
+        if (sessionGeneration.value !== generation) return;
         useEmberStore.setState({ linkIndex: null, linkIndexStatus: 'error' });
       }
     })();
