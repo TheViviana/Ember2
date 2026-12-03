@@ -1,3 +1,6 @@
+//! mock IPC 功能验证，非 p95：本组阈值（`dispatch < 500ms`、identity `300ms` 超时）
+//! 只验证“不阻塞 IPC 分发线程”的功能回归，是防回归阈值，不是性能目标或真实 WebView 压测。
+
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -181,24 +184,45 @@ fn write_dispatch_does_not_wait_for_blocking_write_section() {
 
     let fallback = gate.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(2));
+        std::thread::sleep(Duration::from_secs(5));
         fallback.release();
     });
 
-    let caller = std::thread::current().id();
-    let started = Instant::now();
-    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-    webview.clone().on_message(
-        request(
-            "vault_write",
-            serde_json::json!({"path": "a.md", "text": "x", "expectedSha": null}),
-        ),
-        Box::new(move |_window, _cmd, response, _callback, _error| {
-            tx.send(response).expect("write response");
-        }),
-    );
-    let dispatch_elapsed = started.elapsed();
+    type Job = Box<dyn FnOnce() + Send + 'static>;
+    let (job_tx, job_rx) = std::sync::mpsc::channel::<Job>();
+    let dispatcher = std::thread::spawn(move || {
+        while let Ok(job) = job_rx.recv() {
+            job();
+        }
+    });
 
+    let (caller_tx, caller_rx) = std::sync::mpsc::channel();
+    let (dispatch_tx, dispatch_rx) = std::sync::mpsc::channel();
+    let (write_response_tx, write_response_rx) = std::sync::mpsc::sync_channel(1);
+    let write_webview = webview.clone();
+    job_tx
+        .send(Box::new(move || {
+            let caller = std::thread::current().id();
+            caller_tx.send(caller).expect("caller");
+            let started = Instant::now();
+            write_webview.on_message(
+                request(
+                    "vault_write",
+                    serde_json::json!({"path": "a.md", "text": "x", "expectedSha": null}),
+                ),
+                Box::new(move |_window, _cmd, response, _callback, _error| {
+                    write_response_tx.send(response).expect("write response");
+                }),
+            );
+            dispatch_tx
+                .send(started.elapsed())
+                .expect("dispatch elapsed");
+        }))
+        .expect("enqueue write");
+
+    let caller = caller_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("caller");
     let wait_started = Instant::now();
     let write_thread = loop {
         if let Some(id) = *gate
@@ -214,23 +238,61 @@ fn write_dispatch_does_not_wait_for_blocking_write_section() {
         );
         std::thread::sleep(Duration::from_millis(5));
     };
-    println!(
-        "vault_write caller={caller:?} write_thread={write_thread:?} dispatch_ms={:.3}",
-        dispatch_elapsed.as_secs_f64() * 1000.0
-    );
 
-    let identity =
-        tauri::test::get_ipc_response(&webview, request("vault_identity", serde_json::json!({})));
-    identity.expect("写入阻塞期间 vault_identity 应成功");
+    let identity_webview = webview.clone();
+    let (identity_tx, identity_rx) = std::sync::mpsc::channel();
+    job_tx
+        .send(Box::new(move || {
+            let started = Instant::now();
+            let identity = tauri::test::get_ipc_response(
+                &identity_webview,
+                request("vault_identity", serde_json::json!({})),
+            );
+            identity.expect("写入阻塞期间 vault_identity 应成功");
+            identity_tx
+                .send(started.elapsed())
+                .expect("identity elapsed");
+        }))
+        .expect("enqueue identity");
+    let identity_during_block = identity_rx.recv_timeout(Duration::from_millis(300));
 
     gate.release();
-    let response = rx
+    let response = write_response_rx
         .recv_timeout(Duration::from_secs(5))
         .expect("write response");
+    let dispatch_elapsed = dispatch_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("dispatch");
+    let identity_elapsed = match identity_during_block {
+        Ok(elapsed) => elapsed,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => identity_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("identity after release"),
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+            panic!("identity dispatcher disconnected")
+        }
+    };
+    drop(job_tx);
+    dispatcher.join().expect("dispatcher");
+
+    println!(
+        "WRITE_THREAD caller={caller:?} write_thread={write_thread:?} dispatch_ms={:.3}",
+        dispatch_elapsed.as_secs_f64() * 1000.0
+    );
+    println!(
+        "WRITE_CONCURRENCY same_dispatcher_queue_identity_during_block={} identity_ms={:.3}",
+        identity_during_block.is_ok(),
+        identity_elapsed.as_secs_f64() * 1000.0
+    );
+
     assert!(matches!(response, InvokeResponse::Ok(_)));
     assert!(
         dispatch_elapsed < Duration::from_millis(500),
         "vault_write 分发不得等待阻塞写段，实际 {dispatch_elapsed:?}"
     );
     assert_ne!(write_thread, caller, "写入不得运行在 IPC 调用/分发线程");
+    assert!(
+        identity_during_block.is_ok(),
+        "写入阻塞期间同一分发队列上的 vault_identity 必须在 300ms 内完成"
+    );
 }

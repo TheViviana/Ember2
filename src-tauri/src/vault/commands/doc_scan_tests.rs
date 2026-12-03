@@ -1,3 +1,7 @@
+//! mock IPC 功能验证，非 p95：本组阈值（`dispatch < 500ms`、identity `300ms` 超时）
+//! 只验证 `vault_scan` / `vault_scan_page` 不阻塞 IPC 分发线程的功能回归，
+//! 是防回归阈值，不是性能目标或真实 WebView 事件循环压测。
+
 use std::sync::{Arc, Mutex};
 
 use super::doc_scan::{
@@ -153,7 +157,7 @@ mod ipc_tests {
     }
 
     #[test]
-    fn scan_dispatches_off_the_caller_thread_and_identity_remains_responsive() {
+    fn scan_and_page_dispatch_off_the_caller_and_identity_remains_responsive() {
         let _guard = IPC_SCAN_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -180,22 +184,41 @@ mod ipc_tests {
 
         let fallback_gate = gate.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(2));
+            std::thread::sleep(Duration::from_secs(5));
             fallback_gate.release();
         });
 
-        let caller = std::thread::current().id();
-        let started = Instant::now();
-        let (tx, rx) = std::sync::mpsc::sync_channel(1);
-        webview.clone().on_message(
-            request("vault_scan", serde_json::json!({})),
-            Box::new(move |_window, _cmd, response, _callback, _error| {
-                tx.send(response).expect("scan response");
-            }),
-        );
-        let dispatch_elapsed = started.elapsed();
+        type Job = Box<dyn FnOnce() + Send + 'static>;
+        let (job_tx, job_rx) = std::sync::mpsc::channel::<Job>();
+        let dispatcher = std::thread::spawn(move || {
+            while let Ok(job) = job_rx.recv() {
+                job();
+            }
+        });
 
-        // 等扫描进入测试闸门；同步实现此时 on_message 尚未返回，上面的耗时断言会失败。
+        let (caller_tx, caller_rx) = std::sync::mpsc::channel();
+        let (scan_dispatch_tx, scan_dispatch_rx) = std::sync::mpsc::channel();
+        let (scan_response_tx, scan_response_rx) = std::sync::mpsc::sync_channel(1);
+        let scan_webview = webview.clone();
+        job_tx
+            .send(Box::new(move || {
+                caller_tx.send(std::thread::current().id()).expect("caller");
+                let started = Instant::now();
+                scan_webview.on_message(
+                    request("vault_scan", serde_json::json!({})),
+                    Box::new(move |_window, _cmd, response, _callback, _error| {
+                        scan_response_tx.send(response).expect("scan response");
+                    }),
+                );
+                scan_dispatch_tx
+                    .send(started.elapsed())
+                    .expect("scan dispatch elapsed");
+            }))
+            .expect("enqueue scan");
+        let caller = caller_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("caller");
+
         let wait_started = Instant::now();
         let scan_thread = loop {
             if let Some(thread_id) = *gate
@@ -211,26 +234,118 @@ mod ipc_tests {
             );
             std::thread::sleep(Duration::from_millis(5));
         };
-        println!(
-            "vault_scan caller={caller:?} scan_thread={scan_thread:?} dispatch_ms={:.3}",
-            dispatch_elapsed.as_secs_f64() * 1000.0
-        );
 
-        let identity = tauri::test::get_ipc_response(
-            &webview,
-            request("vault_identity", serde_json::json!({})),
-        );
-        identity.expect("扫描阻塞期间 vault_identity 应成功");
+        let (page_dispatch_tx, page_dispatch_rx) = std::sync::mpsc::channel();
+        let (page_response_tx, page_response_rx) = std::sync::mpsc::sync_channel(1);
+        let page_webview = webview.clone();
+        job_tx
+            .send(Box::new(move || {
+                let started = Instant::now();
+                page_webview.on_message(
+                    request(
+                        "vault_scan_page",
+                        serde_json::json!({"cursor": null, "limit": 2}),
+                    ),
+                    Box::new(move |_window, _cmd, response, _callback, _error| {
+                        page_response_tx.send(response).expect("page response");
+                    }),
+                );
+                page_dispatch_tx
+                    .send(started.elapsed())
+                    .expect("page dispatch elapsed");
+            }))
+            .expect("enqueue scan page");
+
+        // scan 仍阻塞在闸门内，因此 page 进入后必然使用另一个阻塞 worker。
+        let page_wait_started = Instant::now();
+        let page_thread = loop {
+            let thread_id = (*gate
+                .thread
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()))
+            .expect("page 应进入测试闸门");
+            if thread_id != scan_thread {
+                break thread_id;
+            }
+            assert!(
+                page_wait_started.elapsed() < Duration::from_secs(5),
+                "scan_page 应独立进入测试闸门"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        };
+
+        let identity_webview = webview.clone();
+        let (identity_tx, identity_rx) = std::sync::mpsc::channel();
+        job_tx
+            .send(Box::new(move || {
+                let started = Instant::now();
+                let identity = tauri::test::get_ipc_response(
+                    &identity_webview,
+                    request("vault_identity", serde_json::json!({})),
+                );
+                identity.expect("扫描阻塞期间 vault_identity 应成功");
+                identity_tx
+                    .send(started.elapsed())
+                    .expect("identity elapsed");
+            }))
+            .expect("enqueue identity");
+        let identity_during_block = identity_rx.recv_timeout(Duration::from_millis(300));
 
         gate.release();
-        let response = rx.recv_timeout(Duration::from_secs(5)).expect("scan 响应");
-        assert!(matches!(response, tauri::ipc::InvokeResponse::Ok(_)));
+        let scan_response = scan_response_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("scan 响应");
+        let page_response = page_response_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("page 响应");
+        let scan_dispatch = scan_dispatch_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("scan dispatch");
+        let page_dispatch = page_dispatch_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("page dispatch");
+        let identity_elapsed = match identity_during_block {
+            Ok(elapsed) => elapsed,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => identity_rx
+                .recv_timeout(Duration::from_secs(5))
+                .expect("identity after release"),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                panic!("identity dispatcher disconnected")
+            }
+        };
+        drop(job_tx);
+        dispatcher.join().expect("dispatcher");
 
-        assert!(
-            dispatch_elapsed < Duration::from_millis(500),
-            "vault_scan 分发不得等待完整扫描，实际 {dispatch_elapsed:?}"
+        println!(
+            "SCAN_THREAD command=vault_scan caller={caller:?} worker={scan_thread:?} dispatch_ms={:.3}",
+            scan_dispatch.as_secs_f64() * 1000.0
         );
-        assert_ne!(scan_thread, caller, "扫描不得运行在 IPC 调用/分发线程");
+        println!(
+            "SCAN_THREAD command=vault_scan_page caller={caller:?} worker={page_thread:?} dispatch_ms={:.3}",
+            page_dispatch.as_secs_f64() * 1000.0
+        );
+        println!(
+            "SCAN_CONCURRENCY same_dispatcher_queue_identity_during_block={} identity_ms={:.3}",
+            identity_during_block.is_ok(),
+            identity_elapsed.as_secs_f64() * 1000.0
+        );
+
+        assert!(matches!(scan_response, tauri::ipc::InvokeResponse::Ok(_)));
+        assert!(matches!(page_response, tauri::ipc::InvokeResponse::Ok(_)));
+        assert_ne!(scan_thread, caller, "vault_scan 不得运行在分发线程");
+        assert_ne!(page_thread, caller, "vault_scan_page 不得运行在分发线程");
+        assert!(
+            scan_dispatch < Duration::from_millis(500),
+            "vault_scan 分发不得等待完整扫描，实际 {scan_dispatch:?}"
+        );
+        assert!(
+            page_dispatch < Duration::from_millis(500),
+            "vault_scan_page 分发不得等待完整扫描，实际 {page_dispatch:?}"
+        );
+        assert!(
+            identity_during_block.is_ok(),
+            "扫描阻塞期间同一分发队列上的 vault_identity 必须在 300ms 内完成"
+        );
     }
 }
 
