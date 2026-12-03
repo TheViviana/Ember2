@@ -235,6 +235,7 @@ watcher 与 backup 均跳过 `history/`，快照不产生 `vault://file-changed`
 | `canvas_read` | `{ id }` | `ReadCanvasDto { id, path, text, bytes, sha256, modifiedMs }` | `E_BAD_ID` `E_NOT_FOUND` `E_TOO_LARGE` `E_ENCODING` `E_PERM` `E_READONLY` `E_IO` |
 | `canvas_write` | `{ id, text, expectedSha?, backupV1? }` | `WriteCanvasDto { id, path, bytes, sha256, modifiedMs }` | `E_BAD_ID` `E_CONFLICT` `E_TOO_LARGE` `E_READONLY` `E_PERM` `E_BACKUP_FAILED` `E_DISK_FULL` `E_IO` |
 | `canvas_rename` | `{ id, newId }`（CR-20261121-58） | `ReadCanvasDto { id, path, text, bytes, sha256, modifiedMs }`（新画布） | `E_BAD_ID`（含 newId）`E_NOT_FOUND` `E_INVALID_ARG`（目标已存在）`E_READONLY` `E_IO` |
+| `canvas_restore_backup` | `{ id }` | `boolean`：`.v1.bak` 可用并完成恢复为 `true`；备份不存在、为空、为 symlink 或非普通文件为 `false` | `E_BAD_ID` `E_TOO_LARGE` `E_READONLY` `E_PERM` `E_DISK_FULL` `E_IO`；使用 `CanvasErrorPayload`，`currentSha` / `cause` 不出现 |
 
 - `list_canvases` 的 `valid:false` 带 `id` / `valid` / `reason` / `path`（可含 `modifiedMs`）：`reason` 固定四值 `bad_id` / `symlink` / `not_regular_file` / `io_error`，`path` 只用于受控删除定位，**不带** `bytes` / `sha256` / `text`，且无效条目仍不可打开。实现只做一次 `symlink_metadata`，不读内容、不算 sha；单个非法条目不得使整个列表失败。合法条目在 P1 四键之外仅新增 `valid:true`，其余字段名、类型与顺序不变。
 - 路径口径（逐命令）：`list_canvases[].path`、`canvas_read.path`、`canvas_write.path` 三者均为**相对库根的正斜杠路径**（如 `.workbench/canvas/c1.canvas.json`），**不是绝对路径**；`valid:false` 条目同样带真实相对 `path`，但不带 `bytes`。
@@ -252,6 +253,16 @@ watcher 与 backup 均跳过 `history/`，快照不产生 `vault://file-changed`
 | 命令 | 请求 | 响应 | 可能错误 |
 |---|---|---|---|
 | `window_resize_frame` | `{ frame: { x, y, width, height } }` | 无 | 字符串（非有限值 / 超出合理范围 / 非正宽高 / 平台调用失败；宽高不足时钳制到最小尺寸） |
+
+### frontend / onboarding（已注册 3 条）
+
+`log_frontend` 是前端日志桥，不返回 IPC 错误；onboarding 标记落在应用级状态目录，不绑定 `vaultId`，新建或切换知识库不会重置。
+
+| 命令 | 请求 | 响应 | 可能错误 |
+|---|---|---|---|
+| `log_frontend` | `{ level, message, stack? }` | `void` | 无错误返回；`error` / `warn` 分别记录，其余级别按 `info` |
+| `onboarding_status` | 无 | `boolean` | 无（标记缺失、读取失败、JSON 损坏或 schema 不符均记录告警并返回 `false`） |
+| `onboarding_mark` | 无 | `null` | `E_IO`（含权限 / 只读文件系统等未特判 I/O）`E_DISK_FULL`；另有 `E_INVALID_ARG` 序列化 / 缺父目录防御分支（当前固定结构与绝对路径通常不触发） |
 
 ### ai（T5b 已注册 7 条）
 
