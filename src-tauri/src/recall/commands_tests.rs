@@ -1,21 +1,36 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use super::test_support;
 use super::*;
 use crate::recall::embed::{Embedder, ENGINE_LEXICAL, LEXICAL_DIM};
 use crate::recall::store::{DocMeta, Manifest, SCHEMA_VERSION};
 
+static FIXTURE_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+fn fixture_test_guard() -> std::sync::MutexGuard<'static, ()> {
+    FIXTURE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 struct CountingEmbedder {
     query_calls: AtomicUsize,
+    query_started: Option<Arc<std::sync::mpsc::Sender<()>>>,
+    release_query: Option<Arc<(Mutex<bool>, std::sync::Condvar)>>,
+    observed_thread: Option<Arc<Mutex<Option<std::thread::ThreadId>>>>,
 }
 
 impl CountingEmbedder {
     fn new() -> Self {
         Self {
             query_calls: AtomicUsize::new(0),
+            query_started: None,
+            release_query: None,
+            observed_thread: None,
         }
     }
 
@@ -39,6 +54,22 @@ impl Embedder for CountingEmbedder {
 
     fn embed_query(&self, _text: &str) -> Result<Vec<f32>, String> {
         self.query_calls.fetch_add(1, AtomicOrdering::SeqCst);
+        if let Some(observed_thread) = &self.observed_thread {
+            *observed_thread
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) =
+                Some(std::thread::current().id());
+        }
+        if let Some(started) = &self.query_started {
+            started.send(()).expect("通知测试查询已开始");
+        }
+        if let Some(release) = &self.release_query {
+            let (done, condvar) = &**release;
+            let guard = done.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let _guard = condvar
+                .wait_timeout_while(guard, Duration::from_secs(10), |done| !*done)
+                .expect("等待查询释放");
+        }
         Ok(vec![1.0; LEXICAL_DIM])
     }
 }
@@ -80,6 +111,7 @@ fn loaded_index() -> store::LoadedIndex {
 
 #[test]
 fn repeated_queries_embed_each_time_and_reuse_loaded_index() {
+    let _fixture_guard = fixture_test_guard();
     test_support::install_fixture(loaded_index());
     let recall = RecallState::new();
     let embedder = Arc::new(CountingEmbedder::new());
@@ -119,6 +151,7 @@ fn repeated_queries_embed_each_time_and_reuse_loaded_index() {
 
 #[test]
 fn manifest_change_is_the_only_index_invalidation_signal() {
+    let _fixture_guard = fixture_test_guard();
     test_support::install_fixture(loaded_index());
     let recall = RecallState::new();
     let embedder = Arc::new(CountingEmbedder::new());
@@ -147,6 +180,137 @@ fn manifest_change_is_the_only_index_invalidation_signal() {
     )
     .expect("再次检索");
     assert_eq!(test_support::load_calls(), 2, "新指纹命中后不得重复 load");
+}
+
+mod ipc_thread_tests {
+    use std::time::{Duration, Instant};
+
+    use tauri::ipc::{CallbackFn, InvokeBody};
+    use tauri::test::{mock_builder, mock_context, noop_assets};
+    use tauri::{Manager, WebviewWindowBuilder};
+
+    use super::*;
+    use crate::vault;
+    use crate::vault::gate::WriteGate;
+
+    fn request(command: &str, body: serde_json::Value) -> tauri::webview::InvokeRequest {
+        tauri::webview::InvokeRequest {
+            cmd: command.to_string(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: "tauri://localhost".parse().expect("URL"),
+            body: InvokeBody::Json(body),
+            headers: Default::default(),
+            invoke_key: tauri::test::INVOKE_KEY.to_string(),
+        }
+    }
+
+    #[test]
+    fn search_does_not_block_ipc_dispatch_thread() {
+        let _fixture_guard = fixture_test_guard();
+        test_support::install_fixture(loaded_index());
+        let temp = tempfile::tempdir().expect("临时库");
+
+        let app = mock_builder()
+            .invoke_handler(tauri::generate_handler![
+                recall_search,
+                crate::vault::commands::vault_identity
+            ])
+            .build(mock_context(noop_assets()))
+            .expect("mock Tauri app");
+        app.manage(vault::test_state(
+            temp.path().to_path_buf(),
+            WriteGate::new(None),
+        ));
+        let recall = RecallState::new();
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let release = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let query_thread = Arc::new(Mutex::new(None));
+        let mut embedder = CountingEmbedder::new();
+        embedder.query_started = Some(Arc::new(started_tx));
+        embedder.release_query = Some(release.clone());
+        embedder.observed_thread = Some(query_thread.clone());
+        let embedder = Arc::new(embedder);
+        recall.install_embedder_for_test(ENGINE_LEXICAL, embedder.clone());
+        app.manage(recall);
+
+        let webview = WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .expect("mock webview");
+
+        // 红测保护：即使同步实现阻塞在 embed_query，也不能让测试永久挂起。
+        let fallback_release = release.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(2));
+            let (done, condvar) = &*fallback_release;
+            *done.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = true;
+            condvar.notify_all();
+        });
+
+        let (response_tx, response_rx) = std::sync::mpsc::sync_channel(1);
+        let caller_thread_id = std::thread::current().id();
+        let dispatch_started = Instant::now();
+        webview.clone().on_message(
+            request(
+                "recall_search",
+                serde_json::json!({"query": "并发查询", "limit": 12}),
+            ),
+            Box::new(move |_window, _cmd, response, _callback, _error| {
+                response_tx.send(response).expect("发送检索响应");
+            }),
+        );
+        let dispatch_elapsed = dispatch_started.elapsed();
+
+        started_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("embedder 应进入查询编码");
+        let query_thread_id = query_thread
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .expect("已记录查询线程");
+        println!(
+            "recall_search caller={caller_thread_id:?} query_thread={query_thread_id:?} dispatch_return_ms={:.3}",
+            dispatch_elapsed.as_secs_f64() * 1000.0
+        );
+
+        // 异步实现此时仍卡住 embed_query；同一调用线程上的轻命令必须能完成。
+        let identity_started = Instant::now();
+        let identity = tauri::test::get_ipc_response(
+            &webview,
+            request("vault_identity", serde_json::json!({})),
+        );
+        let identity_elapsed = identity_started.elapsed();
+        identity.expect("轻命令应成功返回");
+        println!(
+            "vault_identity elapsed_ms={:.3}",
+            identity_elapsed.as_secs_f64() * 1000.0
+        );
+
+        {
+            let (done, condvar) = &*release;
+            let mut done = done.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            *done = true;
+            condvar.notify_all();
+        }
+        let _response = response_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("检索命令最终应响应");
+
+        assert!(
+            dispatch_elapsed < Duration::from_millis(500),
+            "recall_search 分发调用不得等待阻塞查询段，实际 {dispatch_elapsed:?}"
+        );
+        assert!(
+            identity_elapsed < Duration::from_millis(500),
+            "检索阻塞期间轻命令仍应及时响应，实际 {identity_elapsed:?}"
+        );
+        assert_ne!(
+            query_thread_id, caller_thread_id,
+            "查询编码不得运行在 IPC 调用/分发线程"
+        );
+        assert_eq!(embedder.query_calls(), 1);
+        assert_eq!(test_support::load_calls(), 1);
+    }
 }
 
 #[test]

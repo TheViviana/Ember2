@@ -66,6 +66,8 @@ base64 = "0.23.1"
 windows-sys = { version = "0.60.2", features = ["Win32_Foundation", "Win32_UI_Shell"] }
 
 [dev-dependencies]
+# IPC 线程/并发护栏使用 Tauri mock runtime；只影响测试构建。
+tauri = { version = "2.12.5", features = ["test"] }
 # 测试隔离临时目录（不向真实库写入测试文件）
 tempfile = "3.27.0"
 # 双线路竞速单测：暂停时钟与 current-thread 运行时仅在测试构建启用

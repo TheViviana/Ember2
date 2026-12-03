@@ -66,25 +66,27 @@ pub(crate) struct CachedIndex {
     pub index: LoadedIndex,
 }
 
+/// 克隆只增加内部 Arc 引用计数，供 `spawn_blocking` 闭包共享同一运行时状态。
+#[derive(Clone)]
 pub struct RecallState {
-    job: Mutex<Option<Job>>,
-    embedders: Mutex<HashMap<String, Arc<dyn Embedder>>>,
-    engine: Mutex<EngineInfo>,
-    pub(crate) index_cache: Mutex<Option<CachedIndex>>,
+    job: Arc<Mutex<Option<Job>>>,
+    embedders: Arc<Mutex<HashMap<String, Arc<dyn Embedder>>>>,
+    engine: Arc<Mutex<EngineInfo>>,
+    pub(crate) index_cache: Arc<Mutex<Option<CachedIndex>>>,
 }
 
 impl RecallState {
     pub fn new() -> Self {
         Self {
-            job: Mutex::new(None),
-            embedders: Mutex::new(HashMap::new()),
-            engine: Mutex::new(EngineInfo {
+            job: Arc::new(Mutex::new(None)),
+            embedders: Arc::new(Mutex::new(HashMap::new())),
+            engine: Arc::new(Mutex::new(EngineInfo {
                 engine: embed::ENGINE_LEXICAL.to_string(),
                 dim: embed::LEXICAL_DIM,
                 model_available: false,
                 model_dir: None,
-            }),
-            index_cache: Mutex::new(None),
+            })),
+            index_cache: Arc::new(Mutex::new(None)),
         }
     }
 

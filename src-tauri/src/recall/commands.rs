@@ -290,7 +290,7 @@ pub fn recall_engine(app: AppHandle) -> RecallEngineDto {
 }
 
 #[tauri::command]
-pub fn recall_search(
+pub async fn recall_search(
     state: State<'_, VaultState>,
     recall: State<'_, RecallState>,
     query: String,
@@ -298,7 +298,18 @@ pub fn recall_search(
 ) -> Result<RecallSearchDto, ErrorPayload> {
     let ctx = session_ctx(&state)?;
     let index_dir = store::index_dir(&ctx.vault_id);
-    search_from_disk(&index_dir, &recall, query, limit)
+    // 与 ocr_image 对齐：索引读取/缓存命中后的克隆、BGE 查询编码、点积排序和
+    // DTO 映射整体进入阻塞线程池，避免占用 IPC 分发线程。
+    let recall = recall.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        search_from_disk(&index_dir, &recall, query, limit)
+    })
+    .await
+    .map_err(|error| {
+        ErrorPayload::from(VaultError::RecallCorrupt(format!(
+            "检索阻塞任务未能执行：{error}"
+        )))
+    })?
 }
 
 /// 从磁盘加载索引并执行检索。抽成独立函数便于计数与注入测试，不改变 IPC 边界。
@@ -467,54 +478,63 @@ fn snippet(text: &str) -> String {
 }
 
 #[cfg(test)]
-mod test_support {
-    use std::cell::RefCell;
+pub(crate) mod test_support {
     use std::path::Path;
+    use std::sync::{Mutex, OnceLock};
 
     use super::*;
 
-    thread_local! {
-        static LOAD_CALLS: RefCell<usize> = const { RefCell::new(0) };
-        static FIXTURE: RefCell<Option<store::LoadedIndex>> = const { RefCell::new(None) };
+    struct FixtureState {
+        load_calls: usize,
+        index: Option<store::LoadedIndex>,
+    }
+
+    fn fixture() -> &'static Mutex<FixtureState> {
+        static STATE: OnceLock<Mutex<FixtureState>> = OnceLock::new();
+        STATE.get_or_init(|| {
+            Mutex::new(FixtureState {
+                load_calls: 0,
+                index: None,
+            })
+        })
+    }
+
+    fn lock_fixture() -> std::sync::MutexGuard<'static, FixtureState> {
+        fixture()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub fn install_fixture(index: store::LoadedIndex) {
-        LOAD_CALLS.with(|calls| *calls.borrow_mut() = 0);
-        FIXTURE.with(|fixture| *fixture.borrow_mut() = Some(index));
+        let mut fixture = lock_fixture();
+        fixture.load_calls = 0;
+        fixture.index = Some(index);
     }
 
     pub fn load_calls() -> usize {
-        LOAD_CALLS.with(|calls| *calls.borrow())
+        lock_fixture().load_calls
     }
 
     pub fn change_manifest_built_at(built_at_ms: u64) {
-        FIXTURE.with(|fixture| {
-            fixture
-                .borrow_mut()
-                .as_mut()
-                .expect("fixture")
-                .manifest
-                .built_at_ms = built_at_ms;
-        });
+        lock_fixture()
+            .index
+            .as_mut()
+            .expect("fixture")
+            .manifest
+            .built_at_ms = built_at_ms;
     }
 
     pub fn manifest_fingerprint(_index_dir: &Path) -> Result<String, ErrorPayload> {
-        let bytes = FIXTURE.with(|fixture| {
-            let fixture = fixture.borrow();
-            let index = fixture.as_ref().expect("检索测试必须先安装内存索引");
-            serde_json::to_vec(&index.manifest).expect("manifest 可序列化")
-        });
+        let fixture = lock_fixture();
+        let index = fixture.index.as_ref().expect("检索测试必须先安装内存索引");
+        let bytes = serde_json::to_vec(&index.manifest).expect("manifest 可序列化");
         Ok(crate::vault::atomic::hex_sha256(&bytes))
     }
 
     pub fn load_index(_index_dir: &Path) -> Result<store::LoadedIndex, ErrorPayload> {
-        LOAD_CALLS.with(|calls| *calls.borrow_mut() += 1);
-        Ok(FIXTURE.with(|fixture| {
-            fixture
-                .borrow()
-                .clone()
-                .expect("检索测试必须先安装内存索引")
-        }))
+        let mut fixture = lock_fixture();
+        fixture.load_calls += 1;
+        Ok(fixture.index.clone().expect("检索测试必须先安装内存索引"))
     }
 }
 
