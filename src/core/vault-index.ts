@@ -7,7 +7,7 @@
  * - 变更先按 path 去重（同批只保留最后一条）；路径过滤完全由 Rust 扫描与 watcher 负责；
  * - 无实际差异时返回同一个快照引用，调用方据此决定是否通知订阅者。
  */
-import type { FileChangeDto, ScanDocDto } from '../types/ipc.ts';
+import type { FileChangeDto, ScanDocDto, ScanMetaDto } from '../types/ipc.ts';
 
 export interface DocMeta {
   readonly path: string;
@@ -34,6 +34,27 @@ export function createIndex(entries: readonly ScanDocDto[]): VaultIndexSnapshot 
       path: entry.path,
       bytes: entry.bytes,
       sha256: entry.sha256,
+      modifiedMs: entry.modifiedMs,
+    });
+  }
+  return Object.freeze({ docs });
+}
+
+/**
+ * 从 metadata-only 扫描结果建索引。
+ *
+ * `scan_meta` 不读正文、不算 SHA，因此 `sha256` 置空串表示“未知”；
+ * 后续 `vault_read` / 文件事件会用真实 SHA 覆盖对应条目。
+ */
+export function createIndexFromMeta(
+  entries: readonly ScanMetaDto[],
+): VaultIndexSnapshot {
+  const docs = new Map<string, DocMeta>();
+  for (const entry of entries) {
+    docs.set(entry.path, {
+      path: entry.path,
+      bytes: entry.bytes,
+      sha256: '',
       modifiedMs: entry.modifiedMs,
     });
   }

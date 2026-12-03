@@ -63,6 +63,13 @@ void test('sha 变化时保留维度但标记需复核', () => {
   assert.equal(classificationNeedsReview(entry, 'new-sha'), true);
 });
 
+void test('当前 SHA 未知（空串）时不标记需复核', () => {
+  const map = setBoardClassification(new Map(), 'a.md', 'real-sha', ['procedural'], 1);
+  const entry = map.get('a.md');
+  assert.ok(entry);
+  assert.equal(classificationNeedsReview(entry, ''), false);
+});
+
 void test('损坏 / 版本不符 → 空表 + 提示', () => {
   assert.equal(loadClassifications(memoryStorage(), 'v').warning, null);
 

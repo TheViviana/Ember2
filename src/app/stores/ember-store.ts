@@ -188,15 +188,71 @@ function createCoreFactory() {
 /** 不可变工厂实例。可变引用在工厂内部闭包。 */
 const coreFactory = Object.freeze(createCoreFactory());
 
-/** 链接索引读取器：单篇磁盘正文（不是未保存的 live text）。默认走 vault_read。 */
-export interface LinkIndexReader {
-  (path: string): Promise<{ readonly sha256: string; readonly text: string }>;
+/** 链接索引读取器：批量读取磁盘正文（不是未保存的 live text）。 */
+export interface LinkIndexSource {
+  readonly path: string;
+  readonly sha256: string;
+  readonly text: string;
 }
 
-const readVaultDocument: LinkIndexReader = async (path) => {
-  const dto = await docApi.read(path);
-  return { sha256: dto.sha256, text: dto.text };
-};
+export interface LinkIndexReader {
+  (paths: readonly string[]): Promise<readonly LinkIndexSource[]>;
+}
+
+const LINK_INDEX_BATCH_SIZE = 32;
+const LINK_INDEX_CONCURRENCY = 4;
+
+const readVaultDocuments: LinkIndexReader = async (paths) =>
+  (await docApi.readMany(paths)).map((dto) => ({
+    path: dto.path,
+    sha256: dto.sha256,
+    text: dto.text,
+  }));
+
+/**
+ * 分批 + 最多 4 个 worker 并发读取。
+ *
+ * - 任一批次失败：置 failed，停止领取新批次；已在途结果不再保存，并抛出首个错误。
+ * - 会话代际变化：isActive 为 false，不再领取新批次，返回 null。
+ * - 成功批次按批次下标保存，最后按原路径顺序展开，避免完成顺序影响链接顺序。
+ */
+async function readAllLinkSources(
+  paths: readonly string[],
+  reader: LinkIndexReader,
+  isActive: () => boolean,
+): Promise<readonly LinkIndexSource[] | null> {
+  const batches: (readonly string[])[] = [];
+  for (let start = 0; start < paths.length; start += LINK_INDEX_BATCH_SIZE) {
+    batches.push(paths.slice(start, start + LINK_INDEX_BATCH_SIZE));
+  }
+  const completed: (readonly LinkIndexSource[] | undefined)[] = Array.from(
+    { length: batches.length },
+    () => undefined,
+  );
+  let nextBatch = 0;
+  let failed = false;
+
+  const worker = async (): Promise<void> => {
+    while (!failed && isActive()) {
+      const batchIndex = nextBatch;
+      nextBatch += 1;
+      if (batchIndex >= batches.length) return;
+      try {
+        const result = await reader(batches[batchIndex] ?? []);
+        if (failed || !isActive()) return;
+        completed[batchIndex] = result;
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+
+  const workerCount = Math.min(LINK_INDEX_CONCURRENCY, batches.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  if (failed || !isActive()) return null;
+  return completed.flatMap((batch) => batch ?? []);
+}
 
 export interface EmberAppState {
   readonly status: CoreStatus;
@@ -260,29 +316,25 @@ export const useEmberStore = create<EmberAppState>()(() => ({
   docs: coreFactory.getCore().getDocuments(),
   linkIndex: null,
   linkIndexStatus: 'idle',
-  ensureLinkIndex: (reader = readVaultDocument) => {
+  ensureLinkIndex: (reader = readVaultDocuments) => {
     const state = useEmberStore.getState();
     if (state.linkIndexStatus === 'building' || state.linkIndexStatus === 'ready') return;
     if (state.index.docs.size === 0) return;
     const generation = sessionGeneration.value;
+    const isActive = (): boolean => sessionGeneration.value === generation;
     useEmberStore.setState({ linkIndexStatus: 'building' });
     void (async () => {
       try {
         const paths = [...useEmberStore.getState().index.docs.values()].map(
           (entry) => entry.path,
         );
-        const sources = await Promise.all(
-          paths.map(async (relativePath) => {
-            const dto = await reader(relativePath);
-            return { path: relativePath, sha256: dto.sha256, text: dto.text };
-          }),
-        );
+        const sources = await readAllLinkSources(paths, reader, isActive);
         // 切库/重建后旧批次直接丢弃，不写任何状态。
-        if (sessionGeneration.value !== generation) return;
+        if (!isActive() || sources === null) return;
         useEmberStore.setState({ linkIndex: buildLinkIndex(sources), linkIndexStatus: 'ready' });
       } catch {
-        // 同样先判代际：旧会话失败不再污染新库状态。
-        if (sessionGeneration.value !== generation) return;
+        // 旧会话失败不污染新库；当前会话失败仍进入 error。
+        if (!isActive()) return;
         useEmberStore.setState({ linkIndex: null, linkIndexStatus: 'error' });
       }
     })();

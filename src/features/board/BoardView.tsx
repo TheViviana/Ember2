@@ -51,7 +51,7 @@ import {
   recordSnapshot,
   type BoardSnapshot,
 } from './snapshot-store.ts';
-import { buildBoardStats, type StatsStorage } from './stats-store.ts';
+import { buildBoardStats, statMatchesDoc, type StatsStorage } from './stats-store.ts';
 import { BOARD_STALE_DAYS, filterBoardDocs, type BoardQuickFilter } from './scope.ts';
 import { buildSuggestions, type BoardSuggestionKind } from './board-scope.ts';
 import { DEFAULT_BOARD_FILTERS, loadBoardFilters, saveBoardFilters } from './filters.ts';
@@ -335,12 +335,8 @@ export function BoardView({ docs, vaultId, links, readDoc, onRevealDoc }: BoardV
     () =>
       docs.map((doc) => {
         const stat = docStats.get(doc.path);
-        if (stat !== undefined && stat.sha256 === doc.sha256) {
-          return {
-            ...stat,
-            bytes: doc.bytes,
-            modifiedMs: doc.modifiedMs,
-          };
+        if (stat !== undefined && statMatchesDoc(stat, doc)) {
+          return { ...stat, bytes: doc.bytes, modifiedMs: doc.modifiedMs };
         }
         return {
           path: doc.path,
@@ -613,11 +609,13 @@ export function BoardView({ docs, vaultId, links, readDoc, onRevealDoc }: BoardV
   }
 
   function toggleDimension(doc: BoardDocT0, dimension: BoardDimensionId): void {
+    const sha256 = docStats.get(doc.path)?.sha256 ?? doc.sha256;
+    if (sha256 === '') return;
     const current = classify.get(doc.path)?.dimensions ?? [];
     const nextDims = current.includes(dimension)
       ? current.filter((item) => item !== dimension)
       : [...current, dimension];
-    persistClassify(setBoardClassification(classify, doc.path, doc.sha256, nextDims, Date.now()));
+    persistClassify(setBoardClassification(classify, doc.path, sha256, nextDims, Date.now()));
   }
 
   function submitRule(): void {
@@ -1315,11 +1313,13 @@ export function BoardView({ docs, vaultId, links, readDoc, onRevealDoc }: BoardV
                           <div className={styles.dimensionChecks}>
                             {BOARD_DIMENSIONS.map((dimension) => {
                               const checked = selected.dims.includes(dimension.id);
+                              const classifySha256 = docStats.get(selected.doc.path)?.sha256 ?? selected.doc.sha256;
                               return (
                                 <label key={dimension.id} className={styles.dimensionCheck}>
                                   <input
                                     type="checkbox"
                                     checked={checked}
+                                    disabled={classifySha256 === ''}
                                     onChange={() => toggleDimension(selected.doc, dimension.id)}
                                   />
                                   <span

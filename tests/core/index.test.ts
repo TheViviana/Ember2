@@ -192,7 +192,7 @@ void test('applyFileChanges：同批去重且不过滤路径，缺哈希条目�
 
 // -------------------------------------------------------------------- core 接线
 
-void test('start：vault_scan 建立索引并通知索引订阅者', async () => {
+void test('start：vault_scan_meta 建立索引并通知索引订阅者', async () => {
   const { core, vault } = makeHarness();
   vault.seed('b.md', 'B');
   vault.seed('notes/a.md', 'A');
@@ -201,18 +201,20 @@ void test('start：vault_scan 建立索引并通知索引订阅者', async () =>
 
   await core.start();
 
-  assert.equal(vault.scanCalls, 1);
+  assert.equal(vault.scanMetaCalls, 1);
+  assert.equal(vault.scanCalls, 0);
   assert.deepEqual([...core.getIndex().docs.keys()].sort(), ['b.md', 'notes/a.md']);
+  assert.equal(core.getIndex().docs.get('b.md')?.sha256, '');
   assert.equal(indexes.length, 1);
   assert.equal(core.getIndex(), indexes[0]);
   assert.deepEqual(sortedPaths(core.getIndex()), ['b.md', 'notes/a.md']);
 });
 
-void test('start：scan 失败 → failed + core:error(vault_scan)，索引保持为空', async () => {
+void test('start：scan_meta 失败 → failed + core:error(vault_scan_meta)，索引保持为空', async () => {
   const { core, vault } = makeHarness();
   vault.failures.set(
-    'scan',
-    new EmberIpcError('vault_scan', 'E_IO', 'scan exploded', 'E_IO'),
+    'scan_meta',
+    new EmberIpcError('vault_scan_meta', 'E_IO', 'scan exploded', 'E_IO'),
   );
   const events: CoreEvent[] = [];
   core.events.subscribe((event) => events.push(event));
@@ -220,7 +222,7 @@ void test('start：scan 失败 → failed + core:error(vault_scan)，索引保�
   await core.start();
 
   assert.equal(core.getSnapshot().status, 'failed');
-  assert.equal(core.getSnapshot().lastError?.command, 'vault_scan');
+  assert.equal(core.getSnapshot().lastError?.command, 'vault_scan_meta');
   assert.equal(core.getIndex().docs.size, 0);
   assert.equal(events.some((event) => event.type === 'core:ready'), false);
 });

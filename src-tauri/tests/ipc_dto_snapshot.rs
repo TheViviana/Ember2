@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use ember_lib::ipc::conflict::ConflictCopyDto;
 use ember_lib::ipc::doc::{
-    DirEntryDto, EntryKindDto, ReadDocDto, ScanDocDto, StatDto, WriteDocDto,
+    DirEntryDto, EntryKindDto, ReadDocDto, ScanDocDto, ScanMetaDto, StatDto, WriteDocDto,
 };
 use ember_lib::ipc::ocr::OcrLineDto;
 use ember_lib::ipc::reading::{ReadingReadDto, ReadingSummaryDto, ReadingWriteDto};
@@ -166,6 +166,18 @@ fn scan_doc_dto() {
             path: "documents/note.md".to_string(),
             bytes: 24,
             sha256: SHA.to_string(),
+            modified_ms: MODIFIED_MS,
+        },
+    );
+}
+
+#[test]
+fn scan_meta_dto() {
+    snapshot(
+        "ScanMetaDto",
+        ScanMetaDto {
+            path: "documents/note.md".to_string(),
+            bytes: 24,
             modified_ms: MODIFIED_MS,
         },
     );

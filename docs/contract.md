@@ -115,12 +115,14 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 | `vault_identity` | 无 | `VaultIdentityDto { vaultId, root, schemaVersion, readonly, readonlyReason? }` | 启动失败载荷（`E_IO` / `E_INVALID_ARG` / `E_NOT_FOUND` / `E_DISK_FULL`） |
 | `vault_constants` | 无 | `VaultConstantsDto { maxDocBytes, maxImageBytes, maxMediaBytes, historyKeep, historyBudgetBytes, trashRetentionDays, watcherDebounceMs, maxScanDepth }` | 无 |
 | `vault_read` | `{ path }` | `ReadDocDto { path, text, bytes, sha256, modifiedMs }` | `E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_INVALID_ARG` `E_IO` |
+| `vault_read_many` | `{ paths: string[] }`（≤32） | `ReadDocDto[]`，顺序与请求一致；任一篇失败整体失败 | `E_INVALID_ARG`（超过 32 条）`E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_IO` |
 | `vault_reveal` | `{ path }`（当前库内 `.md` 文章相对路径） | `null`（成功） | `E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_INVALID_ARG` `E_IO` |
 | `vault_write` | `{ path, text, expectedSha? }` | `WriteDocDto { path, bytes, sha256 }` | `E_READONLY` `E_INVALID_ARG`（含条件 SHA 不匹配）`E_PATH_ESCAPE` `E_RESERVED_PATH` `E_DISK_FULL` `E_IO` |
 | `conflict_save` | `{ path, text, stamp }` | `ConflictCopyDto { path, bytes, sha256 }` | `E_READONLY` `E_INVALID_ARG`（stamp 非法 / 非 `.md` / 正文超限 / 重名耗尽）`E_PATH_ESCAPE` `E_RESERVED_PATH` `E_DISK_FULL` `E_IO` |
 | `vault_rename` | `{ from, to }` | `WriteDocDto { path, bytes, sha256 }` | `E_READONLY` `E_INVALID_ARG`（目标已存在 / 文件非 `.md` / 移入自身）`E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_DISK_FULL` `E_IO` |
 | `vault_list` | `{ path? }`（缺省为库根） | `DirEntryDto[] { name, path, kind: "dir"\|"file", bytes, modifiedMs }` | `E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_INVALID_ARG` `E_IO` |
 | `vault_scan` | 无 | `ScanDocDto[] { path, bytes, sha256, modifiedMs }` | `E_PATH_ESCAPE` `E_IO`（遇 I/O 错误整体失败，不静默跳过） |
+| `vault_scan_meta` | 无 | `ScanMetaDto[] { path, bytes, modifiedMs }`（只读元数据，不读正文、不算 SHA） | `E_PATH_ESCAPE` `E_IO`（遇 I/O 错误整体失败，不静默跳过） |
 | `vault_stat` | `{ path }` | `StatDto { path, bytes, sha256, modifiedMs }` | `E_PATH_ESCAPE` `E_RESERVED_PATH` `E_NOT_FOUND` `E_INVALID_ARG` `E_IO` |
 | `list_canvases` | 无 | `CanvasEntryDto[] { id, valid, reason?, path?, bytes?, modifiedMs? }`（见 §III canvas） | `E_IO` |
 | `media_save` | `{ sourcePath }`（绝对路径） | `MediaSaveDto { path, hash, kind: "image"\|"audio"\|"video"\|"doc", bytes, deduped }` | `E_READONLY` `E_MEDIA_TYPE` `E_MEDIA_TOO_LARGE` `E_INVALID_ARG` `E_DISK_FULL` `E_IO` |

@@ -11,6 +11,7 @@ export function createTauriVaultPort(client: IpcClient = ipcClient): VaultPort {
     identity: () => client.invoke('vault_identity'),
     constants: () => client.invoke('vault_constants'),
     scan: () => client.invoke('vault_scan'),
+    scanMeta: () => client.invoke('vault_scan_meta'),
     read: (path) => client.invoke('vault_read', { path }),
     write: (path, text, expectedSha = null) =>
       client.invoke('vault_write', { path, text, expectedSha }),

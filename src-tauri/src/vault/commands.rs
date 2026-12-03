@@ -9,6 +9,8 @@ mod backup;
 mod canvas;
 mod conflict;
 mod doc;
+#[cfg(test)]
+mod doc_read_many_tests;
 mod history;
 mod media;
 mod reading;

@@ -152,6 +152,8 @@ export function classificationNeedsReview(
   entry: BoardClassifyEntry,
   currentSha256: string,
 ): boolean {
+  // 启动扫描只拿元数据，SHA 未知时不把“空串”当成内容变化。
+  if (currentSha256 === '') return false;
   return entry.sha256 !== '' && entry.sha256 !== currentSha256;
 }
 

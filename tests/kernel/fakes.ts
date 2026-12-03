@@ -16,6 +16,7 @@ import type {
   ReadCanvasDto,
   ReadDocDto,
   ScanDocDto,
+  ScanMetaDto,
   StatDto,
   TrashResultDto,
   VaultConstantsDto,
@@ -127,6 +128,7 @@ export class FakeVaultPort implements VaultPort {
   identityCalls = 0;
   constantsCalls = 0;
   scanCalls = 0;
+  scanMetaCalls = 0;
 
   identityValue: VaultIdentityDto = {
     vaultId: 'vault-test',
@@ -177,6 +179,20 @@ export class FakeVaultPort implements VaultPort {
         path,
         bytes: byteLength(file.text),
         sha256: sha256(file.text),
+        modifiedMs: file.modifiedMs,
+      }))
+      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    return Promise.resolve(docs);
+  }
+
+  scanMeta(): Promise<ScanMetaDto[]> {
+    this.scanMetaCalls += 1;
+    const failure = this.failures.get('scan_meta');
+    if (failure) return Promise.reject(failure);
+    const docs: ScanMetaDto[] = [...this.files.entries()]
+      .map(([path, file]) => ({
+        path,
+        bytes: byteLength(file.text),
         modifiedMs: file.modifiedMs,
       }))
       .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));

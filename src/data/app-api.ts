@@ -66,6 +66,10 @@ export const docApi = Object.freeze({
   read(path: string): Promise<ReadDocDto> {
     return ipcClient.invoke('vault_read', { path });
   },
+  /** 单批最多 32 篇；任一篇失败整体 reject，顺序与 paths 一致。 */
+  readMany(paths: readonly string[]): Promise<ReadDocDto[]> {
+    return ipcClient.invoke('vault_read_many', { paths: [...paths] });
+  },
   stat(path: string): Promise<StatDto> {
     return ipcClient.invoke('vault_stat', { path });
   },

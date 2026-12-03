@@ -11,7 +11,7 @@
 import type {
   FileChangeDto,
   FileChangedDto,
-  ScanDocDto,
+  ScanMetaDto,
   VaultConstantsDto,
   VaultIdentityDto,
   WriteDocDto,
@@ -34,7 +34,7 @@ import {
 import type { Clock, EventPort, Unsubscribe, VaultPort } from './ports.ts';
 import { EXPECT_MISSING_SHA } from './ports.ts';
 import { createSlice, type Slice } from './store.ts';
-import { applyFileChanges, createIndex, type VaultIndexSnapshot } from './vault-index.ts';
+import { applyFileChanges, createIndex, createIndexFromMeta, type VaultIndexSnapshot } from './vault-index.ts';
 
 export type CoreStatus = 'idle' | 'starting' | 'ready' | 'failed' | 'disposed';
 
@@ -502,12 +502,12 @@ export function createEmberCore(options: EmberCoreOptions): EmberCore {
       return;
     }
 
-    let scans: ScanDocDto[];
+    let scans: ScanMetaDto[];
     try {
-      scans = await vault.scan();
+      scans = await vault.scanMeta();
     } catch (rejection) {
       fileChangeBuffer = null;
-      fail('vault_scan', rejection);
+      fail('vault_scan_meta', rejection);
       return;
     }
     if (isDisposed()) {
@@ -515,7 +515,7 @@ export function createEmberCore(options: EmberCoreOptions): EmberCore {
       return;
     }
 
-    indexSlice.set(createIndex(scans));
+    indexSlice.set(createIndexFromMeta(scans));
     const buffered = fileChangeBuffer;
     fileChangeBuffer = null;
     for (const payload of buffered ?? []) applyFileChanged(payload);

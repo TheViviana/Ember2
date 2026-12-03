@@ -177,6 +177,9 @@ export interface ScanDocDto {
   modifiedMs: number;
 }
 
+/** `vault_scan_meta`：只含元数据，不读正文；SHA 未知由前端用空串表示。 */
+export interface ScanMetaDto { path: string; bytes: number; modifiedMs: number; }
+
 /** 非法画布条目的固定原因（CR-20261116-02 §4.4.1，四值封闭）。 */
 export type CanvasEntryReason = 'bad_id' | 'symlink' | 'not_regular_file' | 'io_error';
 
@@ -227,9 +230,10 @@ export interface CanvasWriteRequest {
   backupV1?: boolean;
 }
 
-export interface VaultReadRequest {
-  path: string;
-}
+export interface VaultReadRequest { path: string; }
+
+/** `vault_read_many` 请求；单次最多 32 条，顺序与响应一致。 */
+export interface VaultReadManyRequest { paths: string[]; }
 
 export interface VaultRevealRequest {
   path: string;
@@ -300,13 +304,9 @@ export interface VaultListRequest {
   path?: string;
 }
 
-export interface VaultStatRequest {
-  path: string;
-}
+export interface VaultStatRequest { path: string; }
 
-export interface VaultMkdirRequest {
-  path: string;
-}
+export interface VaultMkdirRequest { path: string; }
 
 export interface VaultRemoveRequest {
   path: string;

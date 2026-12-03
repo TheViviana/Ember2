@@ -28,6 +28,7 @@ import type {
   ReadingSummaryDto,
   ReadingWriteDto,
   ScanDocDto,
+  ScanMetaDto,
   StatDto,
   TrashResultDto,
   VaultConstantsDto,
@@ -95,6 +96,11 @@ const samples = {
     sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
     modifiedMs: 1_763_000_000_000,
   } satisfies ScanDocDto,
+  ScanMetaDto: {
+    path: 'documents/note.md',
+    bytes: 24,
+    modifiedMs: 1_763_000_000_000,
+  } satisfies ScanMetaDto,
   TrashResultDto: {
     via: 'workbench',
     trashId: '01J8Z9K3Q7V5N2M4X6C8B0D1F2',
@@ -229,7 +235,7 @@ void test('Rust 快照与 TS 类型样本逐字段一致', () => {
 
 const COVERED = new Set(Object.keys(samples));
 
-/** 当前未覆盖的 `*Dto` struct 数量（43 个 struct - 已覆盖 12 个 Dto = 31）；只允许下调。 */
+/** 当前未覆盖的 `*Dto` struct 数量（53 个 struct - 已覆盖 22 个 = 31）；只允许下调。 */
 const UNCOVERED_BASELINE = 31;
 
 function rustFiles(dir: string): string[] {

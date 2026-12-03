@@ -5,8 +5,8 @@ use tauri::State;
 
 use crate::ipc::doc::{
     DirEntryDto, EntryKindDto, ImportConflictDto, ImportDocDto, ImportStatusDto, ReadDocDto,
-    ReplaceDocDto, ReplaceFailureDto, ReplaceItemDto, ReplaceStatusDto, ScanDocDto, StatDto,
-    WriteDocDto,
+    ReplaceDocDto, ReplaceFailureDto, ReplaceItemDto, ReplaceStatusDto, ScanDocDto, ScanMetaDto,
+    StatDto, WriteDocDto,
 };
 use crate::ipc::trash::TrashResultDto;
 use crate::ipc::{ErrorPayload, VaultConstantsDto, VaultError, VaultIdentityDto};
@@ -15,6 +15,31 @@ use crate::vault::{
 };
 
 use super::root_of;
+
+/// 单次 `vault_read_many` 的最大路径数；与前端分批大小保持一致。
+pub(super) const MAX_READ_MANY_PATHS: usize = 32;
+
+pub(super) fn validate_read_many_paths(count: usize) -> Result<(), ErrorPayload> {
+    if count > MAX_READ_MANY_PATHS {
+        return Err(ErrorPayload::new(
+            "E_INVALID_ARG",
+            format!("单次最多读取 {MAX_READ_MANY_PATHS} 篇文档，收到 {count} 篇"),
+        ));
+    }
+    Ok(())
+}
+
+/// 调用方负责持有 VaultState 读锁；任一篇失败则整批失败，不返回部分结果。
+pub(super) fn read_many_root(
+    root: &Path,
+    paths: &[String],
+) -> Result<Vec<ReadDocDto>, ErrorPayload> {
+    let mut docs = Vec::with_capacity(paths.len());
+    for path in paths {
+        docs.push(doc::read(root, path).map(ReadDocDto::from)?);
+    }
+    Ok(docs)
+}
 
 /// 登记「刚被自己删除/改名的路径」，监听线程据此压掉回环事件。
 /// 删除后 `resolve` 只做路径运算与 symlink 探测，不会重建任何文件。
@@ -44,6 +69,30 @@ pub fn vault_read(state: State<'_, VaultState>, path: String) -> Result<ReadDocD
     doc::read(root, &path)
         .map(ReadDocDto::from)
         .map_err(ErrorPayload::from)
+}
+
+/// 批量读正文：持有读锁到整批结束，保证全部条目来自同一库根。
+#[tauri::command]
+pub fn vault_read_many(
+    state: State<'_, VaultState>,
+    paths: Vec<String>,
+) -> Result<Vec<ReadDocDto>, ErrorPayload> {
+    let started = std::time::Instant::now();
+    let result = (|| -> Result<Vec<ReadDocDto>, ErrorPayload> {
+        validate_read_many_paths(paths.len())?;
+        let slot = state.read();
+        let root = root_of(&slot.session)?;
+        read_many_root(root, &paths)
+    })();
+    tracing::debug!(
+        target: "ipc",
+        command = "vault_read_many",
+        paths = paths.len(),
+        ok = result.is_ok(),
+        elapsed_ms = started.elapsed().as_millis() as u64,
+        "vault_read_many finished"
+    );
+    result
 }
 
 /// `vault_write` 的会话级实现：覆盖前把旧内容快照进 history（CR-20261119-21）。
@@ -264,6 +313,16 @@ pub fn vault_scan(state: State<'_, VaultState>) -> Result<Vec<ScanDocDto>, Error
         .map_err(ErrorPayload::from)
 }
 
+/// 只读元数据的启动扫描：不读正文、不计算 SHA，供前端快速建立初始索引。
+#[tauri::command]
+pub fn vault_scan_meta(state: State<'_, VaultState>) -> Result<Vec<ScanMetaDto>, ErrorPayload> {
+    let slot = state.read();
+    let root = root_of(&slot.session)?;
+    scan::scan_meta(root)
+        .map(|docs| docs.into_iter().map(ScanMetaDto::from).collect())
+        .map_err(ErrorPayload::from)
+}
+
 #[tauri::command]
 pub fn vault_stat(state: State<'_, VaultState>, path: String) -> Result<StatDto, ErrorPayload> {
     let slot = state.read();
@@ -425,6 +484,16 @@ impl From<scan::ScanDoc> for ScanDocDto {
             path: value.path,
             bytes: value.bytes,
             sha256: value.sha256,
+            modified_ms: value.modified_ms,
+        }
+    }
+}
+
+impl From<scan::ScanMeta> for ScanMetaDto {
+    fn from(value: scan::ScanMeta) -> Self {
+        Self {
+            path: value.path,
+            bytes: value.bytes,
             modified_ms: value.modified_ms,
         }
     }

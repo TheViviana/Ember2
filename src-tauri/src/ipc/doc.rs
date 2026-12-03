@@ -118,6 +118,15 @@ pub struct ScanDocDto {
     pub modified_ms: u64,
 }
 
+/// `vault_scan_meta` 的单项：只含元数据，不读正文；SHA 未知由前端用空串表示。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanMetaDto {
+    pub path: String,
+    pub bytes: u64,
+    pub modified_ms: u64,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

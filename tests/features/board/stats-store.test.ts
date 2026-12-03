@@ -115,6 +115,42 @@ void test('缓存损坏或缺失时静默重读', async () => {
   assert.equal(result.stats[0]?.title, 'd1');
 });
 
+void test('启动 SHA 未知：按 bytes + modifiedMs 命中缓存，元数据变化重读', async () => {
+  const storage = memoryStorage();
+  let calls = 0;
+  const read: BoardStatsReader = (path) => {
+    calls += 1;
+    return Promise.resolve({ sha256: shaOf(path), text: '正文' });
+  };
+  const unknownSha = [target(1, { sha256: '' })];
+
+  const first = await buildBoardStats({
+    docs: unknownSha,
+    read,
+    storage,
+    vaultId: 'v',
+  });
+  assert.equal(calls, 1);
+  assert.equal(first.stats[0]?.sha256, shaOf('d1.md'));
+
+  const second = await buildBoardStats({
+    docs: unknownSha,
+    read,
+    storage,
+    vaultId: 'v',
+  });
+  assert.equal(calls, 1, 'SHA 未知但元数据一致应命中缓存');
+  assert.equal(second.stats[0]?.sha256, shaOf('d1.md'));
+
+  await buildBoardStats({
+    docs: [target(1, { sha256: '', modifiedMs: 9999 })],
+    read,
+    storage,
+    vaultId: 'v',
+  });
+  assert.equal(calls, 2, '元数据变化必须重读');
+});
+
 void test('超过 1 MiB 的文档不读取正文，只计入总数并标记跳过', async () => {
   const docs = [target(1, { bytes: MAX_STAT_BYTES + 1 })];
   let called = false;

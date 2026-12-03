@@ -71,6 +71,7 @@ import type {
   ReadingWriteRequest,
   ReplaceDocDto,
   ScanDocDto,
+  ScanMetaDto,
   StatDto,
   TrashCleanupDto,
   TrashCleanupRequest,
@@ -82,6 +83,7 @@ import type {
   VaultImportRequest,
   VaultListRequest,
   VaultReadRequest,
+  VaultReadManyRequest,
   VaultRevealRequest,
   VaultMkdirRequest,
   VaultRemoveRequest,
@@ -122,6 +124,7 @@ export interface IpcCommandMap {
   vault_identity: { args: undefined; result: VaultIdentityDto };
   vault_constants: { args: undefined; result: VaultConstantsDto };
   vault_read: { args: VaultReadRequest; result: ReadDocDto };
+  vault_read_many: { args: VaultReadManyRequest; result: ReadDocDto[] };
   vault_reveal: { args: VaultRevealRequest; result: null };
   vault_write: { args: VaultWriteRequest; result: WriteDocDto };
   conflict_save: { args: ConflictSaveRequest; result: ConflictCopyDto };
@@ -130,6 +133,7 @@ export interface IpcCommandMap {
   vault_rename: { args: VaultRenameRequest; result: WriteDocDto };
   vault_list: { args: VaultListRequest; result: DirEntryDto[] };
   vault_scan: { args: undefined; result: ScanDocDto[] };
+  vault_scan_meta: { args: undefined; result: ScanMetaDto[] };
   vault_stat: { args: VaultStatRequest; result: StatDto };
   list_canvases: { args: undefined; result: CanvasEntryDto[] };
   canvas_read: { args: CanvasReadRequest; result: ReadCanvasDto };

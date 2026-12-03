@@ -2,7 +2,8 @@
  * CR-20261123-69 / S1：T1 正文统计构建器。
  *
  * - 并发 4（可注入），AbortSignal 取消；
- * - 缓存 `ember2:board:stats:v1:<vaultId>`，键 = path，值带 sha256，只存聚合不含正文；
+ * - 缓存 `ember2:board:stats:v1:<vaultId>`，键 = path，值带 sha256 / bytes / modifiedMs；
+ *   只存聚合不含正文；key 保留历史前缀，schema 版本由 version 字段判定；
  * - 超过 1 MiB 的文档不读取正文，计入总数但字数 / 标签为空（v2 §2.1 规则 2）；
  * - 单篇读取失败不阻断整批，失败项单独返回供 UI 提示。
  *
@@ -16,7 +17,8 @@ import {
 } from './model.ts';
 
 export const BOARD_STATS_STORAGE_PREFIX = 'ember2:board:stats:v1:';
-export const BOARD_STATS_SCHEMA_VERSION = 1;
+/** v2 增加 bytes / modifiedMs，用于启动索引 SHA 未知时的缓存命中判断。 */
+export const BOARD_STATS_SCHEMA_VERSION = 2;
 export const BOARD_STATS_CONCURRENCY = 4;
 
 const MAX_CONCURRENCY = 16;
@@ -49,6 +51,8 @@ export interface StatsStorage {
 /** 缓存只保存正文派生的聚合值；bytes / modifiedMs 每次从索引重新取。 */
 export interface BoardStatsCacheEntry {
   readonly sha256: string;
+  readonly bytes: number;
+  readonly modifiedMs: number;
   readonly title: string;
   readonly tags: readonly string[];
   readonly wordCount: number;
@@ -93,9 +97,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parseCacheEntry(value: unknown): BoardStatsCacheEntry | null {
   if (!isRecord(value)) return null;
-  const { sha256, title, wordCount, skipped, createdMs } = value;
+  const { sha256, bytes, modifiedMs, title, wordCount, skipped, createdMs } = value;
   const tags = value['tags'];
   if (typeof sha256 !== 'string' || typeof title !== 'string') return null;
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes)) return null;
+  if (typeof modifiedMs !== 'number' || !Number.isFinite(modifiedMs)) return null;
   if (typeof wordCount !== 'number' || !Number.isFinite(wordCount)) return null;
   if (typeof skipped !== 'boolean') return null;
   if (createdMs !== null && (typeof createdMs !== 'number' || !Number.isFinite(createdMs))) {
@@ -104,6 +110,8 @@ function parseCacheEntry(value: unknown): BoardStatsCacheEntry | null {
   if (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string')) return null;
   return Object.freeze({
     sha256,
+    bytes,
+    modifiedMs,
     title,
     tags: Object.freeze(tags.filter((tag): tag is string => typeof tag === 'string')),
     wordCount,
@@ -174,12 +182,35 @@ function statFromCache(target: BoardStatsTarget, entry: BoardStatsCacheEntry): B
 function cacheEntryOf(stat: BoardDocStat): BoardStatsCacheEntry {
   return Object.freeze({
     sha256: stat.sha256,
+    bytes: stat.bytes,
+    modifiedMs: stat.modifiedMs,
     title: stat.title,
     tags: stat.tags,
     wordCount: stat.wordCount,
     skipped: stat.skipped,
     createdMs: stat.createdMs,
   });
+}
+
+/**
+ * 指纹命中：显式三分支。
+ * - 两边 SHA 都非空：按 SHA；
+ * - 任一为空：按 bytes + modifiedMs；
+ * - 元数据也不可用：未命中。
+ */
+export function statMatchesDoc(
+  left: { readonly sha256: string; readonly bytes: number; readonly modifiedMs: number },
+  right: { readonly sha256: string; readonly bytes: number; readonly modifiedMs: number },
+): boolean {
+  if (left.sha256 !== '' && right.sha256 !== '') return left.sha256 === right.sha256;
+  if (Number.isFinite(left.bytes) && Number.isFinite(left.modifiedMs)) {
+    return left.bytes === right.bytes && left.modifiedMs === right.modifiedMs;
+  }
+  return false;
+}
+
+function cacheMatches(target: BoardStatsTarget, entry: BoardStatsCacheEntry): boolean {
+  return statMatchesDoc(entry, target);
 }
 
 function isAbortError(error: unknown): boolean {
@@ -245,7 +276,7 @@ export async function buildBoardStats(
       if (target === undefined) return;
 
       const cached = cache.get(target.path);
-      if (cached !== undefined && cached.sha256 === target.sha256) {
+      if (cached !== undefined && cacheMatches(target, cached)) {
         slots[index] = statFromCache(target, cached);
         done += 1;
         fromCache += 1;

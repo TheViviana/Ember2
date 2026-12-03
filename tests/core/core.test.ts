@@ -164,7 +164,8 @@ void test('start：并发与重复调用复用同一次启动', async () => {
   assert.equal(core.getSnapshot().status, 'ready');
   assert.equal(vault.identityCalls, 1);
   assert.equal(vault.constantsCalls, 1);
-  assert.equal(vault.scanCalls, 1);
+  assert.equal(vault.scanMetaCalls, 1);
+  assert.equal(vault.scanCalls, 0);
 });
 
 void test('watch-error：订阅后转发 core:error，dispose 后退订且不再接收', async () => {
@@ -373,8 +374,10 @@ void test('writeDocText：未打开文档写入成功，索引 sha 前进到落�
   await core.start();
   const before = core.getIndex().docs.get('a.md');
   assert.ok(before);
+  // scan_meta 后索引 SHA 为空；条件写必须用磁盘真实 SHA，空串会被当作 create-only。
+  const baseSha = (await vault.stat('a.md')).sha256;
 
-  const result = await core.writeDocText('a.md', 'v1', before.sha256);
+  const result = await core.writeDocText('a.md', 'v1', baseSha);
 
   assert.equal(result.ok, true);
   assert.equal(result.ok ? result.write.path : null, 'a.md');
@@ -383,7 +386,7 @@ void test('writeDocText：未打开文档写入成功，索引 sha 前进到落�
   assert.equal(after?.sha256, result.ok ? result.write.sha256 : undefined);
   assert.equal(vault.files.get('a.md')?.text, 'v1');
   assert.equal(vault.writeCalls.length, 1);
-  assert.equal(vault.writeCalls[0]?.expectedSha, before.sha256);
+  assert.equal(vault.writeCalls[0]?.expectedSha, baseSha);
 });
 
 void test('writeDocText：打开且 clean 的文档重读，订阅者收到新正文且 dirty 保持 false', async () => {
@@ -471,9 +474,11 @@ void test('writeDocText：非冲突写错误返回 io，不抛错', async () => 
     new EmberIpcError('vault_write', 'E_DISK_FULL', 'disk full', 'E_DISK_FULL'),
   );
   await core.start();
-  const baseSha = core.getIndex().docs.get('a.md')?.sha256;
+  await core.openDoc('a.md');
+  const baseSha = core.getDocument('a.md')?.baseSha;
+  assert.ok(baseSha !== undefined && baseSha !== '');
 
-  const result = await core.writeDocText('a.md', 'v1', baseSha as string);
+  const result = await core.writeDocText('a.md', 'v1', baseSha);
 
   assert.equal(result.ok, false);
   if (!result.ok && result.reason !== 'dirty') {

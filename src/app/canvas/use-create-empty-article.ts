@@ -15,6 +15,7 @@ import {
 import type { CanvasEngine } from './engine.ts';
 import { useEmberStore } from '../stores/ember-store';
 import { pushNotice } from '../stores/notice-store';
+import { docApi } from '../../data/app-api';
 
 export interface CreateEmptyArticleDeps {
   readonly sessionRef: { readonly current: { readonly engine: CanvasEngine } | null };
@@ -73,10 +74,15 @@ export async function createAiAnswerArticle(text: string): Promise<string | null
   const rel = await createUniqueArticle('AI 回答');
   if (rel === null) return null;
   const store = useEmberStore.getState();
-  const sha256 = store.index.docs.get(rel)?.sha256;
-  if (sha256 === undefined) {
-    pushNotice('文章已创建，但读取版本信息失败', 'error');
-    return null;
+  let sha256 = store.index.docs.get(rel)?.sha256;
+  // 空串是“未知”：不能直接作为 expectedSha（'' 还表示“期望文件不存在”）。
+  if (sha256 === undefined || sha256 === '') {
+    try {
+      sha256 = (await docApi.stat(rel)).sha256;
+    } catch {
+      pushNotice('文章已创建，但读取版本信息失败', 'error');
+      return null;
+    }
   }
   const written = await store.writeDocText(rel, text, sha256);
   if (!written.ok) {

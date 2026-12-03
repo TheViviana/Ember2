@@ -10,6 +10,7 @@ import type {
   FileChangedDto,
   ReadDocDto,
   ScanDocDto,
+  ScanMetaDto,
   StatDto,
   TrashResultDto,
   VaultConstantsDto,
@@ -30,6 +31,8 @@ export interface VaultPort {
   constants(): Promise<VaultConstantsDto>;
   /** 全量扫描 .md，返回相对库根的正斜杠路径。 */
   scan(): Promise<ScanDocDto[]>;
+  /** 只读元数据扫描：不读正文、不算 SHA，用于快速启动。 */
+  scanMeta(): Promise<ScanMetaDto[]>;
   read(path: string): Promise<ReadDocDto>;
   write(path: string, text: string, expectedSha?: string | null): Promise<WriteDocDto>;
   /** 冲突发生时把本地草稿另存到 `.workbench/conflicts/`（create-only）。 */
