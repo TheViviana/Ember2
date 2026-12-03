@@ -305,11 +305,13 @@ pub async fn recall_search(
         search_from_disk(&index_dir, &recall, query, limit)
     })
     .await
-    .map_err(|error| {
-        ErrorPayload::from(VaultError::RecallCorrupt(format!(
-            "检索阻塞任务未能执行：{error}"
-        )))
-    })?
+    .map_err(recall_join_error)?
+}
+
+fn recall_join_error(error: impl std::fmt::Display) -> ErrorPayload {
+    ErrorPayload::from(VaultError::Io(std::io::Error::other(format!(
+        "检索阻塞任务未能执行：{error}"
+    ))))
 }
 
 /// 从磁盘加载索引并执行检索。抽成独立函数便于计数与注入测试，不改变 IPC 边界。

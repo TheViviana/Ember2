@@ -314,6 +314,34 @@ mod ipc_thread_tests {
 }
 
 #[test]
+fn recall_join_error_maps_to_e_io() {
+    // 仅验证映射函数对合成错误的处理；真实 JoinError 的端到端注入不在本用例范围。
+    let error = recall_join_error("synthetic join failure");
+    assert_eq!(error.code, "E_IO");
+    assert_ne!(error.code, "E_RECALL_CORRUPT");
+    assert!(error.message.contains("检索阻塞任务未能执行"));
+    assert!(error.message.contains("synthetic join failure"));
+}
+
+#[test]
+fn search_loaded_engine_or_dim_mismatch_stays_recall_corrupt() {
+    for mismatch in ["engine", "dim"] {
+        let mut loaded = loaded_index();
+        if mismatch == "engine" {
+            loaded.manifest.engine = "other-engine".to_string();
+        } else {
+            loaded.manifest.dim += 1;
+        }
+        let recall = RecallState::new();
+
+        let error = search_loaded(loaded, &recall, "查询".to_string(), Some(12))
+            .expect_err("引擎/维度不匹配仍必须按索引损坏处理");
+        assert_eq!(error.code, "E_RECALL_CORRUPT", "{mismatch}");
+        assert!(error.message.contains("索引引擎与当前模型不一致"));
+    }
+}
+
+#[test]
 fn snippet_collapses_whitespace_and_truncates_by_char() {
     assert_eq!(snippet("  甲\n\n\t乙   丙  "), "甲 乙 丙");
     let text = "汉".repeat(300);

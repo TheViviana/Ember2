@@ -100,6 +100,7 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 - errno：`EACCES(13)` / `EROFS(30)` 在写路径映射为 `E_READONLY`，同时点亮进程内 `FilesystemReadonly` 闩锁（`vaultIdentity.readonlyReason` 变为 `filesystemReadonly`，进程内不解除、重启复位）；读路径仍按 `E_IO` 上报。
 - `ENOSPC(28)` → `E_DISK_FULL`（可恢复，前端提示清理空间）；其余 errno → `E_IO`。
 - macOS TCC / 权限拒绝以底层 errno 呈现：命中上述 EACCES/EROFS 的走只读映射，其余按 `E_IO` 上报，不伪造错误码。
+- `spawn_blocking` 的 JoinError 表示阻塞任务未成功完成（含 panic / 取消等），不表示索引内容损坏；本组命令统一复用 `E_IO`，`message` 保留“〈命令〉阻塞任务未能执行：〈JoinError〉”上下文。
 - 错误码与 `message` 均通过 Serde 原样透传；P1 共享载荷不新增 `code` 之外的机器可读字段。画布扩展字段只存在于 `CanvasErrorPayload`，不适用时**键不出现**（不是 `null`）：`currentSha` 仅 `E_CONFLICT` 且磁盘存在版本时出现，缺失表示目标不存在；`cause` 仅 `E_BACKUP_FAILED` 出现，取值 `EACCES` / `ENOSPC` / `E_IO`。core 在边界把缺失键归一为 `null`（`EmberIpcError.currentSha` / `cause`），前端只读归一后的字段。
 - `E_CLOSING` / `E_FLUSH_TIMEOUT` 由 core 产生，Rust 永不返回，**不进** `IPC_ERROR_CODES`（该数组只列 Rust 契约码）。
 - history 命令不引入新错误码：`docId` 非 ULID / `version` 格式错 / `history_restore` 的 path↔docId 不一致 / `expectedSha` 与当前文件不符 → `E_INVALID_ARG`；版本或目标文件不存在 → `E_NOT_FOUND`；恢复写入遇只读 / 越界 / 保留名 / 磁盘满 / I/O → 复用对应既有码（与 `vault_write` 一致）。
@@ -181,7 +182,7 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 | `recall_status` | 无 | `RecallStatusDto { state, engine, dim, docsTotal, docsIndexed, staleDocs, builtAtMs, progress, error, modelAvailable, rebuildRequired }` | `E_NOT_FOUND` `E_IO` |
 | `recall_build` | 无 | `RecallBuildDto { started, reason }` | `E_NOT_FOUND` |
 | `recall_cancel` | 无 | `null` | 无 |
-| `recall_search` | `{ query, limit? }` | `RecallSearchDto { results, tookMs, engine }`（`results` 为 `RecallEvidenceDto[] { chunkId, docPath, title, heading, snippet, score }`） | `E_NOT_FOUND` `E_RECALL_NOT_INDEXED` `E_RECALL_CORRUPT` |
+| `recall_search` | `{ query, limit? }` | `RecallSearchDto { results, tookMs, engine }`（`results` 为 `RecallEvidenceDto[] { chunkId, docPath, title, heading, snippet, score }`） | `E_NOT_FOUND` `E_RECALL_NOT_INDEXED` `E_RECALL_CORRUPT` `E_IO` |
 | `recall_engine` | 无 | `RecallEngineDto { engine, dim, modelAvailable }` | 无 |
 
 ### history（CR-20261119-21 已注册 5 条；作用于当前库）
