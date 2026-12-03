@@ -1,3 +1,5 @@
+[![OctoCounts](https://api.octocounts.com/badge/TheViviana/Ember2/branch/main)](https://octocounts.com/github/TheViviana/Ember2/tree/main)
+
 # Ember
 
 本地优先、以画布为中心的 Markdown 笔记应用。基于 Tauri 2 + Rust + React 19 + TypeScript，知识库以明文 `.md` 保存在本机，画布用于把文档、媒体与 AI 步骤组织成可复用流程。
