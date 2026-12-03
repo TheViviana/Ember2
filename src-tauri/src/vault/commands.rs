@@ -14,6 +14,9 @@ mod doc_read_many_tests;
 mod doc_scan;
 #[cfg(test)]
 mod doc_scan_tests;
+mod doc_write;
+#[cfg(test)]
+mod doc_write_tests;
 mod history;
 mod media;
 mod reading;
@@ -24,6 +27,7 @@ pub use canvas::*;
 pub use conflict::*;
 pub use doc::*;
 pub use doc_scan::*;
+pub use doc_write::*;
 pub use history::*;
 pub use media::*;
 pub use reading::*;

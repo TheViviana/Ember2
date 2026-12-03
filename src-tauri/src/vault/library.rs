@@ -532,7 +532,7 @@ mod tests {
             session: Session {
                 root: vault.path().to_path_buf(),
                 identity: Some(identity),
-                gate: WriteGate::new(None),
+                gate: std::sync::Arc::new(WriteGate::new(None)),
                 failure: None,
                 writes: watch::WriteJournal::default(),
             },

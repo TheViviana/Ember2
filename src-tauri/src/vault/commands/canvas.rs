@@ -156,6 +156,7 @@ pub fn canvas_write(
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::sync::Arc;
 
     use tempfile::tempdir;
 
@@ -167,7 +168,7 @@ mod tests {
         Session {
             root: root.to_path_buf(),
             identity: None,
-            gate: WriteGate::new(None),
+            gate: Arc::new(WriteGate::new(None)),
             failure: None,
             writes: WriteJournal::default(),
         }
@@ -325,6 +326,8 @@ mod tests {
 
 #[cfg(test)]
 mod canvas_rename_tests {
+    use std::sync::Arc;
+
     use super::*;
     use crate::vault::gate::WriteGate;
     use crate::vault::watch::WriteJournal;
@@ -333,7 +336,7 @@ mod canvas_rename_tests {
         Session {
             root: root.to_path_buf(),
             identity: None,
-            gate: WriteGate::new(None),
+            gate: Arc::new(WriteGate::new(None)),
             failure: None,
             writes: WriteJournal::default(),
         }

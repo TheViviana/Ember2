@@ -57,7 +57,7 @@ pub(crate) fn open_dir_for_times(path: &std::path::Path) -> std::io::Result<std:
 }
 
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::sync::{Arc, Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -80,7 +80,7 @@ pub struct Slot {
 pub struct Session {
     pub root: PathBuf,
     pub identity: Option<identity::VaultIdentity>,
-    pub gate: gate::WriteGate,
+    pub gate: Arc<gate::WriteGate>,
     pub failure: Option<ErrorPayload>,
     /// 自写登记表：监听线程据此压掉自己的写入回环。
     pub writes: watch::WriteJournal,
@@ -198,7 +198,7 @@ pub(crate) fn build_slot(app: &AppHandle, root: PathBuf) -> Slot {
         session: Session {
             root,
             identity: Some(identity),
-            gate,
+            gate: Arc::new(gate),
             failure,
             writes,
         },
@@ -214,7 +214,7 @@ fn failed_slot(root: PathBuf, writes: watch::WriteJournal, failure: ErrorPayload
         session: Session {
             root,
             identity: None,
-            gate: gate::WriteGate::new(None),
+            gate: Arc::new(gate::WriteGate::new(None)),
             failure: Some(failure),
             writes,
         },
@@ -295,7 +295,7 @@ pub(crate) fn test_state(root: PathBuf, gate: gate::WriteGate) -> VaultState {
             session: Session {
                 root: root.clone(),
                 identity: Some(identity),
-                gate,
+                gate: Arc::new(gate),
                 failure: None,
                 writes: watch::WriteJournal::default(),
             },

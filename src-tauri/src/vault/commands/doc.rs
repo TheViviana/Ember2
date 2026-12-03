@@ -11,7 +11,7 @@ use crate::ipc::doc::{
 use crate::ipc::trash::TrashResultDto;
 use crate::ipc::{ErrorPayload, VaultConstantsDto, VaultError, VaultIdentityDto};
 use crate::vault::{
-    constants, doc, history, identity_dto, import, paths, replace, scan, trash, Session, VaultState,
+    constants, doc, identity_dto, import, paths, replace, scan, trash, Session, VaultState,
 };
 
 use super::root_of;
@@ -95,32 +95,6 @@ pub fn vault_read_many(
     result
 }
 
-/// `vault_write` 的会话级实现：覆盖前把旧内容快照进 history（CR-20261119-21）。
-fn vault_write_inner(
-    session: &Session,
-    path: &str,
-    text: &str,
-    expected_sha: Option<&str>,
-) -> Result<WriteDocDto, ErrorPayload> {
-    let root = root_of(session)?;
-    snapshot_current(session, root, path);
-    let written =
-        doc::write(&session.gate, root, path, text, expected_sha).map_err(ErrorPayload::from)?;
-    session.writes.note_write(&written.path, &written.sha256);
-    Ok(WriteDocDto::from(written))
-}
-
-#[tauri::command]
-pub fn vault_write(
-    state: State<'_, VaultState>,
-    path: String,
-    text: String,
-    expected_sha: Option<String>,
-) -> Result<WriteDocDto, ErrorPayload> {
-    let slot = state.read();
-    vault_write_inner(&slot.session, &path, &text, expected_sha.as_deref())
-}
-
 #[tauri::command]
 pub fn vault_replace(
     state: State<'_, VaultState>,
@@ -168,41 +142,6 @@ pub fn vault_import(
         session.writes.note_write(&written.path, &written.sha256);
     }
     Ok(ImportDocDto::from(outcome))
-}
-
-/// 覆盖前快照旧内容（best-effort，CR-20261119-21 §3.2）：
-/// 目标新建（NotFound）→ 无旧版本，跳过；docId 缺失 / 非 ULID → 跳过；
-/// 快照失败仅记日志——不闩锁全库、不阻塞主写入（红线⑧：日志含上下文，非静默吞错）。
-fn snapshot_current(session: &Session, root: &Path, path: &str) {
-    if session.gate.readonly_reason().is_some() {
-        return;
-    }
-    let current = match doc::read(root, path) {
-        Ok(value) => value,
-        Err(VaultError::NotFound) => return,
-        Err(error) => {
-            let payload = ErrorPayload::from(error);
-            tracing::warn!(
-                target: "vault::history",
-                "旧内容读取失败，跳过快照：{path}：{} {}",
-                payload.code,
-                payload.message
-            );
-            return;
-        }
-    };
-    let Some(doc_id) = history::extract_doc_id(&current.text) else {
-        return;
-    };
-    if let Err(error) = history::snapshot(&session.gate, root, &doc_id, &current.text) {
-        let payload = ErrorPayload::from(error);
-        tracing::warn!(
-            target: "vault::history",
-            "快照失败（不阻塞写入）：docId={doc_id} path={path}：{} {}",
-            payload.code,
-            payload.message
-        );
-    }
 }
 
 #[tauri::command]
