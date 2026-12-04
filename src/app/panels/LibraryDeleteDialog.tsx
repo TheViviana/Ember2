@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { LibraryItemKind } from '../../features/knowledge/library-model.ts';
+import type { LibraryItemKind } from '../../features/knowledge/public.ts';
 import { DeleteConfirmDialog } from './media/DeleteConfirmDialog.tsx';
 
 export interface LibraryDeleteDialogTarget {

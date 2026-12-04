@@ -6,7 +6,7 @@
  */
 import { useRef } from 'react';
 import { mediaFileName, mediaUrlForPath } from '../../canvas/node-layout.ts';
-import type { DocViewerTarget } from '../../../features/media/doc-viewer-reducer.ts';
+import type { DocViewerTarget } from '../../../features/media/public.ts';
 import { useModalFocus } from '../../../ui/use-modal-focus.ts';
 import styles from '../media-library.module.css';
 

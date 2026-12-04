@@ -5,8 +5,7 @@
  */
 import type { CanvasCommand } from '#canvas-format';
 import { isPlaceholderMediaLabel } from '../../core/media-kind.ts';
-import { readingFormatForPath } from '../../features/media/reading-record.ts';
-import { mediaDisplayTitle } from '../../features/media/media-display-title.ts';
+import { mediaDisplayTitle, readingFormatForPath } from '../../features/media/public.ts';
 import { createAddMediaNodeCommand, createUpdateLabelCommand } from './canvas-interactions.ts';
 import type { CanvasEngine } from './engine.ts';
 

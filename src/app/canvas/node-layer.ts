@@ -17,7 +17,7 @@ import {
   NODE_WIDTH,
   type CanvasNodeView,
 } from './node-layout.ts';
-import { mediaLoadErrorMessage } from '../../features/media/media-playback.ts';
+import { mediaLoadErrorMessage } from '../../features/media/public.ts';
 import type { CanvasAiOutput, CanvasNodeType } from '#canvas-format';
 import { createRouteNodeCard, type RouteNodeCard } from './route-node-card.ts';
 import { createFetchNodeCard, type FetchNodeCard, type FetchNodeCardClassNames } from './fetch-node-card.ts';

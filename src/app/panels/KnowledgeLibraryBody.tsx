@@ -17,12 +17,12 @@ import { useLibraryDataStore } from '../stores/library-data-store.ts';
 import { useKnowledgeDrawerStore } from '../stores/knowledge-drawer-store.ts';
 import { useFavoritesStore } from '../stores/knowledge-favorites-store.ts';
 import { moveDocToFolder } from './knowledge-move.ts';
-import { formatTime } from '../../features/media/media-format.ts';
+import { formatTime } from '../../features/media/public.ts';
 import {
   buildLibraryItems, countByKind, filterLibrary, groupLibraryItems,
   LIBRARY_FILTER_LABELS, LIBRARY_FILTERS, LIBRARY_KIND_LABELS, searchLibrary,
   type LibraryFilter, type LibraryItem, type LibraryItemKind,
-} from '../../features/knowledge/library-model.ts';
+} from '../../features/knowledge/public.ts';
 import { mediaUrlForPath } from '../canvas/node-layout.ts';
 import { openMediaReader } from '../canvas/open-media-reader.ts';
 import { MediaImagePreview } from './media/MediaImagePreview.tsx';

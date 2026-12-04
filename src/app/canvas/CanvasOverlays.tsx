@@ -30,7 +30,7 @@ import type { CanvasMediaMenu } from './use-canvas-media-menu.ts';
 import { PromptEditorWindow } from './PromptEditorWindow.tsx';
 import { SplitRerunConfirmDialog } from './SplitRerunConfirmDialog.tsx';
 import { DocViewerOverlay } from '../panels/media/DocViewerOverlay.tsx';
-import type { DocViewerAction, DocViewerState } from '../../features/media/doc-viewer-reducer.ts';
+import type { DocViewerAction, DocViewerState } from '../../features/media/public.ts';
 import type { SplitConfirmState } from './use-canvas-ai-runs.ts';
 import type { RetryBlockConfirm } from './split-rerun-confirm.ts';
 import type { TreeNode } from '../tree/build-tree.ts';

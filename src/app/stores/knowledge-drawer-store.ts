@@ -4,7 +4,7 @@
  * 抽屉是单例：热区悬停或设置页请求都能打开它；分类由侧栏 / 抽屉内 tab 共享。
  */
 import { create } from 'zustand';
-import type { LibraryFilter } from '../../features/knowledge/library-model.ts';
+import type { LibraryFilter } from '../../features/knowledge/public.ts';
 
 export interface KnowledgeDrawerState {
   readonly open: boolean;

@@ -9,9 +9,9 @@ import { openMediaFiles } from '../../../data/dialog.ts';
 import {
   baseFileName,
   initialReadingRecord,
+  mapMediaErrorCode,
   readingFormatForPath,
-} from '../../../features/media/reading-record.ts';
-import { mapMediaErrorCode } from '../../../features/media/media-errors.ts';
+} from '../../../features/media/public.ts';
 import { backfillEpubTitle } from '../../../features/reading/epub-title-backfill.ts';
 
 export interface MediaImportResult {
