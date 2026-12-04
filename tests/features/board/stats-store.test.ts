@@ -263,12 +263,14 @@ void test('board 注入真实 docApi.read：完整 DTO 的 sha256/text 行为不
       requests.push({ command, args });
       const path = (args as { path: string }).path;
       if (path === 'missing.md') {
-        return Promise.reject({ code: 'E_NOT_FOUND', message: '目标不存在' }) as Promise<T>;
+        // 模拟 Tauri 原始 { code, message } 拒绝负载，验证非 Error 对象的错误归一化。
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+        return Promise.reject<T>({ code: 'E_NOT_FOUND', message: '目标不存在' });
       }
       return structuredClone(payloads[path]) as T;
     },
   });
-  context.mock.method(ipcClient, 'invoke', client.invoke);
+  context.mock.method(ipcClient, 'invoke', client.invoke.bind(client));
   // 直接使用 AppShell 注入的同一个 docApi.read，不重写适配逻辑。
   const readDoc = docApi.read;
   const result = await buildBoardStats({ docs, read: readDoc, concurrency: 2 });
