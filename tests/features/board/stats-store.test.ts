@@ -258,15 +258,18 @@ void test('board 注入真实 docApi.read：完整 DTO 的 sha256/text 行为不
       modifiedMs: 1002,
     },
   };
+  // 手写 thenable：保留原始对象拒绝载荷，同时避开 Promise.reject 的 Error 类型约束。
+  const rejectMissing = <T,>(): Promise<T> => ({
+    then: (_resolve, reject) => {
+      reject?.({ code: 'E_NOT_FOUND', message: '目标不存在' });
+    },
+  }) as Promise<T>;
   const client = createIpcClient({
     invoke: async <T,>(command: string, args?: unknown): Promise<T> => {
       requests.push({ command, args });
       const path = (args as { path: string }).path;
-      if (path === 'missing.md') {
-        // 模拟 Tauri 原始 { code, message } 拒绝负载，验证非 Error 对象的错误归一化。
-        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-        return Promise.reject<T>({ code: 'E_NOT_FOUND', message: '目标不存在' });
-      }
+      // 模拟 Tauri 原始 { code, message } 拒绝负载，验证非 Error 对象的错误归一化。
+      if (path === 'missing.md') return rejectMissing<T>();
       return structuredClone(payloads[path]) as T;
     },
   });
