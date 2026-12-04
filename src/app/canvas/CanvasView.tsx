@@ -72,6 +72,7 @@ import {
   mediaKindFromLibraryPath,
 } from '../dnd/finder-paths.ts';
 import { aiApi, docApi, mediaApi } from '../../data/app-api.ts';
+import { useCanvasMediaMenu } from './use-canvas-media-menu.ts';
 import { addMediaNodeWithDisplayTitle } from './media-node-labels.ts';
 import type { DragDropDropEvent } from '../../data/drag-drop-port';
 import { useDocSessionStore } from '../stores/doc-session-store';
@@ -81,7 +82,6 @@ import { useTreeStore } from '../stores/tree-store.ts';
 import { useEditorModeRequestStore } from '../stores/editor-mode-requests.ts';
 import { useTranslateStore } from '../translate/translate-store.ts';
 import { buildTree } from '../tree/build-tree.ts';
-import { buildMediaMenuTree } from './media-menu-tree.ts';
 import { useCanvasChainRun } from './use-canvas-chain-run.ts';
 import { buildAiNodePromptPreview, type AiPromptPreview } from './prompt-preview.ts';
 import { CanvasOverlays } from './CanvasOverlays.tsx';
@@ -95,7 +95,6 @@ import type {
 import { useCanvasAiRuns } from './use-canvas-ai-runs.ts';
 import { useAiRunAnnouncement } from './use-ai-run-announcement.ts';
 import { countAiInputs } from './ai-node-execution.ts';
-import type { MediaEntryDto } from '../../types/ipc.ts';
 import { docViewerFor } from '../../features/media/doc-viewer.ts';
 import { readingFormatForPath } from '../../features/media/reading-record.ts';
 import { openMediaReader } from './open-media-reader.ts';
@@ -269,8 +268,9 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
 
   // C0-D：右键菜单与文本编辑状态。
   const [menu, setMenu] = useState<CanvasMenu | null>(null);
-  /** 右键「媒体库」子菜单数据；仅在空白处右键时按需拉取。 */
-  const [mediaEntries, setMediaEntries] = useState<readonly MediaEntryDto[]>([]);
+  /** 右键「媒体库」子菜单数据；仅在空白菜单打开时按需拉取。 */
+  const mediaMenuActive = menu?.target.kind === 'contextMenu' && menu.target.target.kind === 'blank';
+  const mediaMenu = useCanvasMediaMenu(mediaMenuActive);
   const { editing, setEditing, commitPromptEdit, commitEdit, commitTextEdit, cancelEdit } =
     useCanvasEditing(sessionRef, readOnly);
 
@@ -334,10 +334,6 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
     [knownDirs, pendingDirs],
   );
   const docTree = useMemo(() => buildTree(index.docs, { dirs: docDirs }), [index, docDirs]);
-  const mediaTree = useMemo(
-    () => buildMediaMenuTree(mediaEntries),
-    [mediaEntries],
-  );
 
   // CR-20261121-56：卡片出链/反链数据源——画布挂载即幂等触发后台链接索引；
   // 索引就绪后强制重算视图（node-layer 卡片第 3 行随 setNodes 重绘）。
@@ -349,23 +345,6 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
     if (linkIndexStatus !== 'ready') return;
     sessionRef.current?.engine.refreshViews();
   }, [linkIndexStatus]);
-
-  useEffect(() => {
-    if (menu === null) return;
-    const target = menu.target;
-    if (target.kind !== 'contextMenu' || target.target.kind !== 'blank') return;
-    let live = true;
-    void mediaApi.list()
-      .then((entries) => {
-        if (live) setMediaEntries(entries);
-      })
-      .catch(() => {
-        if (live) setMediaEntries([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, [menu]);
 
   // C0-D：engine 事件处理——右键菜单、双击（文档节点开文章 / 文本节点编辑）。
   // 文档附件预览与媒体库共用超时/代次语义，关闭即卸载 iframe。
@@ -1201,7 +1180,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         closeMenu();
         return;
       }
-      const entry = mediaEntries.find((candidate) => candidate.path === path);
+      const entry = mediaMenu.entries.find((candidate) => candidate.path === path);
       if (entry === undefined) {
         pushNotice('媒体文件不存在或已被移除', 'warning');
         closeMenu();
@@ -1219,7 +1198,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         },
       );
     },
-    [menu, closeMenu, mediaEntries, readOnly],
+    [menu, closeMenu, mediaMenu.entries, readOnly],
   );
 
   // N4：关闭拉线菜单——只收菜单，不写文档、不入历史。草稿线在菜单弹出前已由
@@ -1796,7 +1775,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         menu={menu}
         onMenuAction={executeMenuAction}
         docTree={docTree}
-        mediaTree={mediaTree}
+        mediaMenu={mediaMenu}
         onPickDoc={handlePickDoc}
         onPickMedia={handlePickMedia}
         readOnly={readOnly}

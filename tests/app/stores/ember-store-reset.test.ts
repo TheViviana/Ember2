@@ -59,7 +59,8 @@ void test('disposeCore 清空旧库索引、文档与链接索引', async () => 
   useVaultIndexStore.setState({
     index: Object.freeze({ docs: indexDocs }),
     linkIndex,
-    linkIndexStatus: 'ready',
+    linkIndexStatus: 'error',
+    linkIndexError: 'old library failure',
   });
   useDocSessionStore.setState({ docs: new Map([['a.md', DOC]]) });
 
@@ -69,5 +70,6 @@ void test('disposeCore 清空旧库索引、文档与链接索引', async () => 
   assert.equal(useDocSessionStore.getState().docs.size, 0);
   assert.equal(useVaultIndexStore.getState().linkIndex, null);
   assert.equal(useVaultIndexStore.getState().linkIndexStatus, 'idle');
+  assert.equal(useVaultIndexStore.getState().linkIndexError, null);
   assert.equal(useCoreSessionStore.getState().status, 'starting');
 });

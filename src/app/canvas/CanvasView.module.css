@@ -114,6 +114,38 @@
   margin: 0;
 }
 
+.linkIndexNotice {
+  position: absolute;
+  z-index: var(--z-menu);
+  right: var(--space-md);
+  bottom: var(--space-md);
+  max-width: 24em;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--ember-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--ember-bg-elevated);
+  color: var(--ember-text-primary);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.linkIndexNotice p {
+  margin: 0;
+}
+
+.linkIndexNotice .linkIndexErrorDetail {
+  margin-top: var(--space-xs);
+  color: var(--ember-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.linkIndexActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-sm);
+}
+
 /* 4.0：致命打开错误就地恢复面板（错误码 + 重试）；toast 仍作为辅助提示。 */
 .fatalPanel {
   position: absolute;

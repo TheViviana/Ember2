@@ -80,7 +80,9 @@ function subscribeAll(): void {
       );
       subscriptions.lastIndexGeneration = generation;
       useVaultIndexStore.setState(
-        changed ? { index, linkIndex: null, linkIndexStatus: 'idle' } : { index },
+        changed
+          ? { index, linkIndex: null, linkIndexStatus: 'idle', linkIndexError: null }
+          : { index },
       );
     }),
     core.subscribeDocuments((docs) => {
@@ -121,6 +123,7 @@ export const useCoreSessionStore = create<CoreSessionState>()(() => ({
       index: createIndex([]),
       linkIndex: null,
       linkIndexStatus: 'idle',
+      linkIndexError: null,
     });
     useDocSessionStore.setState({ docs: new Map() });
     useCanvasSessionStore.setState({ canvasRegistry: createCanvasEngineRegistry() });
@@ -145,6 +148,7 @@ export const useCoreSessionStore = create<CoreSessionState>()(() => ({
       index: core.getIndex(),
       linkIndex: null,
       linkIndexStatus: 'idle',
+      linkIndexError: null,
     });
     useDocSessionStore.setState({ docs: core.getDocuments() });
     useCanvasSessionStore.setState({ canvasRegistry: createCanvasEngineRegistry() });

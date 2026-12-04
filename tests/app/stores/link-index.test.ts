@@ -56,7 +56,12 @@ function seedPaths(paths: readonly string[]): void {
     });
   }
   const index: VaultIndexSnapshot = Object.freeze({ docs });
-  useVaultIndexStore.setState({ index, linkIndex: null, linkIndexStatus: 'idle' });
+  useVaultIndexStore.setState({
+    index,
+    linkIndex: null,
+    linkIndexStatus: 'idle',
+    linkIndexError: null,
+  });
 }
 
 function seedIndex(): void {
@@ -130,6 +135,64 @@ void test('任一批次抛错时状态转 error 且不保留索引', { timeout: 
 
   await waitForStatus('error');
   assert.equal(useVaultIndexStore.getState().linkIndex, null);
+  assert.equal(useVaultIndexStore.getState().linkIndexError, '读盘失败');
+
+  useVaultIndexStore.getState().ensureLinkIndex((paths) =>
+    Promise.resolve(paths.map(sourceOf)));
+  await waitForStatus('ready');
+  assert.equal(useVaultIndexStore.getState().linkIndexError, null);
+  assert.equal(useVaultIndexStore.getState().linkIndex?.sourceCount, 2);
+});
+
+void test('构建中索引快照变化：旧成功结果丢弃，保持 idle 等待手动重建', { timeout: 5000 }, async () => {
+  seedIndex();
+  const gate: { open: (() => void) | null } = { open: null };
+  const opened = new Promise<void>((resolve) => {
+    gate.open = resolve;
+  });
+  const reader: Reader = async (paths) => {
+    await opened;
+    return paths.map(sourceOf);
+  };
+
+  useVaultIndexStore.getState().ensureLinkIndex(reader);
+  assert.equal(useVaultIndexStore.getState().linkIndexStatus, 'building');
+
+  seedPaths(DOCUMENTS.map((doc) => doc.path));
+  gate.open?.();
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+
+  const state = useVaultIndexStore.getState();
+  assert.equal(state.linkIndex, null);
+  assert.equal(state.linkIndexStatus, 'idle');
+  assert.equal(state.linkIndexError, null);
+});
+
+void test('新 attempt 已完成时，旧 attempt 的失败不得覆盖 ready', { timeout: 5000 }, async () => {
+  seedIndex();
+  const oldGate: { reject: ((error: Error) => void) | null } = { reject: null };
+  const oldRead = new Promise<readonly Source[]>((_resolve, reject) => {
+    oldGate.reject = reject;
+  });
+  const oldReader: Reader = () => oldRead;
+
+  useVaultIndexStore.getState().ensureLinkIndex(oldReader);
+  seedPaths(DOCUMENTS.map((doc) => doc.path));
+  useVaultIndexStore.getState().ensureLinkIndex((paths) =>
+    Promise.resolve(paths.map(sourceOf)));
+  await waitForStatus('ready');
+
+  oldGate.reject?.(new Error('old attempt failed'));
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+
+  const state = useVaultIndexStore.getState();
+  assert.equal(state.linkIndexStatus, 'ready');
+  assert.equal(state.linkIndexError, null);
+  assert.equal(state.linkIndex?.sourceCount, 2);
 });
 
 void test('构建中 disposeCore：旧批次结果被丢弃，不写回新会话', { timeout: 5000 }, async () => {

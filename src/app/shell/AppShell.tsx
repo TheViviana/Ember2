@@ -448,7 +448,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
 
   // palette 可见性
   const palette = useCommandPalette(executor);
-  const paletteTags = usePaletteTags(palette.isOpen, vaultDocs);
+  const { tags: paletteTagMap, failedCount: tagFailureCount, loading: tagsLoading, retry: retryTags } = usePaletteTags(palette.isOpen, vaultDocs);
   // §8.5：文档按最近修改排序；标签索引打开面板时惰性刷新。
   const paletteDocs = useMemo(
     () =>
@@ -457,10 +457,10 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
           path: doc.path,
           name: doc.path.slice(doc.path.lastIndexOf('/') + 1).replace(/\.md$/i, ''),
           modifiedMs: doc.modifiedMs,
-          tags: paletteTags.get(doc.path) ?? [],
+          tags: paletteTagMap.get(doc.path) ?? [],
         }))
         .sort((a, b) => b.modifiedMs - a.modifiedMs),
-    [vaultDocs, paletteTags],
+    [vaultDocs, paletteTagMap],
   );
   const paletteOpenRef = useRef(palette.open);
   paletteOpenRef.current = palette.open;
@@ -944,6 +944,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
         bindings={commandBindings}
         documents={paletteDocs}
         onOpenDocument={handleOpenPaletteDocument}
+        tagStatus={{ failedCount: tagFailureCount, loading: tagsLoading, retry: retryTags }}
       />
       {/* CR-20261120-35：左侧圆形 AI 对话入口（点击开合，不自动关闭） */}
       <AiChatButton open={panels.open.ai} onToggle={handleToggleChat} />

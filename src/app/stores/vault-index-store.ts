@@ -5,6 +5,7 @@
  * 构建批次、并发和代际保护与原 ember-store 保持一致。
  */
 import { create } from 'zustand';
+import { formatUnknownError } from '../../core/errors.ts';
 import { buildLinkIndex, type LinkIndex } from '../../core/link-index';
 import type { VaultIndexSnapshot } from '../../core/vault-index';
 import { docApi } from '../../data/app-api.ts';
@@ -89,33 +90,49 @@ export interface VaultIndexState {
   readonly index: VaultIndexSnapshot;
   readonly linkIndex: LinkIndex | null;
   readonly linkIndexStatus: 'idle' | 'building' | 'ready' | 'error';
+  /** 当前构建失败的可读原因；索引失效、重试或切库时清空。 */
+  readonly linkIndexError: string | null;
   /** 幂等触发后台构建：已有索引/构建中/空库直接返回；索引随库变更事件失效。 */
   readonly ensureLinkIndex: (reader?: LinkIndexReader) => void;
   readonly reconcilePaths: (paths: readonly string[]) => Promise<void>;
 }
 
+/** 异步构建票：索引失效后允许新 attempt，旧 attempt 的成功/失败均不得回写。 */
+const attemptHolder = Object.freeze({ value: { current: 0 } });
+
 export const useVaultIndexStore = create<VaultIndexState>()((set, get) => ({
   index: coreRuntime.getCore().getIndex(),
   linkIndex: null,
   linkIndexStatus: 'idle',
+  linkIndexError: null,
   ensureLinkIndex: (reader = readVaultDocuments) => {
     const state = get();
     if (state.linkIndexStatus === 'building' || state.linkIndexStatus === 'ready') return;
-    if (state.index.docs.size === 0) return;
+    const indexAtStart = state.index;
+    if (indexAtStart.docs.size === 0) return;
     const generation = coreRuntime.getGeneration();
-    const isActive = (): boolean => coreRuntime.getGeneration() === generation;
-    set({ linkIndexStatus: 'building' });
+    attemptHolder.value.current += 1;
+    const attempt = attemptHolder.value.current;
+    const isActive = (): boolean =>
+      coreRuntime.getGeneration() === generation &&
+      attemptHolder.value.current === attempt &&
+      get().index === indexAtStart;
+    set({ linkIndexStatus: 'building', linkIndexError: null });
     void (async () => {
       try {
-        const paths = [...get().index.docs.values()].map((entry) => entry.path);
+        const paths = [...indexAtStart.docs.values()].map((entry) => entry.path);
         const sources = await readAllLinkSources(paths, reader, isActive);
-        // 切库/重建后旧批次直接丢弃，不写任何状态。
+        // 切库、索引变化或更新的 attempt 已开始：旧批次直接丢弃，不写任何状态。
         if (!isActive() || sources === null) return;
-        set({ linkIndex: buildLinkIndex(sources), linkIndexStatus: 'ready' });
-      } catch {
-        // 旧会话失败不污染新库；当前会话失败仍进入 error。
+        set({ linkIndex: buildLinkIndex(sources), linkIndexStatus: 'ready', linkIndexError: null });
+      } catch (error) {
+        // 旧会话/旧索引/旧 attempt 失败不污染当前状态。
         if (!isActive()) return;
-        set({ linkIndex: null, linkIndexStatus: 'error' });
+        set({
+          linkIndex: null,
+          linkIndexStatus: 'error',
+          linkIndexError: formatUnknownError(error, '建立链接索引失败'),
+        });
       }
     })();
   },

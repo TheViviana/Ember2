@@ -25,6 +25,8 @@ import {
 import { CanvasAiContextDialog } from './CanvasAiContextDialog.tsx';
 import { ChainPreflightDialog } from './ChainPreflightDialog.tsx';
 import { CanvasPromptPreviewDialog } from './CanvasPromptPreviewDialog.tsx';
+import { CanvasLinkIndexNotice } from './CanvasLinkIndexNotice.tsx';
+import type { CanvasMediaMenu } from './use-canvas-media-menu.ts';
 import { PromptEditorWindow } from './PromptEditorWindow.tsx';
 import { SplitRerunConfirmDialog } from './SplitRerunConfirmDialog.tsx';
 import { DocViewerOverlay } from '../panels/media/DocViewerOverlay.tsx';
@@ -80,7 +82,7 @@ export interface CanvasOverlaysProps {
   readonly menu: CanvasMenu | null;
   readonly onMenuAction: (action: string) => void;
   readonly docTree: readonly TreeNode[];
-  readonly mediaTree: readonly TreeNode[];
+  readonly mediaMenu: CanvasMediaMenu;
   readonly onPickDoc: (path: string) => void;
   readonly onPickMedia: (path: string) => void;
   readonly readOnly: boolean;
@@ -156,7 +158,7 @@ export function CanvasOverlays(props: CanvasOverlaysProps) {
     menu,
     onMenuAction,
     docTree,
-    mediaTree,
+    mediaMenu,
     onPickDoc,
     onPickMedia,
     readOnly,
@@ -209,13 +211,14 @@ export function CanvasOverlays(props: CanvasOverlaysProps) {
 
   return (
     <>
+      <CanvasLinkIndexNotice />
       {/* C0-D：右键菜单 */}
       {menu !== null ? (
         <CanvasContextMenu
           menu={menu}
           onAction={onMenuAction}
           docTree={docTree}
-          mediaTree={mediaTree}
+          mediaMenu={mediaMenu}
           onPickDoc={onPickDoc}
           onPickMedia={onPickMedia}
           readOnly={readOnly}
