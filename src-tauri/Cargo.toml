@@ -32,6 +32,8 @@ reqwest = { version = "0.13.5", default-features = false, features = ["json", "s
 tokio = { version = "1.54.1", default-features = false, features = ["macros", "time"] }
 # 库身份 ULID（成熟实现，不自写）
 ulid = "3.0.0"
+# 扫描分页游标为全平台共享代码；macOS OCR 也使用 base64。
+base64 = "0.23.1"
 # T13 CR-A 补充：系统文件夹选择器（仅目录选择 open，不给 save/message/confirm）
 tauri-plugin-dialog = "=2.6.0"
 # 2026-12-02：知识库条目拖出到系统桌面 / Finder（NSDraggingSession）
@@ -58,8 +60,6 @@ safetensors = "0.4"
 objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", features = ["NSFileManager", "NSURL", "NSError", "NSString", "NSValue", "NSArray", "NSData", "NSDictionary"] }
 objc2-vision = { version = "0.3.2", default-features = false, features = ["std", "VNObservation", "VNRecognizeTextRequest", "VNRequest", "VNRequestHandler", "VNTypes", "objc2-core-foundation"] }
-# 页面图像以 base64 传输；复用锁文件既有 0.23.1，不引入新版本
-base64 = "0.23.1"
 
 # 系统回收站：SHFileOperationW（vault/windows.rs），只开 Shell 与 Foundation 所需 feature
 [target.'cfg(windows)'.dependencies]
