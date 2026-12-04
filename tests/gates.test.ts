@@ -24,7 +24,8 @@ type GateName =
   | 'mutable-exports.mjs'
   | 'cycles.mjs'
   | 'ipc-chokepoint.mjs'
-  | 'command-registry.mjs';
+  | 'command-registry.mjs'
+  | 'rust-module-deps.mjs';
 
 function runGate(script: GateName, root: string): SpawnSyncReturns<string> {
   return spawnSync('node', [join(GATES, script), root], { encoding: 'utf8' });
@@ -622,4 +623,332 @@ void test('gate:command-registry：数量相同但 TS 命令名错位必红', ()
   assert.equal(r.status, 1, r.stderr + r.stdout);
   assert.match(r.stderr, /IpcCommandMap 缺少：c1/);
   assert.match(r.stderr, /IpcCommandMap 多余：ghost/);
+});
+
+interface RustRule {
+  from: string;
+  reason: string;
+  targets: string[];
+}
+
+function rustAllowlist(groups: RustRule[]): { groups: RustRule[] } {
+  return { groups };
+}
+
+function runRustDepsFixture(
+  files: Record<string, string>,
+  groups: RustRule[],
+): SpawnSyncReturns<string> {
+  return runFixture(
+    'rust-module-deps.mjs',
+    files,
+    'rust-module-deps-allowlist.json',
+    rustAllowlist(groups),
+  );
+}
+
+const RUST_RULES = {
+  recallIpc: { from: 'recall', reason: '现有 IPC 错误转换', targets: ['ipc'] },
+  recallVaultScan: {
+    from: 'recall',
+    reason: '现有扫描耦合',
+    targets: ['vault::scan', 'vault::VaultState'],
+  },
+  aiVaultPaths: { from: 'ai', reason: '复用应用支持目录', targets: ['vault::paths'] },
+  rootAi: {
+    from: 'crate-root',
+    reason: '应用装配与窗口生命周期',
+    targets: ['ai::client::AiTransport', 'ai::commands::ChatRegistry'],
+  },
+  rootRecall: {
+    from: 'crate-root',
+    reason: '只允许引擎状态',
+    targets: ['recall::state::RecallState'],
+  },
+} satisfies Record<string, RustRule>;
+
+void test('gate:rust-module-deps：同域、域级方向与已登记窄目标通过', () => {
+  const r = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': 'pub fn run() {}\n',
+      'src-tauri/src/vault/mod.rs': 'pub mod atomic;\npub mod scan;\n',
+      'src-tauri/src/vault/atomic.rs': 'use crate::ipc::VaultResult;\npub fn write() {}\n',
+      'src-tauri/src/vault/scan.rs': 'pub fn scan_meta() {}\n',
+      'src-tauri/src/ipc/mod.rs': 'pub struct VaultError;\n',
+      'src-tauri/src/recall/commands.rs': [
+        'use crate::recall::pipeline;',
+        'use crate::vault::scan;',
+        'use crate::vault::VaultState;',
+        'use crate::ipc::VaultError;',
+        'fn f() { let _ = scan::scan_meta(); let _ = pipeline::build(); }',
+      ].join('\n'),
+      'src-tauri/src/recall/pipeline.rs': 'pub fn build() {}\n',
+    },
+    [RUST_RULES.recallIpc, RUST_RULES.recallVaultScan, {
+      from: 'vault', reason: '复用 IPC 错误', targets: ['ipc'],
+    }],
+  );
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /通过/);
+});
+
+void test('gate:rust-module-deps：未登记新方向与窄目标越权必红', () => {
+  const r = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': '',
+      'src-tauri/src/recall/commands.rs': [
+        'use crate::ai::client::AiTransport;',
+        'use crate::vault::VaultState;',
+      ].join('\n'),
+      'src-tauri/src/ai/client.rs': 'pub struct AiTransport;\n',
+      'src-tauri/src/vault/mod.rs': 'pub struct VaultState;\n',
+    },
+    [RUST_RULES.recallVaultScan],
+  );
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.match(r.stderr, /未登记跨域依赖 recall → ai::client::AiTransport/);
+  assert.doesNotMatch(r.stderr, /recall → vault::VaultState/);
+});
+
+void test('gate:rust-module-deps：ai 已有 vault::paths 不放行 VaultState，路径段不可前缀混淆', () => {
+  const r = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': '',
+      'src-tauri/src/ai/keychain.rs': [
+        'use crate::vault::paths;',
+        'use crate::vault::VaultState;',
+        'use crate::vault::scan_extra;',
+        'fn f() { let _ = paths::app_support_dir(); }',
+      ].join('\n'),
+      'src-tauri/src/vault/mod.rs': 'pub mod paths;\npub mod scan_extra;\npub struct VaultState;\n',
+      'src-tauri/src/vault/paths.rs': 'pub fn app_support_dir() {}\n',
+      'src-tauri/src/vault/scan_extra.rs': 'pub fn bypass() {}\n',
+    },
+    [RUST_RULES.aiVaultPaths],
+  );
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.match(r.stderr, /ai → vault::VaultState/);
+  assert.match(r.stderr, /ai → vault::scan_extra/);
+  assert.doesNotMatch(r.stderr, /ai → vault::paths：/);
+});
+
+void test('gate:rust-module-deps：use 分组、表达式和 super 跨域路径均受检', () => {
+  const r = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': '',
+      'src-tauri/src/recall/commands.rs': [
+        'use crate::vault::{atomic, paths};',
+        'fn f() { let _ = crate::vault::scan::scan_meta(); let _ = atomic::hex_sha256(); }',
+      ].join('\n'),
+      'src-tauri/src/recall/pipeline.rs': 'fn g() { let _ = super::super::vault::paths::app_support_dir(); }\n',
+      'src-tauri/src/vault/mod.rs': 'pub mod atomic;\npub mod paths;\npub mod scan;\n',
+      'src-tauri/src/vault/atomic.rs': 'pub fn hex_sha256() {}\n',
+      'src-tauri/src/vault/paths.rs': 'pub fn app_support_dir() {}\n',
+      'src-tauri/src/vault/scan.rs': 'pub fn scan_meta() {}\n',
+    },
+    [{ from: 'recall', reason: '只允许扫描', targets: ['vault::scan'] }],
+  );
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.match(r.stderr, /recall → vault::atomic/);
+  assert.match(r.stderr, /recall → vault::paths/);
+});
+
+void test('gate:rust-module-deps：宏内命令注册不产生普通依赖，宏外 ChatRegistry/AiTransport 仍受检', () => {
+  const files = {
+    'src-tauri/src/lib.rs': [
+      'fn run() {',
+      '  tauri::generate_handler![',
+      '    ai::commands::ai_chat_stream,',
+      '    vault::commands::vault_read,',
+      '    recall::commands::recall_search',
+      '  ];',
+      '  let _ = ai::client::AiTransport::new();',
+      '  let _ = ai::commands::ChatRegistry::new();',
+      '}',
+    ].join('\n'),
+    'src-tauri/src/ai/mod.rs': 'pub mod client;\npub mod commands;\n',
+    'src-tauri/src/ai/client.rs': 'pub struct AiTransport;\nimpl AiTransport { pub fn new() -> Self { Self } }\n',
+    'src-tauri/src/ai/commands.rs': 'pub struct ChatRegistry;\nimpl ChatRegistry { pub fn new() -> Self { Self } }\n',
+    'src-tauri/src/vault/mod.rs': 'pub mod commands;\n',
+    'src-tauri/src/vault/commands.rs': 'pub fn vault_read() {}\n',
+    'src-tauri/src/recall/mod.rs': 'pub mod commands;\n',
+    'src-tauri/src/recall/commands.rs': 'pub fn recall_search() {}\n',
+  };
+  const allowed = runRustDepsFixture(files, [RUST_RULES.rootAi]);
+  assert.equal(allowed.status, 0, allowed.stderr + allowed.stdout);
+  assert.doesNotMatch(allowed.stderr, /vault::commands/);
+  assert.doesNotMatch(allowed.stderr, /recall::commands/);
+
+  const blocked = runRustDepsFixture(files, []);
+  assert.equal(blocked.status, 1, blocked.stderr + blocked.stdout);
+  assert.match(blocked.stderr, /crate-root → ai::client::AiTransport/);
+  assert.match(blocked.stderr, /crate-root → ai::commands::ChatRegistry/);
+  assert.doesNotMatch(blocked.stderr, /crate-root → vault::commands/);
+  assert.doesNotMatch(blocked.stderr, /crate-root → recall::commands/);
+});
+
+void test('gate:rust-module-deps：crate-root 不是自动放行域，recall 仅允许 RecallState', () => {
+  const r = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': [
+        'fn run() {',
+        '  let _ = recall::state::RecallState::new();',
+        '  let _ = recall::state::Job::default();',
+        '}',
+      ].join('\n'),
+      'src-tauri/src/recall/mod.rs': 'pub mod state;\n',
+      'src-tauri/src/recall/state.rs': [
+        'pub struct RecallState;',
+        'impl RecallState { pub fn new() -> Self { Self } }',
+        'pub struct Job;',
+      ].join('\n'),
+    },
+    [RUST_RULES.rootRecall],
+  );
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.match(r.stderr, /crate-root → recall::state::Job/);
+  assert.doesNotMatch(r.stderr, /RecallState/);
+});
+
+void test('gate:rust-module-deps：私有 vault 别名按后续实际调用归一化', () => {
+  const r = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': '',
+      'src-tauri/src/recall/commands_tests.rs': [
+        'use crate::vault;',
+        'fn f() { let _ = vault::test_state(); }',
+      ].join('\n'),
+      'src-tauri/src/vault/mod.rs': 'pub fn test_state() {}\npub fn bootstrap() {}\n',
+    },
+    [{ from: 'recall', reason: '仅测试状态', targets: ['vault::test_state'] }],
+  );
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+
+  const blocked = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': '',
+      'src-tauri/src/recall/commands_tests.rs': [
+        'use crate::vault;',
+        'fn f() { let _ = vault::bootstrap(); }',
+      ].join('\n'),
+      'src-tauri/src/vault/mod.rs': 'pub fn test_state() {}\npub fn bootstrap() {}\n',
+    },
+    [{ from: 'recall', reason: '仅测试状态', targets: ['vault::test_state'] }],
+  );
+  assert.equal(blocked.status, 1, blocked.stderr + blocked.stdout);
+  assert.match(blocked.stderr, /recall → vault::bootstrap/);
+});
+
+void test('gate:rust-module-deps：注释、字符串和原始字符串中的路径不误报', () => {
+  const r = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': '',
+      'src-tauri/src/recall/commands.rs': [
+        '// use crate::ai::client::AiTransport;',
+        '/* crate::vault::VaultState */',
+        'const A: &str = "crate::ai::commands::ChatRegistry";',
+        'const B: &str = r#"crate::vault::paths"#;',
+        'use crate::ipc::VaultError;',
+        'fn f() {}',
+      ].join('\n'),
+      'src-tauri/src/ipc/mod.rs': 'pub struct VaultError;\n',
+    },
+    [RUST_RULES.recallIpc],
+  );
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+});
+
+void test('gate:rust-module-deps：过期规则、重复规则和损坏配置均失败', () => {
+  const stale = runRustDepsFixture(
+    { 'src-tauri/src/lib.rs': '', 'src-tauri/src/recall/commands.rs': 'fn f() {}\n' },
+    [RUST_RULES.recallIpc],
+  );
+  assert.equal(stale.status, 1, stale.stderr + stale.stdout);
+  assert.match(stale.stderr, /过期允许规则 recall → ipc/);
+
+  const duplicate = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': '',
+      'src-tauri/src/recall/commands.rs': 'use crate::ipc::VaultError;\n',
+      'src-tauri/src/ipc/mod.rs': 'pub struct VaultError;\n',
+    },
+    [RUST_RULES.recallIpc, RUST_RULES.recallIpc],
+  );
+  assert.equal(duplicate.status, 1, duplicate.stderr + duplicate.stdout);
+  assert.match(duplicate.stderr, /允许规则重复：recall → ipc/);
+
+  const root = makeFixture();
+  try {
+    mkdirSync(join(root, 'src-tauri', 'src'), { recursive: true });
+    writeFileSync(join(root, 'src-tauri', 'src', 'lib.rs'), '');
+    mkdirSync(join(root, 'scripts', 'gates'), { recursive: true });
+    writeFileSync(join(root, 'scripts', 'gates', 'rust-module-deps-allowlist.json'), '{ broken');
+    const damaged = runGate('rust-module-deps.mjs', root);
+    assert.equal(damaged.status, 1, damaged.stderr + damaged.stdout);
+    assert.match(damaged.stderr, /允许表不可读或损坏/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test('gate:rust-module-deps：#[path] 测试文件的 super 按真实模块深度解析', () => {
+  const r = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': '',
+      'src-tauri/src/recall/commands.rs': [
+        '#[cfg(test)]',
+        '#[path = "commands_tests.rs"]',
+        'mod tests;',
+      ].join('\n'),
+      'src-tauri/src/recall/commands_tests.rs': [
+        'fn f() { let _ = super::super::super::vault::paths::app_support_dir(); }',
+      ].join('\n'),
+      'src-tauri/src/vault/mod.rs': 'pub mod paths;\n',
+      'src-tauri/src/vault/paths.rs': 'pub fn app_support_dir() {}\n',
+    },
+    [{ from: 'recall', reason: '仅路径工具', targets: ['vault::paths'] }],
+  );
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+});
+
+void test('gate:rust-module-deps：空源码树、空规则表与缺失理由 fail-closed', () => {
+  const empty = runRustDepsFixture({}, []);
+  assert.equal(empty.status, 1, empty.stderr + empty.stdout);
+  assert.match(empty.stderr, /未扫描到任何 Rust 源文件/);
+
+  const noRules = runRustDepsFixture(
+    { 'src-tauri/src/lib.rs': '', 'src-tauri/src/recall/commands.rs': 'fn f() {}\n' },
+    [],
+  );
+  assert.equal(noRules.status, 1, noRules.stderr + noRules.stdout);
+  assert.match(noRules.stderr, /groups 为空/);
+
+  const noReason = runRustDepsFixture(
+    {
+      'src-tauri/src/lib.rs': '',
+      'src-tauri/src/recall/commands.rs': 'use crate::ipc::VaultError;\n',
+      'src-tauri/src/ipc/mod.rs': 'pub struct VaultError;\n',
+    },
+    [{ from: 'recall', reason: '   ', targets: ['ipc'] }],
+  );
+  assert.equal(noReason.status, 1, noReason.stderr + noReason.stdout);
+  assert.match(noReason.stderr, /缺少非空 reason/);
+});
+
+void test('gate:rust-module-deps：Rust 源码树不可读必须失败而不是跳过', {
+  skip: process.platform === 'win32' ? 'Windows 无 POSIX 目录权限位' : false,
+}, () => {
+  const root = makeFixture();
+  const src = join(root, 'src-tauri', 'src');
+  try {
+    mkdirSync(src, { recursive: true });
+    writeFileSync(join(src, 'lib.rs'), '');
+    chmodSync(src, 0o000);
+    const r = runGate('rust-module-deps.mjs', root);
+    assert.equal(r.status, 1, r.stderr + r.stdout);
+    assert.match(r.stderr, /src-tauri\/src 扫描失败/);
+  } finally {
+    chmodSync(src, 0o700);
+    rmSync(root, { recursive: true, force: true });
+  }
 });

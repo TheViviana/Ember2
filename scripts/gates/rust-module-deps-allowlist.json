@@ -1,0 +1,61 @@
+{
+  "_note": "Rust 跨顶层模块依赖存量表：不含 :: 的 target 冻结整个目标域方向，方向内新增具体调用不在本门禁范围；含 :: 的 target 只放行对应路径前缀。新增依赖必须人工审查，过期条目必须删除。",
+  "groups": [
+    {
+      "from": "vault",
+      "reason": "存储核及其 IPC 命令复用 ipc 的共享错误、错误码和 DTO；这是现有错误/载荷归属下的有意方向，本项不移动这些类型。",
+      "targets": ["ipc"]
+    },
+    {
+      "from": "ipc",
+      "reason": "下列 IPC 载荷模块通过 From 转换读取对应 vault 领域类型；只允许这些既有转换来源，不放开整个 vault 域。",
+      "targets": [
+        "vault::backup",
+        "vault::canvas",
+        "vault::media",
+        "vault::reading",
+        "vault::trash",
+        "vault::watch"
+      ]
+    },
+    {
+      "from": "recall",
+      "reason": "recall 仍直接复用 vault 的当前会话、扫描、路径、原子哈希与测试状态；这是抽 VaultSnapshotSource 前的存量具体耦合，逐条冻结，不允许扩张到其它 vault 接口。其中 vault::test_state 是测试对 vault 内部设施的耦合（假存量），将来做 recall→vault 接口抽象时须连同测试一起解耦。",
+      "targets": [
+        "ipc",
+        "vault::VaultState",
+        "vault::atomic",
+        "vault::gate::WriteGate",
+        "vault::paths",
+        "vault::scan",
+        "vault::test_state"
+      ]
+    },
+    {
+      "from": "ai",
+      "reason": "AI 命令复用共享 IPC 错误；密钥文件位置复用 vault 的应用支持目录工具。后者只允许 paths，不允许访问 vault 会话或存储业务。",
+      "targets": ["ipc", "vault::paths"]
+    },
+    {
+      "from": "net",
+      "reason": "受控网页抓取复用 AI 模块已有的 DNS 解析/SSRF 策略和测试错误类型，并向 ipc 转换共享错误；仅允许这两个具体 AI 模块。",
+      "targets": ["ai::dns", "ai::error", "ipc"]
+    },
+    {
+      "from": "ocr",
+      "reason": "OCR 命令只依赖 IPC 错误与 OCR 响应 DTO，不访问 vault、AI 或 recall。",
+      "targets": ["ipc"]
+    },
+    {
+      "from": "crate-root",
+      "reason": "lib.rs 是应用装配入口：vault 是主装配对象，因此有意保留 crate-root → vault 域级允许；logging 仅用于初始化。recall 只允许引擎状态，AI 只允许传输门面和窗口取消表，不放开其它 AI 内部接口。命令注册宏区由 command-registry 单独校验，不在此重复登记。",
+      "targets": [
+        "vault",
+        "logging",
+        "recall::state::RecallState",
+        "ai::client::AiTransport",
+        "ai::commands::ChatRegistry"
+      ]
+    }
+  ]
+}
