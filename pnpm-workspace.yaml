@@ -10,8 +10,9 @@ overrides:
   katex: 0.19.1
   # GHSA-g3hv-75wg-m249：将 ESLint 开发链中的受影响版本统一到已验证的修补版。
   'minimatch@>=7.0.0 <11.0.1': 11.0.8
-  # GHSA-ghv9-86vm-4v8m：eslint 传递依赖 cross-spawn <7.1.0 存在命令注入风险。
-  'cross-spawn@<7.1.0': 7.1.0
+  # GHSA-w3gc-668g-rf8f：eslint 传递依赖 cross-spawn <7.1.1 存在 Windows 命令注入风险，
+  # 修补版 >=7.1.1。此前钉到 7.1.0 已不足以覆盖新披露的漏洞范围，统一升到 7.1.1。
+  'cross-spawn@<7.1.1': 7.1.1
 
 allowBuilds:
   esbuild: true
