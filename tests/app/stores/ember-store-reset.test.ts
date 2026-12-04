@@ -22,11 +22,13 @@ registerHooks({
     ) {
       return nextResolve(`${specifier}.ts`, context);
     }
-    return nextResolve(specifier);
+    return nextResolve(specifier, context);
   },
 });
 
-const { useEmberStore } = await import('../../../src/app/stores/ember-store.ts');
+const { useCoreSessionStore } = await import('../../../src/app/stores/core-session-store.ts');
+const { useVaultIndexStore } = await import('../../../src/app/stores/vault-index-store.ts');
+const { useDocSessionStore } = await import('../../../src/app/stores/doc-session-store.ts');
 
 const DOC: DocState = {
   path: 'a.md',
@@ -42,7 +44,7 @@ const DOC: DocState = {
 
 beforeEach(async () => {
   // 显式回到初始态：disposeCore 会清空会话状态并递增代际。
-  await useEmberStore.getState().disposeCore();
+  await useCoreSessionStore.getState().disposeCore();
 });
 
 void test('disposeCore 清空旧库索引、文档与链接索引', async () => {
@@ -54,19 +56,18 @@ void test('disposeCore 清空旧库索引、文档与链接索引', async () => 
     backlinks: new Map(),
     sourceCount: 0,
   };
-  useEmberStore.setState({
+  useVaultIndexStore.setState({
     index: Object.freeze({ docs: indexDocs }),
-    docs: new Map([['a.md', DOC]]),
     linkIndex,
     linkIndexStatus: 'ready',
   });
+  useDocSessionStore.setState({ docs: new Map([['a.md', DOC]]) });
 
-  await useEmberStore.getState().disposeCore();
+  await useCoreSessionStore.getState().disposeCore();
 
-  const state = useEmberStore.getState();
-  assert.equal(state.index.docs.size, 0);
-  assert.equal(state.docs.size, 0);
-  assert.equal(state.linkIndex, null);
-  assert.equal(state.linkIndexStatus, 'idle');
-  assert.equal(state.status, 'starting');
+  assert.equal(useVaultIndexStore.getState().index.docs.size, 0);
+  assert.equal(useDocSessionStore.getState().docs.size, 0);
+  assert.equal(useVaultIndexStore.getState().linkIndex, null);
+  assert.equal(useVaultIndexStore.getState().linkIndexStatus, 'idle');
+  assert.equal(useCoreSessionStore.getState().status, 'starting');
 });

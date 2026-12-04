@@ -22,7 +22,7 @@ registerHooks({
   },
 });
 
-const { bridgeCoreEvents } = await import('../../src/app/stores/ember-store.ts');
+const { bridgeCoreEvents } = await import('../../src/app/stores/core-session-store.ts');
 
 interface FakeBus {
   readonly events: Pick<EventBus<CoreEvent>, 'subscribe'>;

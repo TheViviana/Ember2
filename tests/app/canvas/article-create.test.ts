@@ -27,7 +27,7 @@ registerHooks({
   },
 });
 
-const { useEmberStore } = await import('../../../src/app/stores/ember-store.ts');
+const { useDocSessionStore } = await import('../../../src/app/stores/doc-session-store.ts');
 const {
   createConnectNewNodeCommands,
   createAddDocumentNodeCommand,
@@ -43,12 +43,12 @@ async function withCreateDoc(
   impl: (rel: string) => Promise<CreateDocResult>,
   run: () => Promise<void>,
 ): Promise<void> {
-  const original = useEmberStore.getState().createDoc;
-  useEmberStore.setState({ createDoc: impl });
+  const original = useDocSessionStore.getState().createDoc;
+  useDocSessionStore.setState({ createDoc: impl });
   try {
     await run();
   } finally {
-    useEmberStore.setState({ createDoc: original });
+    useDocSessionStore.setState({ createDoc: original });
   }
 }
 

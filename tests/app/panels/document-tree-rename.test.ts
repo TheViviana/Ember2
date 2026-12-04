@@ -28,8 +28,8 @@ void test('行内改名输入对文件夹同样渲染，且文件夹不改写后
 });
 
 void test('改名成功后主动对账索引，覆盖文章与目录后代', () => {
-  assert.match(row, /renamedDocPaths\(emberState\.index\.docs\.keys\(\), path, to\)/);
-  assert.match(row, /await emberState\.reconcilePaths\(\[\.\.\.stale, \.\.\.fresh\]\)/);
+  assert.match(row, /renamedDocPaths\(indexState\.index\.docs\.keys\(\), path, to\)/);
+  assert.match(row, /await indexState\.reconcilePaths\(\[\.\.\.stale, \.\.\.fresh\]\)/);
 });
 
 void test('改名成功后本地状态按前缀迁移', () => {

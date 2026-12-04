@@ -26,9 +26,10 @@ registerHooks({
   },
 });
 
-const { useEmberStore } = await import('../../../src/app/stores/ember-store.ts');
+const { linkIndexNeedsReset, useVaultIndexStore } = await import('../../../src/app/stores/vault-index-store.ts');
+const { useCoreSessionStore } = await import('../../../src/app/stores/core-session-store.ts');
 
-type LinkIndexStatus = ReturnType<typeof useEmberStore.getState>['linkIndexStatus'];
+type LinkIndexStatus = ReturnType<typeof useVaultIndexStore.getState>['linkIndexStatus'];
 type Source = { readonly path: string; readonly sha256: string; readonly text: string };
 type Reader = (paths: readonly string[]) => Promise<readonly Source[]>;
 
@@ -39,7 +40,7 @@ const DOCUMENTS: readonly { readonly path: string; readonly text: string }[] = [
 
 beforeEach(async () => {
   // 不依赖测试文件/进程隔离：每条用例前显式回到空会话并递增代际。
-  await useEmberStore.getState().disposeCore();
+  await useCoreSessionStore.getState().disposeCore();
 });
 
 /** 只替换索引与链接索引切片，其余状态保持 store 原样。 */
@@ -55,7 +56,7 @@ function seedPaths(paths: readonly string[]): void {
     });
   }
   const index: VaultIndexSnapshot = Object.freeze({ docs });
-  useEmberStore.setState({ index, linkIndex: null, linkIndexStatus: 'idle' });
+  useVaultIndexStore.setState({ index, linkIndex: null, linkIndexStatus: 'idle' });
 }
 
 function seedIndex(): void {
@@ -70,17 +71,25 @@ function sourceOf(path: string): Source {
 
 function waitForStatus(target: LinkIndexStatus): Promise<void> {
   return new Promise<void>((resolve) => {
-    if (useEmberStore.getState().linkIndexStatus === target) {
+    if (useVaultIndexStore.getState().linkIndexStatus === target) {
       resolve();
       return;
     }
-    const unsubscribe = useEmberStore.subscribe((state) => {
+    const unsubscribe = useVaultIndexStore.subscribe((state) => {
       if (state.linkIndexStatus !== target) return;
       unsubscribe();
       resolve();
     });
   });
 }
+
+void test('索引失效判断：代际或引用变化才清空链接缓存', () => {
+  const first = Object.freeze({ docs: new Map<string, DocMeta>() });
+  const next = Object.freeze({ docs: new Map<string, DocMeta>() });
+  assert.equal(linkIndexNeedsReset(1, 1, first, first), false);
+  assert.equal(linkIndexNeedsReset(1, 2, first, first), true);
+  assert.equal(linkIndexNeedsReset(1, 1, next, first), true);
+});
 
 void test('ensureLinkIndex 批量 reader：全库只读一批，状态 idle→building→ready', { timeout: 5000 }, async () => {
   seedIndex();
@@ -90,14 +99,14 @@ void test('ensureLinkIndex 批量 reader：全库只读一批，状态 idle→bu
     return Promise.resolve(paths.map(sourceOf));
   };
 
-  assert.equal(useEmberStore.getState().linkIndexStatus, 'idle');
-  useEmberStore.getState().ensureLinkIndex(reader);
-  assert.equal(useEmberStore.getState().linkIndexStatus, 'building');
+  assert.equal(useVaultIndexStore.getState().linkIndexStatus, 'idle');
+  useVaultIndexStore.getState().ensureLinkIndex(reader);
+  assert.equal(useVaultIndexStore.getState().linkIndexStatus, 'building');
 
   await waitForStatus('ready');
   assert.deepEqual(batches, [['a.md', 'b.md']]);
 
-  const state = useEmberStore.getState();
+  const state = useVaultIndexStore.getState();
   assert.equal(state.linkIndex?.sourceCount, 2);
   const backlinks = state.linkIndex === null
     ? []
@@ -116,11 +125,11 @@ void test('任一批次抛错时状态转 error 且不保留索引', { timeout: 
     return Promise.resolve(paths.map(sourceOf));
   };
 
-  useEmberStore.getState().ensureLinkIndex(reader);
-  assert.equal(useEmberStore.getState().linkIndexStatus, 'building');
+  useVaultIndexStore.getState().ensureLinkIndex(reader);
+  assert.equal(useVaultIndexStore.getState().linkIndexStatus, 'building');
 
   await waitForStatus('error');
-  assert.equal(useEmberStore.getState().linkIndex, null);
+  assert.equal(useVaultIndexStore.getState().linkIndex, null);
 });
 
 void test('构建中 disposeCore：旧批次结果被丢弃，不写回新会话', { timeout: 5000 }, async () => {
@@ -134,16 +143,16 @@ void test('构建中 disposeCore：旧批次结果被丢弃，不写回新会话
     return paths.map(sourceOf);
   };
 
-  useEmberStore.getState().ensureLinkIndex(reader);
-  assert.equal(useEmberStore.getState().linkIndexStatus, 'building');
+  useVaultIndexStore.getState().ensureLinkIndex(reader);
+  assert.equal(useVaultIndexStore.getState().linkIndexStatus, 'building');
 
-  await useEmberStore.getState().disposeCore();
+  await useCoreSessionStore.getState().disposeCore();
   gate.open?.();
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 0);
   });
 
-  const state = useEmberStore.getState();
+  const state = useVaultIndexStore.getState();
   assert.equal(state.linkIndex, null);
   assert.equal(state.linkIndexStatus, 'idle');
 });
@@ -179,7 +188,7 @@ void test('130 篇文档：每批 ≤32、最大并发 4、共 5 批', { timeout
     return batchPaths.map((path) => ({ path, sha256: `${path}-sha`, text: '' }));
   };
 
-  useEmberStore.getState().ensureLinkIndex(reader);
+  useVaultIndexStore.getState().ensureLinkIndex(reader);
   // 由第 4 个进入 reader 的调用显式 resolve，不依赖微任务顺序。
   await fourStarted;
 
@@ -194,7 +203,7 @@ void test('130 篇文档：每批 ≤32、最大并发 4、共 5 批', { timeout
   assert.deepEqual([...batchSizes].sort((a, b) => b - a), [32, 32, 32, 32, 2]);
   assert.ok(batchSizes.every((size) => size <= 32));
   assert.ok(maxActive <= 4);
-  assert.equal(useEmberStore.getState().linkIndex?.sourceCount, 130);
+  assert.equal(useVaultIndexStore.getState().linkIndex?.sourceCount, 130);
 });
 
 void test('某批失败后不再领取新批次，在途结果不拼接', { timeout: 5000 }, async () => {
@@ -210,9 +219,9 @@ void test('某批失败后不再领取新批次，在途结果不拼接', { time
     return Promise.resolve(batchPaths.map((path) => ({ path, sha256: `${path}-sha`, text: '' })));
   };
 
-  useEmberStore.getState().ensureLinkIndex(reader);
+  useVaultIndexStore.getState().ensureLinkIndex(reader);
   await waitForStatus('error');
 
-  assert.equal(useEmberStore.getState().linkIndex, null);
+  assert.equal(useVaultIndexStore.getState().linkIndex, null);
   assert.equal(batchSizes.length, 4, '只允许最初 4 个在途批次，失败后不得领取第 5 批');
 });
