@@ -6,7 +6,8 @@
  */
 import { memo, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, MouseEvent as ReactMouseEvent } from 'react';
-import { useEmberStore } from '../stores/ember-store';
+import { useDocSessionStore } from '../stores/doc-session-store';
+import { useVaultIndexStore } from '../stores/vault-index-store';
 import { useTreeStore } from '../stores/tree-store';
 import { pushNotice } from '../stores/notice-store';
 import { vaultApi } from '../../data/app-api.ts';
@@ -78,7 +79,7 @@ export const TreeRow = memo(function TreeRow({
   const expandAncestors = useTreeStore((state) => state.expandAncestors);
   const setActivePath = useTreeStore((state) => state.setActivePath);
   const setOpenError = useTreeStore((state) => state.setOpenError);
-  const openDoc = useEmberStore((state) => state.openDoc);
+  const openDoc = useDocSessionStore((state) => state.openDoc);
   // CR-20261121-57：原位重命名（新建文章后自动进入）。
   const editingPath = useTreeStore((state) => state.editingPath);
   const setEditingPath = useTreeStore((state) => state.setEditingPath);
@@ -219,10 +220,10 @@ export const TreeRow = memo(function TreeRow({
         useTreeStore.getState().renamePath(path, to);
         // CR-20261122-66：改名两端事件都会被自写日志压掉，需主动对账索引；
         // 目录改名要带上全部后代，否则树里仍是旧路径。
-        const emberState = useEmberStore.getState();
-        const { stale, fresh } = renamedDocPaths(emberState.index.docs.keys(), path, to);
+        const indexState = useVaultIndexStore.getState();
+        const { stale, fresh } = renamedDocPaths(indexState.index.docs.keys(), path, to);
         try {
-          await emberState.reconcilePaths([...stale, ...fresh]);
+          await indexState.reconcilePaths([...stale, ...fresh]);
         } catch (error: unknown) {
           pushNotice(`目录索引刷新失败：${formatUnknownError(error, '未知错误')}`, 'warning');
         }

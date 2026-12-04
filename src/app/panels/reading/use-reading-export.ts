@@ -9,7 +9,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { docApi, readingApi } from '../../../data/app-api.ts';
-import { useEmberStore } from '../../stores/ember-store.ts';
+import { useDocSessionStore } from '../../stores/doc-session-store.ts';
+import { useVaultIndexStore } from '../../stores/vault-index-store.ts';
 import {
   buildReadingMarkdown,
   countExportableAnnotations,
@@ -85,7 +86,7 @@ function noteBaseName(title: string): string {
 
 /** 根目录下同名时加 -2/-3；与文档树命名习惯一致。 */
 function nextFreeDocPath(title: string): string {
-  const docs = useEmberStore.getState().index.docs;
+  const docs = useVaultIndexStore.getState().index.docs;
   const base = noteBaseName(title);
   let candidate = `${base}.md`;
   let suffix = 2;
@@ -128,7 +129,7 @@ async function createNoteWithText(
   preferredPath: string | null,
   markdown: string,
 ): Promise<{ docPath: string; docSha: string }> {
-  const store = useEmberStore.getState();
+  const store = useDocSessionStore.getState();
   let target = preferredPath ?? nextFreeDocPath(title);
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const created = await store.createDoc(target);
@@ -149,7 +150,7 @@ async function overwriteNote(
   markdown: string,
   expectedSha: string,
 ): Promise<{ docPath: string; docSha: string }> {
-  const store = useEmberStore.getState();
+  const store = useDocSessionStore.getState();
   const written = await store.writeDocText(docPath, markdown, expectedSha);
   if (!written.ok) throw new Error(writeFailure(written));
   return { docPath, docSha: written.write.sha256 };

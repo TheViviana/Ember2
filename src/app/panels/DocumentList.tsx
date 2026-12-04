@@ -6,14 +6,13 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent as ReactMouseEvent } from 'react';
-import { useEmberStore } from '../stores/ember-store';
+import { useDocSessionStore } from '../stores/doc-session-store';
+import { useCoreSessionStore } from '../stores/core-session-store';
+import { useVaultIndexStore } from '../stores/vault-index-store';
 import { useTreeStore } from '../stores/tree-store';
 import { useCanvasSessionStore } from '../stores/canvas-session-store';
 import { buildTree, flattenVisible } from '../tree/build-tree';
-import {
-  canvasEntryReasonLabel,
-  createCanvasSession,
-} from '../canvas/canvas-open.ts';
+import { canvasEntryReasonLabel, createCanvasSession } from '../canvas/canvas-open.ts';
 import { useStartupCanvas } from './use-startup-canvas.ts';
 import { CANVASES_CHANGED_EVENT } from '../canvas/sample-canvas.ts';
 import { TreeRow } from './TreeRow';
@@ -61,11 +60,11 @@ export interface DocumentListProps {
 }
 
 export function DocumentList({ onOpenImport }: DocumentListProps) {
-  const docs = useEmberStore((state) => state.index.docs);
-  const root = useEmberStore((state) => state.identity?.root ?? null);
-  const openCanvas = useEmberStore((state) => state.openCanvas);
-  const saveCanvas = useEmberStore((state) => state.saveCanvas);
-  const listCanvases = useEmberStore((state) => state.listCanvases);
+  const docs = useVaultIndexStore((state) => state.index.docs);
+  const root = useCoreSessionStore((state) => state.identity?.root ?? null);
+  const openCanvas = useCanvasSessionStore((state) => state.openCanvas);
+  const saveCanvas = useCanvasSessionStore((state) => state.saveCanvas);
+  const listCanvases = useCanvasSessionStore((state) => state.listCanvases);
 
   const activePath = useTreeStore((state) => state.activePath);
   const expanded = useTreeStore((state) => state.expanded);
@@ -125,14 +124,14 @@ export function DocumentList({ onOpenImport }: DocumentListProps) {
   const actions = useMemo(
     () =>
       createDocTreeActions({
-        docs: () => {
-          const state = useEmberStore.getState();
-          return { map: state.index.docs, root: state.identity?.root ?? '' };
-        },
-        createDoc: (rel) => useEmberStore.getState().createDoc(rel),
+        docs: () => ({
+          map: useVaultIndexStore.getState().index.docs,
+          root: useCoreSessionStore.getState().identity?.root ?? '',
+        }),
+        createDoc: (rel) => useDocSessionStore.getState().createDoc(rel),
         vaultApi,
         canvasApi,
-        reconcile: (paths) => useEmberStore.getState().reconcilePaths(paths),
+        reconcile: (paths) => useVaultIndexStore.getState().reconcilePaths(paths),
         refreshDirs,
         notice: pushNotice,
         treeStore: useTreeStore,

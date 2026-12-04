@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { CanvasAiOutput } from '#canvas-format';
 import { pushNotice } from '../stores/notice-store';
-import { useEmberStore } from '../stores/ember-store';
+import { useDocSessionStore } from '../stores/doc-session-store';
+import { useVaultIndexStore } from '../stores/vault-index-store';
 import { formatUnknownError } from '../../core/errors.ts';
 import {
   resolveCanvasConflictAfterInspection,
@@ -236,8 +237,8 @@ export function useCanvasSession(options: UseCanvasSessionOptions): UseCanvasSes
       setFatalCanvas(null);
 
       const docSource = {
-        readLiveText: (path: string) => useEmberStore.getState().docs.get(path)?.text ?? null,
-        readSnapshot: (path: string) => useEmberStore.getState().readDocSnapshot(path),
+        readLiveText: (path: string) => useDocSessionStore.getState().docs.get(path)?.text ?? null,
+        readSnapshot: (path: string) => useDocSessionStore.getState().readDocSnapshot(path),
       };
       const engine = new CanvasEngine({
         host,
@@ -262,7 +263,7 @@ export function useCanvasSession(options: UseCanvasSessionOptions): UseCanvasSes
           void runAiNodeRef.current(aiNodeId);
         },
         readDocLinkCounts: (path) => {
-          const index = useEmberStore.getState().linkIndex;
+          const index = useVaultIndexStore.getState().linkIndex;
           if (index === null) return null;
           const entry = index.entries.get(path);
           return {

@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { vaultApi } from '../../data/app-api.ts';
 import { formatUnknownError } from '../../core/errors.ts';
-import { useEmberStore } from '../stores/ember-store.ts';
+import { useVaultIndexStore } from '../stores/vault-index-store.ts';
+import { useCoreSessionStore } from '../stores/core-session-store.ts';
 import { pushNotice } from '../stores/notice-store.ts';
 import { useTreeStore } from '../stores/tree-store.ts';
 import { collectDirectoryPaths } from '../tree/build-tree.ts';
@@ -11,9 +12,9 @@ export function useKnownDirs(): {
   readonly dirs: ReadonlySet<string>;
   readonly refreshDirs: () => void;
 } {
-  const docs = useEmberStore((state) => state.index.docs);
-  const root = useEmberStore((state) => state.identity?.root ?? null);
-  const maxDepth = useEmberStore((state) => state.constants?.maxScanDepth ?? null);
+  const docs = useVaultIndexStore((state) => state.index.docs);
+  const root = useCoreSessionStore((state) => state.identity?.root ?? null);
+  const maxDepth = useCoreSessionStore((state) => state.constants?.maxScanDepth ?? null);
   const knownDirs = useTreeStore((state) => state.knownDirs);
   const pendingDirs = useTreeStore((state) => state.pendingDirs);
   const setKnownDirs = useTreeStore((state) => state.setKnownDirs);
@@ -22,13 +23,13 @@ export function useKnownDirs(): {
 
   const refreshDirs = useCallback((): void => {
     const request = ++requestRef.current;
-    const target = useEmberStore.getState();
+    const target = useCoreSessionStore.getState();
     const targetRoot = target.identity?.root ?? null;
     const targetMaxDepth = target.constants?.maxScanDepth;
     if (targetRoot === null || targetMaxDepth === undefined) return;
     const current = (): boolean =>
       requestRef.current === request &&
-      useEmberStore.getState().identity?.root === targetRoot;
+      useCoreSessionStore.getState().identity?.root === targetRoot;
 
     void collectDirectoryPaths(vaultApi.list, targetMaxDepth)
       .then((paths) => {

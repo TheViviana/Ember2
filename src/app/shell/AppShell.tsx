@@ -33,11 +33,10 @@ import { useTreeStore } from '../stores/tree-store';
 import { useNoticeStore, pushNotice } from '../stores/notice-store';
 import { requestWindowClose, useCloseFlowStore } from '../stores/close-flow-store';
 import { useShellRequestStore } from './shell-requests.ts';
-import {
-  useCanvasSessionStore,
-  type WorkspaceMode,
-} from '../stores/canvas-session-store';
-import { useEmberStore } from '../stores/ember-store';
+import { useCanvasSessionStore, type WorkspaceMode } from '../stores/canvas-session-store';
+import { useCoreSessionStore } from '../stores/core-session-store';
+import { useDocSessionStore } from '../stores/doc-session-store';
+import { useVaultIndexStore } from '../stores/vault-index-store';
 import { useSurfacesStore } from '../stores/surfaces-store';
 import { useEditorModeRequestStore } from '../stores/editor-mode-requests.ts';
 import { CanvasView, type CanvasViewController } from '../canvas/CanvasView';
@@ -227,11 +226,11 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
   const activeCanvasId = useCanvasSessionStore((state) => state.activeCanvasId);
   const setActiveCanvasId = useCanvasSessionStore((state) => state.setActiveCanvasId);
 
-  const openCanvas = useEmberStore((state) => state.openCanvas);
-  const saveCanvas = useEmberStore((state) => state.saveCanvas);
-  const flushCanvases = useEmberStore((state) => state.flushCanvases);
-  const beginCanvasClosing = useEmberStore((state) => state.beginCanvasClosing);
-  const canvasRegistry = useEmberStore((state) => state.canvasRegistry);
+  const openCanvas = useCanvasSessionStore((state) => state.openCanvas);
+  const saveCanvas = useCanvasSessionStore((state) => state.saveCanvas);
+  const flushCanvases = useCanvasSessionStore((state) => state.flushCanvases);
+  const beginCanvasClosing = useCanvasSessionStore((state) => state.beginCanvasClosing);
+  const canvasRegistry = useCanvasSessionStore((state) => state.canvasRegistry);
 
   const canvasStore = useMemo<CanvasDocumentStore>(
     () => ({
@@ -244,16 +243,16 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
   );
 
   const canvasRef = useRef<CanvasViewController | null>(null);
-  const listCanvases = useEmberStore((state) => state.listCanvases);
+  const listCanvases = useCanvasSessionStore((state) => state.listCanvases);
 
   // ─── Command 系统（CR-20261119-13）──────────────────────────
   const activePath = useTreeStore((state) => state.activePath);
-  const vaultIdentity = useEmberStore((state) => state.identity);
+  const vaultIdentity = useCoreSessionStore((state) => state.identity);
   const vaultName = vaultIdentity?.root.split('/').filter((segment) => segment !== '').at(-1) ?? null;
   // 看板首屏只消费 T0 索引；docs 每次变更生成新数组供 BoardView 重算 KPI。
-  const vaultDocs = useEmberStore((state) => state.index.docs);
-  const linkIndex = useEmberStore((state) => state.linkIndex);
-  const ensureLinkIndex = useEmberStore((state) => state.ensureLinkIndex);
+  const vaultDocs = useVaultIndexStore((state) => state.index.docs);
+  const linkIndex = useVaultIndexStore((state) => state.linkIndex);
+  const ensureLinkIndex = useVaultIndexStore((state) => state.ensureLinkIndex);
   const boardDocs = useMemo(
     () =>
       [...vaultDocs.values()].map((doc) => ({
@@ -352,8 +351,8 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
    * `.md/.txt` 且位于库内 → 直接开编辑窗；其余（含库外 md/txt）走既有导入对话框。
    */
   const openDroppedInEditor = useCallback((paths: readonly string[]): void => {
-    const state = useEmberStore.getState();
-    const root = state.identity?.root ?? null;
+    const root = useCoreSessionStore.getState().identity?.root ?? null;
+    const index = useVaultIndexStore.getState().index;
     const openPaths: string[] = [];
     const importPaths: string[] = [];
     for (const path of paths) {
@@ -362,7 +361,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
         importPaths.push(path);
         continue;
       }
-      const resolved = resolveFinderDocumentPath(path, root, (rel) => state.index.docs.has(rel));
+      const resolved = resolveFinderDocumentPath(path, root, (rel) => index.docs.has(rel));
       if (resolved.kind === 'external') importPaths.push(path);
       else openPaths.push(resolved.path);
     }
@@ -372,10 +371,10 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
 
   const importEffects = useMemo<ImportDialogEffects>(() => ({
     pickFiles: openMarkdownFiles,
-    flush: () => useEmberStore.getState().flushDocs(),
+    flush: () => useDocSessionStore.getState().flushDocs(),
     importFile: (sourcePath, targetDir, conflict) =>
       vaultApi.import(sourcePath, targetDir, conflict),
-    reconcile: (path) => useEmberStore.getState().reconcilePaths([path]),
+    reconcile: (path) => useVaultIndexStore.getState().reconcilePaths([path]),
   }), []);
 
   // ─── P6：搜索替换 / 健康 / 历史 / 效率工具 ──────────────────
@@ -386,9 +385,9 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
   const replaceEffects = useMemo<ReplaceRunnerEffects>(() => ({
     scan: () => vaultApi.scan(),
     read: (path) => docApi.read(path),
-    flush: () => useEmberStore.getState().flushDocs(),
+    flush: () => useDocSessionStore.getState().flushDocs(),
     replace: (items) => vaultApi.replace(items),
-    reconcile: (paths) => useEmberStore.getState().reconcilePaths(paths),
+    reconcile: (paths) => useVaultIndexStore.getState().reconcilePaths(paths),
     yieldControl: () => new Promise<void>((resolve) => { setTimeout(resolve, 0); }),
   }), []);
 
@@ -406,14 +405,14 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
       const current = await docApi.read(path);
       return { text: current.text, sha256: current.sha256 };
     },
-    flush: () => useEmberStore.getState().flushDocs(),
+    flush: () => useDocSessionStore.getState().flushDocs(),
     restore: (request) => historyApi.restore(request),
     delete: (docId, version) => historyApi.delete(docId, version),
     purge: (docId) => historyApi.purge(docId),
-    reconcile: (path) => useEmberStore.getState().reconcilePaths([path]),
+    reconcile: (path) => useVaultIndexStore.getState().reconcilePaths([path]),
   }), []);
 
-  const openDocs = useEmberStore((state) => state.docs);
+  const openDocs = useDocSessionStore((state) => state.docs);
   const activeDocId = useMemo(() => {
     if (activePath === null) return null;
     const doc = openDocs.get(activePath);

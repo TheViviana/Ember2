@@ -29,7 +29,9 @@ import {
   type SwitchStateSnapshot,
 } from '../../features/library/switch-coordinator.ts';
 import { lockAllEditors, resumeAllEditors } from '../editor-lock-registry.ts';
-import { useEmberStore } from '../stores/ember-store.ts';
+import { useCoreSessionStore } from '../stores/core-session-store.ts';
+import { useDocSessionStore } from '../stores/doc-session-store.ts';
+import { useCanvasSessionStore } from '../stores/canvas-session-store.ts';
 import { pushNotice } from '../stores/notice-store.ts';
 import { validateLibraryPath } from '../../features/library/library-validate.ts';
 import { mapLibraryIpcError } from '../../features/library/library-errors.ts';
@@ -99,10 +101,10 @@ export function LibrarySettingsBody({ onCloseSettings }: LibrarySettingsBodyProp
     coordinatorRef.current = createSwitchCoordinator({
       effects: {
         async flushDocs() {
-          await useEmberStore.getState().flushDocs();
+          await useDocSessionStore.getState().flushDocs();
         },
         async flushCanvases() {
-          await useEmberStore.getState().flushCanvases();
+          await useCanvasSessionStore.getState().flushCanvases();
         },
         lockEditors() {
           lockAllEditors();
@@ -111,20 +113,20 @@ export function LibrarySettingsBody({ onCloseSettings }: LibrarySettingsBodyProp
           resumeAllEditors();
         },
         sealCanvases() {
-          useEmberStore.getState().beginCanvasClosing();
+          useCanvasSessionStore.getState().beginCanvasClosing();
         },
         unsealCanvases() {
-          useEmberStore.getState().cancelCanvasClosing();
+          useCanvasSessionStore.getState().cancelCanvasClosing();
         },
         async libraryCurrent(id: string) {
           const request: LibraryCurrentRequest = { id };
           await libraryApi.current(request);
         },
         async disposeCore() {
-          await useEmberStore.getState().disposeCore();
+          await useCoreSessionStore.getState().disposeCore();
         },
         async rebuildCore() {
-          await useEmberStore.getState().rebuildCore();
+          await useCoreSessionStore.getState().rebuildCore();
         },
         async reloadLibraryList() {
           await refreshList();

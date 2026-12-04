@@ -13,7 +13,7 @@ import {
   type CloseFlowView,
   type CloseTarget,
 } from '../window-close-flow.ts';
-import { useEmberStore } from './ember-store';
+import { useDocSessionStore } from './doc-session-store';
 import { pushNotice } from './notice-store';
 
 export interface CloseFlowStoreState {
@@ -26,7 +26,7 @@ export const useCloseFlowStore = create<CloseFlowStoreState>()(() => ({
 
 const flow = createCloseFlow({
   getDoc: (path) => {
-    const doc = useEmberStore.getState().docs.get(path);
+    const doc = useDocSessionStore.getState().docs.get(path);
     if (!doc) return null;
     return {
       dirty: doc.dirty,
@@ -35,10 +35,10 @@ const flow = createCloseFlow({
       errorMessage: doc.error?.message ?? null,
     };
   },
-  hasDoc: (path) => useEmberStore.getState().docs.has(path),
-  saveDoc: (path) => useEmberStore.getState().saveDoc(path),
+  hasDoc: (path) => useDocSessionStore.getState().docs.has(path),
+  saveDoc: (path) => useDocSessionStore.getState().saveDoc(path),
   closeDoc: (path) => {
-    useEmberStore.getState().closeDoc(path);
+    useDocSessionStore.getState().closeDoc(path);
   },
   closeWindow: (windowId) => {
     closeWindow(windowId);

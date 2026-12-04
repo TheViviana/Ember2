@@ -7,7 +7,9 @@ import type { ReactNode } from 'react';
 import type { CoreStatus } from '../../core/core';
 import { posixBaseName } from '../../core/path-utils.ts';
 import { countUnsaved } from '../../editor/save-phases.ts';
-import { useEmberStore } from '../stores/ember-store';
+import { useDocSessionStore } from '../stores/doc-session-store';
+import { useCoreSessionStore } from '../stores/core-session-store';
+import { useVaultIndexStore } from '../stores/vault-index-store';
 import { useTreeStore } from '../stores/tree-store';
 import type { CanvasStats } from '../shell/use-canvas-stats.ts';
 import {
@@ -48,16 +50,16 @@ export interface StatusBarProps {
 }
 
 export function StatusBar({ canvasStats = null, onResetZoom, onFitAll }: StatusBarProps): ReactNode {
-  const status = useEmberStore((s) => s.status);
-  const docCount = useEmberStore((s) => s.index.docs.size);
-  const unsavedCount = useEmberStore((s) => countUnsaved(s.docs.values()));
-  const root = useEmberStore((s) => s.identity?.root ?? '');
-  const readonly = useEmberStore((s) => s.identity?.readonly ?? false);
+  const status = useCoreSessionStore((s) => s.status);
+  const docCount = useVaultIndexStore((s) => s.index.docs.size);
+  const unsavedCount = useDocSessionStore((s) => countUnsaved(s.docs.values()));
+  const root = useCoreSessionStore((s) => s.identity?.root ?? '');
+  const readonly = useCoreSessionStore((s) => s.identity?.readonly ?? false);
   const activePath = useTreeStore((s) => s.activePath);
-  const doc = useEmberStore((s) =>
+  const doc = useDocSessionStore((s) =>
     activePath === null ? null : (s.docs.get(activePath) ?? null),
   );
-  const meta = useEmberStore((s) =>
+  const meta = useVaultIndexStore((s) =>
     activePath === null ? null : (s.index.docs.get(activePath) ?? null),
   );
 

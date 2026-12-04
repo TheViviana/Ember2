@@ -4,7 +4,7 @@
  * 与文档树拖拽同源：vault_rename → 主动对账 → 树/收藏同步，避免 watcher 漏事件。
  */
 import { vaultApi } from '../../data/app-api.ts';
-import { useEmberStore } from '../stores/ember-store.ts';
+import { useVaultIndexStore } from '../stores/vault-index-store.ts';
 import { useTreeStore } from '../stores/tree-store.ts';
 import { useFavoritesStore } from '../stores/knowledge-favorites-store.ts';
 import { pushNotice } from '../stores/notice-store.ts';
@@ -30,10 +30,10 @@ export async function moveDocToFolder(from: string, targetDir: string): Promise<
     return false;
   }
 
-  const paths = [...useEmberStore.getState().index.docs.keys()];
+  const paths = [...useVaultIndexStore.getState().index.docs.keys()];
   const { stale, fresh } = renamedDocPaths(paths, from, to);
   try {
-    await useEmberStore.getState().reconcilePaths([...stale, ...fresh]);
+    await useVaultIndexStore.getState().reconcilePaths([...stale, ...fresh]);
   } catch (error: unknown) {
     pushNotice(`索引刷新失败：${formatUnknownError(error, '未知错误')}`, 'warning');
   }

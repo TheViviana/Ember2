@@ -3,7 +3,7 @@
  * 与 AI 配置变化接到纯投影控制器上，不做任何计算。
  */
 import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
-import { useEmberStore } from '../stores/ember-store.ts';
+import { useDocSessionStore } from '../stores/doc-session-store.ts';
 import type { CanvasEngine } from './engine.ts';
 import { createSplitPreviewProjection } from './use-split-previews.ts';
 
@@ -27,7 +27,7 @@ export function startSplitPreviewProjection(
   const offDocument = engine.subscribeDocumentChanges(() => {
     void projection.refresh();
   });
-  const offDocs = useEmberStore.subscribe((state, previous) => {
+  const offDocs = useDocSessionStore.subscribe((state, previous) => {
     if (state.docs === previous.docs) return;
     void projection.refresh({ force: true });
   });

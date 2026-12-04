@@ -5,14 +5,13 @@
  * 本组件只做渲染与打开动作；抽屉外壳、热区与高度拖拽由 KnowledgeDrawer 负责。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type {
-  DragEvent as ReactDragEvent,
-  MouseEvent as ReactMouseEvent,
-  PointerEvent as ReactPointerEvent,
-} from 'react';
+import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { getViewport, openWindow } from '../../windows/use-window-manager.ts';
 import { EDITOR_WINDOW_CONTENT } from '../../windows/content-types.ts';
-import { useEmberStore } from '../stores/ember-store.ts';
+import { useDocSessionStore } from '../stores/doc-session-store.ts';
+import { useCoreSessionStore } from '../stores/core-session-store.ts';
+import { useVaultIndexStore } from '../stores/vault-index-store.ts';
 import { useCanvasSessionStore } from '../stores/canvas-session-store.ts';
 import { pushNotice } from '../stores/notice-store.ts';
 import { useLibraryDataStore } from '../stores/library-data-store.ts';
@@ -301,10 +300,10 @@ function LibraryCard({
 }
 
 export function KnowledgeLibraryBody() {
-  const docs = useEmberStore((state) => state.index.docs);
-  const listCanvases = useEmberStore((state) => state.listCanvases);
-  const openCanvas = useEmberStore((state) => state.openCanvas);
-  const saveCanvas = useEmberStore((state) => state.saveCanvas);
+  const docs = useVaultIndexStore((state) => state.index.docs);
+  const listCanvases = useCanvasSessionStore((state) => state.listCanvases);
+  const openCanvas = useCanvasSessionStore((state) => state.openCanvas);
+  const saveCanvas = useCanvasSessionStore((state) => state.saveCanvas);
   const canvases = useCanvasSessionStore((state) => state.canvases);
   const setCanvases = useCanvasSessionStore((state) => state.setCanvases);
   const setListError = useCanvasSessionStore((state) => state.setListError);
@@ -333,7 +332,7 @@ export function KnowledgeLibraryBody() {
   const [dragGhost, setDragGhost] = useState<{ x: number; y: number; title: string } | null>(null);
   const [cleanupAnnotations, setCleanupAnnotations] = useState(false);
   const [orphanBusy, setOrphanBusy] = useState(false);
-  const root = useEmberStore((state) => state.identity?.root ?? '');
+  const root = useCoreSessionStore((state) => state.identity?.root ?? '');
   const favoritePaths = useFavoritesStore((state) => state.paths);
   const setFavoritesRoot = useFavoritesStore((state) => state.setRoot);
   const addFavorite = useFavoritesStore((state) => state.add);
@@ -585,7 +584,7 @@ export function KnowledgeLibraryBody() {
       try {
         if (deleteTarget.kind === 'doc') {
           await vaultApi.remove(deleteTarget.path);
-          await useEmberStore.getState().reconcilePaths([deleteTarget.path]);
+          await useVaultIndexStore.getState().reconcilePaths([deleteTarget.path]);
           pushNotice('文章已移入回收站', 'info');
           await loadLibraryData();
         } else if (deleteTarget.kind === 'canvas') {
@@ -624,7 +623,7 @@ export function KnowledgeLibraryBody() {
     const taken = new Set(docs.keys());
     let rel = '未命名.md';
     for (let n = 2; taken.has(rel); n += 1) rel = `未命名 ${n}.md`;
-    void useEmberStore
+    void useDocSessionStore
       .getState()
       .createDoc(rel)
       .then(async (result) => {

@@ -7,7 +7,7 @@
 import { useLayoutEffect, useRef, useState, useEffect, type FormEvent } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { positionDocSubmenu, type SubmenuAnchorRect } from '../canvas/doc-submenu-model.ts';
-import { useEmberStore } from '../stores/ember-store';
+import { useDocSessionStore } from '../stores/doc-session-store';
 import { useTreeStore } from '../stores/tree-store';
 import { validateNewDocPath } from './doc-new.ts';
 import { openWindow, getViewport } from '../../windows/use-window-manager.ts';
@@ -30,7 +30,7 @@ export function DocNewInput({ anchor, targetDir, onClose }: DocNewInputProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const createDoc = useEmberStore((state) => state.createDoc);
+  const createDoc = useDocSessionStore((state) => state.createDoc);
   const expandAncestors = useTreeStore((state) => state.expandAncestors);
   const setActivePath = useTreeStore((state) => state.setActivePath);
 

@@ -10,7 +10,6 @@ import {
   SAMPLE_CANVAS_ID,
   ensureSampleCanvas,
 } from '../canvas/sample-canvas.ts';
-import { useEmberStore } from '../stores/ember-store';
 import { useCanvasSessionStore } from '../stores/canvas-session-store';
 import { onboardingApi, vaultApi } from '../../data/app-api.ts';
 import { pushNotice } from '../stores/notice-store';
@@ -29,7 +28,7 @@ export function HelpSettingsBody({ onClose }: HelpSettingsBodyProps) {
     if (busy) return;
     setBusy(true);
     try {
-      const store = useEmberStore.getState();
+      const store = useCanvasSessionStore.getState();
       const result = await ensureSampleCanvas({ open: store.openCanvas, save: store.saveCanvas });
       if (result === 'failed') {
         pushNotice('示例画布生成失败，请稍后再试', 'error');
@@ -57,7 +56,7 @@ export function HelpSettingsBody({ onClose }: HelpSettingsBodyProps) {
     if (busy) return;
     setBusy(true);
     try {
-      const store = useEmberStore.getState();
+      const store = useCanvasSessionStore.getState();
       const entries = await store.listCanvases();
       const sample = entries.find((entry) => entry.id === SAMPLE_CANVAS_ID);
       if (sample === undefined || sample.path === undefined || sample.path === '') {

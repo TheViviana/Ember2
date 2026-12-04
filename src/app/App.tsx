@@ -11,21 +11,23 @@ import { lockAllEditors, resumeAllEditors } from './editor-lock-registry';
 import { flushAllReadings } from './reading-flush-registry';
 import { AppShell } from './shell/AppShell';
 import { SpatialWorkspaceHost } from '../features/spatial/SpatialWorkspaceHost.tsx';
-import { useEmberStore } from './stores/ember-store';
+import { useCoreSessionStore } from './stores/core-session-store';
+import { useDocSessionStore } from './stores/doc-session-store';
+import { useCanvasSessionStore } from './stores/canvas-session-store';
 import { registerBuiltInWindowContent } from './window-content.ts';
 
 registerBuiltInWindowContent();
 
 export function App() {
-  const status = useEmberStore((state) => state.status);
-  const identity = useEmberStore((state) => state.identity);
-  const lastError = useEmberStore((state) => state.lastError);
-  const start = useEmberStore((state) => state.start);
-  const flushDocs = useEmberStore((state) => state.flushDocs);
-  const canvasRegistry = useEmberStore((state) => state.canvasRegistry);
-  const flushCanvases = useEmberStore((state) => state.flushCanvases);
-  const beginCanvasClosing = useEmberStore((state) => state.beginCanvasClosing);
-  const cancelCanvasClosing = useEmberStore((state) => state.cancelCanvasClosing);
+  const status = useCoreSessionStore((state) => state.status);
+  const identity = useCoreSessionStore((state) => state.identity);
+  const lastError = useCoreSessionStore((state) => state.lastError);
+  const start = useCoreSessionStore((state) => state.start);
+  const flushDocs = useDocSessionStore((state) => state.flushDocs);
+  const canvasRegistry = useCanvasSessionStore((state) => state.canvasRegistry);
+  const flushCanvases = useCanvasSessionStore((state) => state.flushCanvases);
+  const beginCanvasClosing = useCanvasSessionStore((state) => state.beginCanvasClosing);
+  const cancelCanvasClosing = useCanvasSessionStore((state) => state.cancelCanvasClosing);
   const [closeError, setCloseError] = useState<string | null>(null);
   const [guardError, setGuardError] = useState<string | null>(null);
   // 开屏：每次进程启动播放一次；至少播完主镜头，再淡出到主界面或错误态。

@@ -74,7 +74,9 @@ import {
 import { aiApi, docApi, mediaApi } from '../../data/app-api.ts';
 import { addMediaNodeWithDisplayTitle } from './media-node-labels.ts';
 import type { DragDropDropEvent } from '../../data/drag-drop-port';
-import { useEmberStore } from '../stores/ember-store';
+import { useDocSessionStore } from '../stores/doc-session-store';
+import { useCoreSessionStore } from '../stores/core-session-store';
+import { useVaultIndexStore } from '../stores/vault-index-store';
 import { useTreeStore } from '../stores/tree-store.ts';
 import { useEditorModeRequestStore } from '../stores/editor-mode-requests.ts';
 import { useTranslateStore } from '../translate/translate-store.ts';
@@ -317,10 +319,10 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
   /** System Prompt 预览弹窗；null=关闭。 */
   const [promptPreview, setPromptPreview] = useState<AiPromptPreview | null>(null);
 
-  const resolveDocPath = useEmberStore((state) => state.resolveDocPath);
-  const libraryRoot = useEmberStore((state) => state.identity?.root ?? null);
+  const resolveDocPath = useDocSessionStore((state) => state.resolveDocPath);
+  const libraryRoot = useCoreSessionStore((state) => state.identity?.root ?? null);
   // 存在性必须查知识库索引（index.docs），不能用「已打开文档」docs，否则未打开即误判死链。
-  const index = useEmberStore((state) => state.index);
+  const index = useVaultIndexStore((state) => state.index);
   const hasDoc = useMemo(
     () => (path: string): boolean => index.docs.has(path),
     [index],
@@ -339,9 +341,9 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
 
   // CR-20261121-56：卡片出链/反链数据源——画布挂载即幂等触发后台链接索引；
   // 索引就绪后强制重算视图（node-layer 卡片第 3 行随 setNodes 重绘）。
-  const linkIndexStatus = useEmberStore((state) => state.linkIndexStatus);
+  const linkIndexStatus = useVaultIndexStore((state) => state.linkIndexStatus);
   useEffect(() => {
-    void useEmberStore.getState().ensureLinkIndex();
+    void useVaultIndexStore.getState().ensureLinkIndex();
   }, []);
   useEffect(() => {
     if (linkIndexStatus !== 'ready') return;
@@ -492,11 +494,10 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         if (node === undefined) return;
         // 文档节点：双击打开关联文章，不进入文本编辑。
         if (node.type === 'document' && typeof node.docPath === 'string' && node.docPath !== '') {
-          const emberState = useEmberStore.getState();
           const link = classifyDocLink(
             node.docPath,
-            emberState.resolveDocPath,
-            (path) => emberState.index.docs.has(path),
+            useDocSessionStore.getState().resolveDocPath,
+            (path) => useVaultIndexStore.getState().index.docs.has(path),
           );
           if (link.kind === 'dead') {
             pushNotice(`文档不存在：${link.effectivePath}`, 'error');
@@ -688,7 +689,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
         sourceLabel: label,
       });
     };
-    const live = useEmberStore.getState().docs.get(path)?.text;
+    const live = useDocSessionStore.getState().docs.get(path)?.text;
     if (live !== undefined) {
       start(live);
       return;
@@ -1408,7 +1409,7 @@ export const CanvasView = forwardRef<CanvasViewController, CanvasViewProps>(func
    * 只比较 docs 引用，避免无关 store 更新触发画布重绘。
    */
   useEffect(() => {
-    return useEmberStore.subscribe((state, previous) => {
+    return useDocSessionStore.subscribe((state, previous) => {
       if (state.docs === previous.docs) return;
       sessionRef.current?.engine.refreshDocPreviews();
     });

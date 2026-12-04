@@ -13,7 +13,8 @@ import {
   makeNodeId,
 } from './canvas-interactions.ts';
 import type { CanvasEngine } from './engine.ts';
-import { useEmberStore } from '../stores/ember-store';
+import { useDocSessionStore } from '../stores/doc-session-store';
+import { useVaultIndexStore } from '../stores/vault-index-store';
 import { pushNotice } from '../stores/notice-store';
 import { docApi } from '../../data/app-api';
 
@@ -55,7 +56,7 @@ export function createDocumentNode(
 
 /** 在库根创建唯一文件名；已存在只换名，其它错误直接通知。 */
 export async function createUniqueArticle(baseName: string): Promise<string | null> {
-  const store = useEmberStore.getState();
+  const store = useDocSessionStore.getState();
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const candidate = attempt === 0 ? `${baseName}.md` : `${baseName}-${attempt + 1}.md`;
     const result = await store.createDoc(candidate);
@@ -73,8 +74,8 @@ export async function createUniqueArticle(baseName: string): Promise<string | nu
 export async function createAiAnswerArticle(text: string): Promise<string | null> {
   const rel = await createUniqueArticle('AI 回答');
   if (rel === null) return null;
-  const store = useEmberStore.getState();
-  let sha256 = store.index.docs.get(rel)?.sha256;
+  const store = useDocSessionStore.getState();
+  let sha256 = useVaultIndexStore.getState().index.docs.get(rel)?.sha256;
   // 空串是“未知”：不能直接作为 expectedSha（'' 还表示“期望文件不存在”）。
   if (sha256 === undefined || sha256 === '') {
     try {

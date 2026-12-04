@@ -10,7 +10,7 @@ import { aiApi, docApi, webApi } from '../../data/app-api.ts';
 import { htmlToArticle } from '../../core/html-to-markdown.ts';
 import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
 import { pushNotice } from '../stores/notice-store';
-import { useEmberStore } from '../stores/ember-store';
+import { useDocSessionStore } from '../stores/doc-session-store';
 import {
   makeEdgeId,
   makeNodeId,
@@ -162,7 +162,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
             return rel === null ? { ok: false, reason: 'failed' } : { ok: true, docPath: rel };
           },
           writeDocText: (path, text, expectedSha) =>
-            useEmberStore.getState().writeDocText(path, text, expectedSha),
+            useDocSessionStore.getState().writeDocText(path, text, expectedSha),
           invalidateDocPreview: (path) => engine.invalidateDocPreview(path),
           refreshViews: () => engine.refreshViews(),
         },
@@ -195,7 +195,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
       let outcome: AiRunOutcome = 'skipped';
       const runner = createAiNodeRunner({
         getDocument: () => engine.getDocument(),
-        liveText: (path) => useEmberStore.getState().docs.get(path)?.text ?? null,
+        liveText: (path) => useDocSessionStore.getState().docs.get(path)?.text ?? null,
         readSnapshot: (path) => docApi.read(path),
         aiConfig: useAiChatStore.getState().config,
         systemContext: readSystemContext(engine),
@@ -428,7 +428,7 @@ export function useCanvasAiRuns(options: UseCanvasAiRunsOptions): CanvasAiRuns {
     (engine: CanvasEngine, runNodeId: string, onCommitted?: () => void) =>
       createSplitNodeRunner({
       getDocument: () => engine.getDocument(),
-      liveText: (path) => useEmberStore.getState().docs.get(path)?.text ?? null,
+      liveText: (path) => useDocSessionStore.getState().docs.get(path)?.text ?? null,
       readSnapshot: (path) => docApi.read(path),
       aiConfig: useAiChatStore.getState().config,
       systemContext: readSystemContext(engine),

@@ -4,7 +4,7 @@
  * 关闭经 close-guard 的 onCloseRequested 两阶段拦截）；整条作为窗口拖拽区，交互元素显式排除拖拽。
  */
 import type { RefObject } from 'react';
-import { useEmberStore } from '../stores/ember-store';
+import { useCoreSessionStore } from '../stores/core-session-store';
 import type { WorkspaceMode } from '../stores/canvas-session-store';
 import {
   BishopIcon,
@@ -64,8 +64,8 @@ export function Topbar({
   settingsButtonRef,
   focusFade = false,
 }: TopbarProps) {
-  const readonly = useEmberStore((state) => state.identity?.readonly ?? false);
-  const coreStatus = useEmberStore((state) => state.status);
+  const readonly = useCoreSessionStore((state) => state.identity?.readonly ?? false);
+  const coreStatus = useCoreSessionStore((state) => state.status);
   const connection = connectionOf(coreStatus);
   const active = mode === 'docs' ? 'docs' : 'canvas';
 

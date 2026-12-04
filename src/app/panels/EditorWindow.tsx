@@ -24,7 +24,9 @@ import {
 import { getViewport, openWindow } from '../../windows/use-window-manager.ts';
 import { EDITOR_WINDOW_CONTENT } from '../../windows/content-types.ts';
 import type { WindowContentProps } from '../../windows/use-window-manager.ts';
-import { useEmberStore } from '../stores/ember-store';
+import { useDocSessionStore } from '../stores/doc-session-store';
+import { useCoreSessionStore } from '../stores/core-session-store';
+import { useVaultIndexStore } from '../stores/vault-index-store';
 import { pushNotice } from '../stores/notice-store';
 import { EmberIpcError } from '../../data/ipc-client.ts';
 import { aiApi, docApi } from '../../data/app-api.ts';
@@ -67,18 +69,18 @@ const aiTextRun = createAiTextRun({
 });
 
 const backlinksFlow = createBacklinksFlow({
-  ensureIndex: () => useEmberStore.getState().ensureLinkIndex(),
-  getIndex: () => useEmberStore.getState().linkIndex,
+  ensureIndex: () => useVaultIndexStore.getState().ensureLinkIndex(),
+  getIndex: () => useVaultIndexStore.getState().linkIndex,
   backlinksOf,
 });
 
 export function EditorWindow({ record }: WindowContentProps) {
   /** windowId 永远保留初始路径；实际文档路径可随外部改名迁移。 */
   const windowId = record.id;
-  const resolveDocPath = useEmberStore((state) => state.resolveDocPath);
+  const resolveDocPath = useDocSessionStore((state) => state.resolveDocPath);
   const path = resolveEditorDocumentPath(windowId, resolveDocPath);
-  const docState = useEmberStore((state) => state.docs.get(path) ?? null);
-  const openDoc = useEmberStore((state) => state.openDoc);
+  const docState = useDocSessionStore((state) => state.docs.get(path) ?? null);
+  const openDoc = useDocSessionStore((state) => state.openDoc);
   const closeFlow = useCloseFlowStore((state) => state.views.get(windowId) ?? null);
   const translateState = useTranslateStore();
   const translation =
@@ -223,9 +225,9 @@ export function EditorWindow({ record }: WindowContentProps) {
         awaitOpen: opening,
         release: () =>
           editorBindings.release(windowId, token, {
-            hasDoc: (target) => useEmberStore.getState().docs.has(target),
-            saveDoc: (target) => useEmberStore.getState().saveDoc(target),
-            closeDoc: (target) => useEmberStore.getState().closeDoc(target),
+            hasDoc: (target) => useDocSessionStore.getState().docs.has(target),
+            saveDoc: (target) => useDocSessionStore.getState().saveDoc(target),
+            closeDoc: (target) => useDocSessionStore.getState().closeDoc(target),
           }),
         report: (message) => pushNotice(message, 'error'),
       });
@@ -244,10 +246,10 @@ export function EditorWindow({ record }: WindowContentProps) {
 
   const host: EditorHost = {
     writeBack: (target, text) => {
-      useEmberStore.getState().editDoc(target, text);
+      useDocSessionStore.getState().editDoc(target, text);
     },
     resolveConflict: async (target, choice) => {
-      await useEmberStore.getState().resolveDocConflict(target, choice);
+      await useDocSessionStore.getState().resolveDocConflict(target, choice);
     },
     requestCloseWindow: (target) => {
       // 统一经 app 层协调器；窗口层只转发，不直接 closeWindow。
@@ -260,11 +262,11 @@ export function EditorWindow({ record }: WindowContentProps) {
       pushNotice(message, tone);
     },
     resolveFileReference: async (sourcePath) => {
-      const state = useEmberStore.getState();
+      const root = useCoreSessionStore.getState().identity?.root ?? null;
       const reference = resolveInboxFileReference(
         sourcePath,
-        state.identity?.root ?? null,
-        (relativePath) => state.index.docs.has(relativePath),
+        root,
+        (relativePath) => useVaultIndexStore.getState().index.docs.has(relativePath),
       );
       if (reference === null) return null;
       try {
@@ -293,7 +295,7 @@ export function EditorWindow({ record }: WindowContentProps) {
         };
 
   // 阅读窗口：标题 / 标签来自 frontmatter；写回沿用 doc-store 的自动保存与冲突矩阵。
-  const libraryRoot = useEmberStore((state) => state.identity?.root ?? null);
+  const libraryRoot = useCoreSessionStore((state) => state.identity?.root ?? null);
   const libraryName = libraryRoot?.split('/').filter((segment) => segment !== '').pop() ?? null;
   const frontmatter = useMemo(
     () => (docState === null ? null : parseFrontmatter(docState.text).frontmatter),
@@ -303,10 +305,10 @@ export function EditorWindow({ record }: WindowContentProps) {
   const documentTitle = frontmatter?.title;
 
   // 反向链接索引单源：只订阅状态，索引读取与折叠交给 backlinksFlow。
-  const linkIndexStatus = useEmberStore((state) => state.linkIndexStatus);
+  const linkIndexStatus = useVaultIndexStore((state) => state.linkIndexStatus);
 
   const handleTagsChange = (next: readonly string[]): void => {
-    const state = useEmberStore.getState();
+    const state = useDocSessionStore.getState();
     const current = state.docs.get(path) ?? null;
     if (current === null) return;
     const result = withDocumentTags(current.text, next);
@@ -318,7 +320,7 @@ export function EditorWindow({ record }: WindowContentProps) {
   };
 
   const handleTranslate = (selectedText: string | null): void => {
-    const current = useEmberStore.getState().docs.get(path) ?? null;
+    const current = useDocSessionStore.getState().docs.get(path) ?? null;
     if (current === null) return;
     // 对照内联（CR-20261121-43）：只译正文——frontmatter 不渲染也不翻译。
     const body = selectedText ?? parseFrontmatter(current.text).body;
@@ -341,9 +343,9 @@ export function EditorWindow({ record }: WindowContentProps) {
   // CR-20261120-34：预览内链 → 与画布文档节点同一打开口径（库内索引命中才开窗）。
   // CR-R2-3：接入库内文档打开闸门单源；顺带获得改名别名解析（修正）。
   const handleOpenInternalLink = (target: string): void => {
-    const state = useEmberStore.getState();
+    const state = useDocSessionStore.getState();
     openLibraryDocument(target, {
-      hasDoc: (path) => state.index.docs.has(path),
+      hasDoc: (path) => useVaultIndexStore.getState().index.docs.has(path),
       resolveDocPath: state.resolveDocPath,
       open: (path) => openWindow(path, EDITOR_WINDOW_CONTENT, getViewport()),
       onMissing: (path) => pushNotice(`未找到文档：${path}`, 'warning'),
