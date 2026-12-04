@@ -6,8 +6,7 @@
  * 所有外部能力经 deps 注入，失败路径可在 node 下用 fake deps 覆盖。
  */
 import { formatUnknownError } from '../../core/errors.ts';
-import type { AiChatConfig } from '../../features/ai/ai-chat-store.ts';
-import { startChatSession, type ChatSession } from '../../features/ai/chat-session.ts';
+import { startChatSession, type AiChatConfig, type ChatSession } from '../../features/ai/public.ts';
 import type { AiChatRequest } from '../../types/ipc.ts';
 import {
   AI_RUN_MAX_CHARS,

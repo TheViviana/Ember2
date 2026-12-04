@@ -5,10 +5,13 @@
  * merge → 文本节点或 merge → 空文档。输入超过预算时拒绝执行并报数。
  */
 import { formatUnknownError } from '../../core/errors.ts';
-import type { AiChatConfig } from '../../features/ai/ai-chat-store.ts';
-import { startChatSession, type ChatSession } from '../../features/ai/chat-session.ts';
-import { charBudgetFor } from '../../features/ai/model-budget.ts';
-import { composeSystemPrompt } from '../../features/ai/system-prompt.ts';
+import {
+  charBudgetFor,
+  composeSystemPrompt,
+  startChatSession,
+  type AiChatConfig,
+  type ChatSession,
+} from '../../features/ai/public.ts';
 import type { AiChatRequest } from '../../types/ipc.ts';
 import type { AiRunApplyResult, AiRunOutput, AiRunSnapshot, AiStreamHandlers } from './ai-node-run.ts';
 import {

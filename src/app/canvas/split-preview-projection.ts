@@ -2,7 +2,7 @@
  * split 块数预览的 app 层装配：只负责把 engine 文档变更、文档正文变化
  * 与 AI 配置变化接到纯投影控制器上，不做任何计算。
  */
-import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
+import { useAiChatStore } from '../../features/ai/public.ts';
 import { useDocSessionStore } from '../stores/doc-session-store.ts';
 import type { CanvasEngine } from './engine.ts';
 import { createSplitPreviewProjection } from './use-split-previews.ts';

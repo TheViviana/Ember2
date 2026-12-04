@@ -11,9 +11,12 @@ import {
   type SplitRerunConfirmSignal,
 } from '../../core/canvas/split-rerun-contract.ts';
 import { formatUnknownError } from '../../core/errors.ts';
-import type { AiChatConfig } from '../../features/ai/ai-chat-store.ts';
-import { startChatSession, type ChatSession } from '../../features/ai/chat-session.ts';
-import { composeSystemPrompt } from '../../features/ai/system-prompt.ts';
+import {
+  composeSystemPrompt,
+  startChatSession,
+  type AiChatConfig,
+  type ChatSession,
+} from '../../features/ai/public.ts';
 import type { AiChatRequest } from '../../types/ipc.ts';
 import { buildSplitFullText, computeSplitChunks } from './split-preview.ts';
 import {

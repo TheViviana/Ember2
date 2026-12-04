@@ -5,7 +5,7 @@
  * 提示词节点=指令（方向无关，按连线顺序拼接，空提示词跳过）；无素材时节点指令直接
  * 作为独立生成器的输入，只有指令与素材皆空才算空输入。
  */
-import { composeSystemPrompt } from '../../features/ai/system-prompt.ts';
+import { composeSystemPrompt } from '../../features/ai/public.ts';
 import type { CanvasAiOutput } from '#canvas-format';
 
 export interface AiNeighborDoc {

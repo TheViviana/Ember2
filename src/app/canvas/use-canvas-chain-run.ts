@@ -9,7 +9,7 @@
  * 由通知如实说明数量，不静默删除。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
+import { useAiChatStore } from '../../features/ai/public.ts';
 import { pushNotice } from '../stores/notice-store';
 import { makeEdgeId } from './canvas-interactions.ts';
 import {

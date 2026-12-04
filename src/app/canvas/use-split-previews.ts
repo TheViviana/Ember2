@@ -5,7 +5,7 @@
  * 全部复用 `split-preview.ts`，保证与执行一致。结果只发布到 engine 的
  * 瞬态存储，不写节点、不入历史、不新增 schema 字段。
  */
-import type { AiProvider } from '../../features/ai/ai-endpoint.ts';
+import type { AiProvider } from '../../features/ai/public.ts';
 import {
   buildSplitFullText,
   computeSplitChunkCount,

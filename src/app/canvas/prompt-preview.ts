@@ -7,7 +7,7 @@ import {
   composePromptSections,
   renderSystemPrompt,
   type PromptSection,
-} from '../../features/ai/system-prompt.ts';
+} from '../../features/ai/public.ts';
 
 export interface AiPromptPreview {
   readonly sections: readonly PromptSection[];

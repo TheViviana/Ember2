@@ -2,12 +2,12 @@
  * route AI 判定会话适配：单次流式请求累积到 done 再解析；取消经 AbortSignal 结算，
  * 同时取消底层会话。零 React / 零 IPC，传输由调用方注入，node 下可测。
  */
-import type { AiChatConfig } from '../../features/ai/ai-chat-store.ts';
 import {
   startChatSession,
+  type AiChatConfig,
   type ChatSession,
   type ChatSessionDeps,
-} from '../../features/ai/chat-session.ts';
+} from '../../features/ai/public.ts';
 import { buildAiJudgeMessages, parseAiJudgeResponse } from './route-config.ts';
 import type { RouteRunJudgeResult } from './route-node-run.ts';
 

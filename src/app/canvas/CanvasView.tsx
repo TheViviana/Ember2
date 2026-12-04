@@ -56,7 +56,7 @@ import {
   resolveFinderDocumentPath,
   textLabelFromText,
 } from './canvas-interactions.ts';
-import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
+import { useAiChatStore } from '../../features/ai/public.ts';
 import { POINTER_DRAG_DROP_EVENT, readPointerDragDropDetail } from '../dnd/pointer-drag.ts';
 import { hitTestNodes, nodeSizeOf } from './node-layout.ts';
 import { readEdgeStyle } from './edge-layout.ts';
@@ -95,10 +95,8 @@ import type {
 import { useCanvasAiRuns } from './use-canvas-ai-runs.ts';
 import { useAiRunAnnouncement } from './use-ai-run-announcement.ts';
 import { countAiInputs } from './ai-node-execution.ts';
-import { docViewerFor } from '../../features/media/doc-viewer.ts';
-import { readingFormatForPath } from '../../features/media/reading-record.ts';
+import { createDocViewerState, docViewerFor, docViewerReducer, readingFormatForPath } from '../../features/media/public.ts';
 import { openMediaReader } from './open-media-reader.ts';
-import { createDocViewerState, docViewerReducer } from '../../features/media/doc-viewer-reducer.ts';
 import { modelFieldRect, modelMenuLayout } from './model-menu.ts';
 import { clampMenuPoint } from './menu-position.ts';
 import { useCreateEmptyArticle } from './use-create-empty-article.ts';

@@ -8,7 +8,7 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import { aiApi, docApi, webApi } from '../../data/app-api.ts';
 import { htmlToArticle } from '../../core/html-to-markdown.ts';
-import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
+import { useAiChatStore } from '../../features/ai/public.ts';
 import { pushNotice } from '../stores/notice-store';
 import { useDocSessionStore } from '../stores/doc-session-store';
 import {

@@ -6,8 +6,7 @@
  * 零 React / 零 IPC。
  */
 import { splitTextByBudget, type TextChunk } from '../../core/chunk-text.ts';
-import type { AiProvider } from '../../features/ai/ai-endpoint.ts';
-import { clampChunkChars } from '../../features/ai/model-budget.ts';
+import { clampChunkChars, type AiProvider } from '../../features/ai/public.ts';
 import {
   collectSplitConfig,
   SPLIT_MAX_TOTAL_CHARS,
