@@ -47,6 +47,35 @@
   box-shadow: inset 0 calc(-1 * var(--focus-ring-width)) 0 var(--ember-border-focus);
 }
 
+.tagStatus {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: var(--space-xs) var(--space-lg);
+  border-bottom: 1px solid var(--ember-border-subtle);
+  background: var(--ember-warning-tint);
+  color: var(--ember-warning);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.tagRetry {
+  flex: none;
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--ember-warning-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tagRetry:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .list {
   overflow-y: auto;
   flex: 1;

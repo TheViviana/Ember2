@@ -19,6 +19,7 @@ import type {
 } from './bus.js';
 import type { CommandContextSnapshot } from './context.js';
 import type { CommandBindingMap } from './bindings.ts';
+import { PaletteTagStatusNotice, type PaletteTagStatus } from './PaletteTagStatus.tsx';
 
 /** 面板可搜索的文档条目；由 app 层提供，本层不读取索引。 */
 export interface PaletteDocument {
@@ -140,6 +141,8 @@ export interface CommandPaletteComponentProps {
   readonly documents?: readonly PaletteDocument[];
   /** 打开文档（点击或 Enter）。未提供时不渲染文档组。 */
   readonly onOpenDocument?: (path: string) => void;
+  /** 标签增强数据的降级状态；不参与结果列表与键盘导航。 */
+  readonly tagStatus?: PaletteTagStatus;
 }
 
 interface RowCommand {
@@ -177,7 +180,7 @@ interface PaletteGroup {
  * 只处理 palette 内部的 ↑↓ Enter Esc / IME / 遮罩点击 / 焦点陷阱。
  */
 export function CommandPaletteComponent(props: CommandPaletteComponentProps): ReactElement | null {
-  const { isOpen, onClose, onExecute, registry, snapshot, bindings, documents, onOpenDocument } = props;
+  const { isOpen, onClose, onExecute, registry, snapshot, bindings, documents, onOpenDocument, tagStatus } = props;
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [docsExpanded, setDocsExpanded] = useState(false);
@@ -376,6 +379,8 @@ export function CommandPaletteComponent(props: CommandPaletteComponentProps): Re
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+
+        <PaletteTagStatusNotice status={tagStatus} />
 
         <div
           className={styles.list}
