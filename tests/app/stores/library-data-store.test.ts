@@ -3,8 +3,9 @@
  * 让 KnowledgeLibraryBody 的 idle 分支重新加载新库。
  */
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 
+import { ipcClient } from '../../../src/data/ipc-client.ts';
 import { useLibraryDataStore } from '../../../src/app/stores/library-data-store.ts';
 import type { MediaEntryDto, ReadingSummaryDto } from '../../../src/types/ipc.ts';
 
@@ -44,4 +45,51 @@ void test('reset 清空旧库媒体与阅读摘要并回到 idle', () => {
   assert.deepEqual(state.reading, []);
   assert.equal(state.status, 'idle');
   assert.equal(state.error, null);
+});
+
+void test('首次失败进入 error，再次 load 成功后恢复 ready 并更新数据', async (context: TestContext) => {
+  let mediaCalls = 0;
+  context.mock.method(ipcClient, 'invoke', <T>(command: string): Promise<T> => {
+    if (command === 'reading_list') return Promise.resolve([] as T);
+    if (command !== 'media_list') return Promise.reject(new Error(`unexpected: ${command}`));
+    mediaCalls += 1;
+    if (mediaCalls === 1) return Promise.reject(new Error('media unavailable'));
+    return Promise.resolve([{ ...MEDIA, path: 'b.png' }] as T);
+  });
+  useLibraryDataStore.getState().reset();
+
+  await useLibraryDataStore.getState().load();
+  assert.equal(useLibraryDataStore.getState().status, 'error');
+  assert.match(useLibraryDataStore.getState().error ?? '', /media unavailable/);
+
+  await useLibraryDataStore.getState().load();
+  const state = useLibraryDataStore.getState();
+  assert.equal(state.status, 'ready');
+  assert.equal(state.error, null);
+  assert.deepEqual(state.media.map((entry) => entry.path), ['b.png']);
+  assert.equal(mediaCalls, 2);
+});
+
+void test('并发 load 共享同一 in-flight Promise，结束后允许重试', async (context: TestContext) => {
+  let mediaCalls = 0;
+  const gate: { release: (() => void) | null } = { release: null };
+  const opened = new Promise<void>((resolve) => {
+    gate.release = resolve;
+  });
+  context.mock.method(ipcClient, 'invoke', <T>(command: string): Promise<T> => {
+    if (command === 'reading_list') return Promise.resolve([] as T);
+    if (command !== 'media_list') return Promise.reject(new Error(`unexpected: ${command}`));
+    mediaCalls += 1;
+    return opened.then(() => [MEDIA] as T);
+  });
+  useLibraryDataStore.getState().reset();
+
+  const first = useLibraryDataStore.getState().load();
+  const second = useLibraryDataStore.getState().load();
+  assert.equal(first, second);
+  assert.equal(mediaCalls, 1);
+  gate.release?.();
+  await Promise.all([first, second]);
+  assert.equal(useLibraryDataStore.getState().status, 'ready');
+  assert.equal(mediaCalls, 1);
 });

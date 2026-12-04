@@ -5,8 +5,7 @@
  * 本组件只做渲染与打开动作；抽屉外壳、热区与高度拖拽由 KnowledgeDrawer 负责。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { getViewport, openWindow } from '../../windows/use-window-manager.ts';
 import { EDITOR_WINDOW_CONTENT } from '../../windows/content-types.ts';
 import { useDocSessionStore } from '../stores/doc-session-store.ts';
@@ -20,17 +19,9 @@ import { useFavoritesStore } from '../stores/knowledge-favorites-store.ts';
 import { moveDocToFolder } from './knowledge-move.ts';
 import { formatTime } from '../../features/media/media-format.ts';
 import {
-  buildLibraryItems,
-  countByKind,
-  filterLibrary,
-  groupLibraryItems,
-  LIBRARY_FILTER_LABELS,
-  LIBRARY_FILTERS,
-  LIBRARY_KIND_LABELS,
-  searchLibrary,
-  type LibraryFilter,
-  type LibraryItem,
-  type LibraryItemKind,
+  buildLibraryItems, countByKind, filterLibrary, groupLibraryItems,
+  LIBRARY_FILTER_LABELS, LIBRARY_FILTERS, LIBRARY_KIND_LABELS, searchLibrary,
+  type LibraryFilter, type LibraryItem, type LibraryItemKind,
 } from '../../features/knowledge/library-model.ts';
 import { mediaUrlForPath } from '../canvas/node-layout.ts';
 import { openMediaReader } from '../canvas/open-media-reader.ts';
@@ -332,6 +323,7 @@ export function KnowledgeLibraryBody() {
   const [dragGhost, setDragGhost] = useState<{ x: number; y: number; title: string } | null>(null);
   const [cleanupAnnotations, setCleanupAnnotations] = useState(false);
   const [orphanBusy, setOrphanBusy] = useState(false);
+  const [retryingMedia, setRetryingMedia] = useState(false);
   const root = useCoreSessionStore((state) => state.identity?.root ?? '');
   const favoritePaths = useFavoritesStore((state) => state.paths);
   const setFavoritesRoot = useFavoritesStore((state) => state.setRoot);
@@ -434,6 +426,11 @@ export function KnowledgeLibraryBody() {
   const handleRefresh = useCallback((): void => {
     setActionError(null);
     void loadLibraryData();
+  }, [loadLibraryData]);
+
+  const handleRetryMedia = useCallback((): void => {
+    setRetryingMedia(true);
+    void loadLibraryData().finally(() => setRetryingMedia(false));
   }, [loadLibraryData]);
 
   const handleLocationChange = useCallback(
@@ -809,7 +806,7 @@ export function KnowledgeLibraryBody() {
             {IMPORT_ICON}
             {importing ? '导入中…' : '导入'}
           </button>
-          <button type="button" className={styles.toolButton} onClick={handleRefresh} disabled={importing}>
+          <button type="button" className={styles.toolButton} onClick={handleRefresh} disabled={importing || mediaStatus === 'loading'}>
             {REFRESH_ICON}
             刷新
           </button>
@@ -904,9 +901,12 @@ export function KnowledgeLibraryBody() {
           </p>
         ) : null}
 
-        {mediaError !== null ? (
+        {mediaError !== null || retryingMedia ? (
           <p className={styles.error} role="alert">
-            媒体索引读取失败：{mediaError}
+            {retryingMedia ? '正在重新读取媒体索引…' : `媒体索引读取失败：${mediaError ?? ''}`}
+            <button type="button" className={styles.toolButton} disabled={mediaStatus === 'loading'} onClick={handleRetryMedia}>
+              {mediaStatus === 'loading' ? '重试中…' : '重试'}
+            </button>
           </p>
         ) : null}
 
