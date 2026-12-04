@@ -91,6 +91,30 @@
   color: var(--ember-text-muted);
 }
 
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  font-size: var(--menu-font-size);
+}
+
+.statusError {
+  color: var(--ember-warning);
+}
+
+.retry {
+  flex: none;
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--ember-border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ember-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
 /* §8.1：禁用项右侧原因；颜色继承父项，40% 透明度由 :disabled 统一给出。 */
 .reason {
   flex-shrink: 0;

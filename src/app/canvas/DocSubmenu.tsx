@@ -22,6 +22,8 @@ import {
   positionDocSubmenu,
   toggleDocSubmenuPath,
 } from './doc-submenu-model.ts';
+import { DocSubmenuStatusRow } from './DocSubmenuStatusRow.tsx';
+import type { DocSubmenuStatus } from './doc-submenu-status.ts';
 import styles from './DocSubmenu.module.css';
 
 /**
@@ -71,6 +73,9 @@ interface DocSubmenuProps {
   readonly onOpen?: () => void;
   /** 空树提示文案；媒体库等复用时传入对应文案。 */
   readonly emptyLabel?: string;
+  /** 菜单内加载/失败状态；无条目时替代普通空树提示。 */
+  readonly status?: DocSubmenuStatus;
+  readonly onRetry?: () => void;
   /** §8.1：禁用时在行右侧给出的原因（如“只读”）。 */
   readonly disabledReason?: string;
   /** 父菜单「离开即闭」定时器的取消/排程，portal 后面板脱离父 ul，需自行接续。 */
@@ -253,6 +258,8 @@ export function DocSubmenu({
   onPick,
   onOpen,
   emptyLabel = '知识库暂无文档',
+  status,
+  onRetry,
   disabledReason,
   onMenuEnter,
   onMenuLeave,
@@ -354,7 +361,10 @@ export function DocSubmenu({
         </button>
         {open ? (
           <DocSubmenuPanel anchorRef={anchorRef}>
-            {tree.length === 0 ? (
+            {status !== undefined ? (
+              <DocSubmenuStatusRow status={status} onRetry={onRetry} />
+            ) : null}
+            {status !== undefined && tree.length === 0 ? null : tree.length === 0 ? (
               <li><span className={styles.empty}>{emptyLabel}</span></li>
             ) : (
               <DocSubmenuItems

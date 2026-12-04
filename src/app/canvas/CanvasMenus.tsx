@@ -12,6 +12,8 @@ import type { EdgeStyleView } from './edge-layout.ts';
 import type { TreeNode } from '../tree/build-tree.ts';
 import { CONNECTION_MENU_SPECS } from './node-registry.ts';
 import { DocSubmenu } from './DocSubmenu.tsx';
+import { CanvasMediaSubmenu } from './CanvasMediaSubmenu.tsx';
+import type { CanvasMediaMenu } from './use-canvas-media-menu.ts';
 import { docSubmenuRegistry } from './doc-submenu-model.ts';
 import { canvasTextEditKeyAction } from './canvas-interactions.ts';
 import { useMenuKeyboard } from './use-menu-keyboard.ts';
@@ -163,7 +165,7 @@ export interface CanvasContextMenuProps {
   readonly menu: CanvasMenu;
   readonly onAction: (action: string) => void;
   readonly docTree: readonly TreeNode[];
-  readonly mediaTree: readonly TreeNode[];
+  readonly mediaMenu: CanvasMediaMenu;
   readonly onPickDoc: (path: string) => void;
   readonly onPickMedia: (path: string) => void;
   readonly readOnly: boolean;
@@ -178,7 +180,7 @@ export function CanvasContextMenu({
   menu,
   onAction,
   docTree,
-  mediaTree,
+  mediaMenu,
   onPickDoc,
   onPickMedia,
   readOnly,
@@ -291,13 +293,11 @@ export function CanvasContextMenu({
             onMenuEnter={onMenuEnter}
             onMenuLeave={onMenuLeave}
           />
-          <DocSubmenu
-            label="媒体库"
-            tree={mediaTree}
+          <CanvasMediaSubmenu
+            mediaMenu={mediaMenu}
             disabled={disabled}
             disabledReason={disabledReason}
             onPick={onPickMedia}
-            emptyLabel="媒体库暂无内容"
             onMenuEnter={onMenuEnter}
             onMenuLeave={onMenuLeave}
           />
