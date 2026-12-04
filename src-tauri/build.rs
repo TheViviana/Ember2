@@ -10,6 +10,9 @@ fn main() {
         let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("windows-tests-common-controls.manifest");
         println!("cargo:rerun-if-changed={}", manifest.display());
-        println!("cargo:rustc-link-arg-tests=/MANIFESTINPUT:{}", manifest.display());
+        println!(
+            "cargo:rustc-link-arg-tests=/MANIFESTINPUT:{}",
+            manifest.display()
+        );
     }
 }
