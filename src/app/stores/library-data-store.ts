@@ -11,11 +11,26 @@ import { formatUnknownError } from '../../core/errors.ts';
 
 export type LibraryDataStatus = 'idle' | 'loading' | 'ready' | 'error';
 
+type ListOutcome<T> =
+  | { readonly status: 'fulfilled'; readonly value: T }
+  | { readonly status: 'rejected'; readonly reason: unknown };
+
+async function settleList<T>(request: Promise<T>): Promise<ListOutcome<T>> {
+  try {
+    return { status: 'fulfilled', value: await request };
+  } catch (reason) {
+    return { status: 'rejected', reason };
+  }
+}
+
 export interface LibraryDataState {
   readonly media: readonly MediaEntryDto[];
   readonly reading: readonly ReadingSummaryDto[];
   readonly status: LibraryDataStatus;
   readonly error: string | null;
+  /** 阅读摘要独立于媒体主清单：失败时保留旧数据，但不得视为完整。 */
+  readonly readingStatus: LibraryDataStatus;
+  readonly readingError: string | null;
   /** 拉取媒体索引与阅读摘要；并发调用共享同一次 IPC。 */
   readonly load: () => Promise<void>;
   /** 标记过期：保留旧数据，下次 load() 重新读取。 */
@@ -35,24 +50,34 @@ export const useLibraryDataStore = create<LibraryDataState>()((set) => ({
   reading: [],
   status: 'idle',
   error: null,
+  readingStatus: 'idle',
+  readingError: null,
   load: () => {
     if (inflight.current !== null) return inflight.current;
     const generation = dataGeneration.value;
-    set({ status: 'loading', error: null });
-    const task = Promise.all([
-      mediaApi.list(),
-      readingApi.list().catch((error: unknown) => {
-        console.warn('[library-data] reading_list 失败，标题回退文件名', error);
-        return [] as readonly ReadingSummaryDto[];
-      }),
-    ])
-      .then(([media, reading]) => {
+    // 两路旧错误都保留到本次请求结束：重试期间警告不消失，成功后由 fulfilled 分支清除。
+    set({ status: 'loading', readingStatus: 'loading' });
+    const task = Promise.all([settleList(mediaApi.list()), settleList(readingApi.list())])
+      .then(([mediaResult, readingResult]) => {
         if (dataGeneration.value !== generation) return;
-        set({ media, reading, status: 'ready', error: null });
-      })
-      .catch((error: unknown) => {
-        if (dataGeneration.value !== generation) return;
-        set({ status: 'error', error: formatUnknownError(error, '未知错误') });
+        if (mediaResult.status === 'fulfilled') {
+          set({ media: mediaResult.value, status: 'ready', error: null });
+        } else {
+          set({ status: 'error', error: formatUnknownError(mediaResult.reason, '未知错误') });
+        }
+        if (readingResult.status === 'fulfilled') {
+          set({
+            reading: readingResult.value,
+            readingStatus: 'ready',
+            readingError: null,
+          });
+        } else {
+          console.warn('[library-data] reading_list 失败，保留上次摘要并标记不完整', readingResult.reason);
+          set({
+            readingStatus: 'error',
+            readingError: formatUnknownError(readingResult.reason, '阅读摘要读取失败'),
+          });
+        }
       });
     const finalized: Promise<void> = task.finally(() => {
       if (inflight.current === finalized) inflight.current = null;
@@ -60,10 +85,22 @@ export const useLibraryDataStore = create<LibraryDataState>()((set) => ({
     inflight.current = finalized;
     return finalized;
   },
-  invalidate: () => set({ status: 'idle', error: null }),
+  invalidate: () => set({
+    status: 'idle',
+    error: null,
+    readingStatus: 'idle',
+    readingError: null,
+  }),
   reset: () => {
     dataGeneration.value += 1;
     inflight.current = null;
-    set({ media: [], reading: [], status: 'idle', error: null });
+    set({
+      media: [],
+      reading: [],
+      status: 'idle',
+      error: null,
+      readingStatus: 'idle',
+      readingError: null,
+    });
   },
 }));

@@ -316,6 +316,21 @@
   font-size: var(--text-xs);
 }
 
+.warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: var(--space-md) var(--space-lg) 0;
+  padding: var(--space-sm);
+  border: 1px solid var(--ember-warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--ember-warning-tint);
+  color: var(--ember-warning);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
 .error {
   display: flex;
   flex-wrap: wrap;

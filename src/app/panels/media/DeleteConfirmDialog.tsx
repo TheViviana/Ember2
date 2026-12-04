@@ -12,8 +12,8 @@ export interface DeleteConfirmDialogProps {
   readonly message?: string;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
-  /** 有阅读标注时展示「同时清理」勾选（默认不勾，清理由用户显式选择）。 */
-  readonly cleanupCount?: number;
+  /** 有阅读标注时展示「同时清理」勾选；null 表示摘要不完整、数量未知。 */
+  readonly cleanupCount?: number | null;
   readonly cleanupChecked?: boolean;
   readonly onCleanupChange?: (checked: boolean) => void;
 }
@@ -44,7 +44,11 @@ export function DeleteConfirmDialog({
         <p className={styles.confirmText}>
           {message ?? `确认删除 ${path} ？文件将移入回收站。`}
         </p>
-        {cleanupCount > 0 && onCleanupChange !== undefined ? (
+        {cleanupCount === null ? (
+          <p className={styles.confirmCheck} role="status">
+            阅读标注数量未知，暂不可同时清理；媒体文件本身仍可删除。
+          </p>
+        ) : cleanupCount > 0 && onCleanupChange !== undefined ? (
           <label className={styles.confirmCheck}>
             <input
               type="checkbox"

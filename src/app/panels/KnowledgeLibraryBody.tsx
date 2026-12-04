@@ -26,7 +26,9 @@ import {
 import { mediaUrlForPath } from '../canvas/node-layout.ts';
 import { openMediaReader } from '../canvas/open-media-reader.ts';
 import { MediaImagePreview } from './media/MediaImagePreview.tsx';
-import { DeleteConfirmDialog } from './media/DeleteConfirmDialog.tsx';
+import { LibraryDataWarnings } from './LibraryDataWarnings.tsx';
+import { OrphanReadingsBar } from './OrphanReadingsBar.tsx';
+import { LibraryDeleteDialog } from './LibraryDeleteDialog.tsx';
 import {
   cleanupOrphanReadings,
   deleteMediaEntry,
@@ -61,7 +63,7 @@ interface DeleteTarget {
   readonly title: string;
   readonly kind: LibraryItemKind;
   readonly hash: string | undefined;
-  readonly annotationCount: number;
+  readonly annotationCount: number | null;
 }
 
 type LibraryLocation =
@@ -305,6 +307,8 @@ export function KnowledgeLibraryBody() {
   const reading = useLibraryDataStore((state) => state.reading);
   const mediaStatus = useLibraryDataStore((state) => state.status);
   const mediaError = useLibraryDataStore((state) => state.error);
+  const readingStatus = useLibraryDataStore((state) => state.readingStatus);
+  const readingError = useLibraryDataStore((state) => state.readingError);
   const loadLibraryData = useLibraryDataStore((state) => state.load);
 
   const filter = useKnowledgeDrawerStore((state) => state.filter);
@@ -335,6 +339,9 @@ export function KnowledgeLibraryBody() {
   const [favoriteDrop, setFavoriteDrop] = useState(false);
 
   useEffect(() => setFavoritesRoot(root), [root, setFavoritesRoot]);
+  useEffect(() => {
+    if (readingStatus !== 'ready') setCleanupAnnotations(false);
+  }, [readingStatus]);
 
   // 媒体索引 + 阅读摘要：与侧栏投影共用缓存；摘要失败不阻塞清单。
   useEffect(() => {
@@ -397,9 +404,10 @@ export function KnowledgeLibraryBody() {
     () => items.filter((item) => item.path !== '' && favoritePaths.has(item.path)).length,
     [items, favoritePaths],
   );
+  const readingComplete = readingStatus === 'ready';
   const orphans = useMemo(
-    () => reading.filter((summary) => summary.orphan),
-    [reading],
+    () => readingComplete ? reading.filter((summary) => summary.orphan) : [],
+    [reading, readingComplete],
   );
   const activeRailIndex = Math.max(0, LIBRARY_FILTERS.indexOf(filter));
 
@@ -429,7 +437,7 @@ export function KnowledgeLibraryBody() {
   }, [loadLibraryData]);
 
   const handleRetryMedia = useCallback((): void => {
-    setRetryingMedia(true);
+    setRetryingMedia(useLibraryDataStore.getState().error !== null);
     void loadLibraryData().finally(() => setRetryingMedia(false));
   }, [loadLibraryData]);
 
@@ -566,15 +574,21 @@ export function KnowledgeLibraryBody() {
         title: item.title,
         kind: item.kind,
         hash,
-        annotationCount:
-          hash === undefined ? 0 : (reading.find((summary) => summary.hash === hash)?.annotationCount ?? 0),
+        annotationCount: !readingComplete
+          ? null
+          : hash === undefined
+            ? null
+            : reading.find((summary) => summary.hash === hash)?.annotationCount ?? 0,
       });
     },
-    [reading],
+    [reading, readingComplete],
   );
 
   const handleConfirmDelete = useCallback((): void => {
     if (deleteTarget === null || deleting) return;
+    const cleanupReading = cleanupAnnotations &&
+      deleteTarget.annotationCount !== null &&
+      useLibraryDataStore.getState().readingStatus === 'ready';
     setDeleting(true);
     setActionError(null);
     void (async () => {
@@ -593,7 +607,7 @@ export function KnowledgeLibraryBody() {
           const result = await deleteMediaEntry(
             deleteTarget.path,
             deleteTarget.hash,
-            cleanupAnnotations,
+            cleanupReading,
           );
           pushNotice(
             result.via === 'system' ? '已移入系统回收站' : '已移入库内回收站',
@@ -887,27 +901,21 @@ export function KnowledgeLibraryBody() {
           </p>
         ) : null}
 
-        {orphans.length > 0 ? (
-          <p className={styles.orphanBar} role="status">
-            有 {orphans.length} 条孤立阅读记录（原文件已删除）
-            <button
-              type="button"
-              className={styles.toolButton}
-              disabled={orphanBusy}
-              onClick={handleCleanupOrphans}
-            >
-              {orphanBusy ? '清理中…' : '清理'}
-            </button>
-          </p>
-        ) : null}
+        <LibraryDataWarnings
+          readingStatus={readingStatus}
+          readingError={readingError}
+          mediaError={mediaError}
+          retrying={retryingMedia}
+          loading={mediaStatus === 'loading'}
+          onRetry={handleRetryMedia}
+        />
 
-        {mediaError !== null || retryingMedia ? (
-          <p className={styles.error} role="alert">
-            {retryingMedia ? '正在重新读取媒体索引…' : `媒体索引读取失败：${mediaError ?? ''}`}
-            <button type="button" className={styles.toolButton} disabled={mediaStatus === 'loading'} onClick={handleRetryMedia}>
-              {mediaStatus === 'loading' ? '重试中…' : '重试'}
-            </button>
-          </p>
+        {orphans.length > 0 ? (
+          <OrphanReadingsBar
+            count={orphans.length}
+            busy={orphanBusy}
+            onCleanup={handleCleanupOrphans}
+          />
         ) : null}
 
         <div className={styles.content}>
@@ -1025,31 +1033,15 @@ export function KnowledgeLibraryBody() {
         </div>
       ) : null}
 
-      {deleteTarget !== null ? (
-        <DeleteConfirmDialog
-          path={deleteTarget.path}
-          deleting={deleting}
-          title={
-            deleteTarget.kind === 'doc'
-              ? '确认删除文章'
-              : deleteTarget.kind === 'canvas'
-                ? '确认删除画布'
-                : '确认删除媒体'
-          }
-          message={
-            deleteTarget.kind === 'doc'
-              ? `确认删除「${deleteTarget.title}」？文件将移入回收站。`
-              : deleteTarget.kind === 'canvas'
-                ? `确认删除画布「${deleteTarget.title}」？将移入回收站。`
-                : undefined
-          }
-          cleanupCount={deleteTarget.kind === 'doc' || deleteTarget.kind === 'canvas' ? 0 : deleteTarget.annotationCount}
-          cleanupChecked={cleanupAnnotations}
-          onCleanupChange={setCleanupAnnotations}
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={handleConfirmDelete}
-        />
-      ) : null}
+      <LibraryDeleteDialog
+        target={deleteTarget}
+        deleting={deleting}
+        readingComplete={readingComplete}
+        cleanupChecked={cleanupAnnotations}
+        onCleanupChange={setCleanupAnnotations}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
 
       {dragGhost !== null ? (
         <span

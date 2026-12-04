@@ -45,6 +45,8 @@ void test('reset 清空旧库媒体与阅读摘要并回到 idle', () => {
   assert.deepEqual(state.reading, []);
   assert.equal(state.status, 'idle');
   assert.equal(state.error, null);
+  assert.equal(state.readingStatus, 'idle');
+  assert.equal(state.readingError, null);
 });
 
 void test('首次失败进入 error，再次 load 成功后恢复 ready 并更新数据', async (context: TestContext) => {
@@ -68,6 +70,52 @@ void test('首次失败进入 error，再次 load 成功后恢复 ready 并更�
   assert.equal(state.error, null);
   assert.deepEqual(state.media.map((entry) => entry.path), ['b.png']);
   assert.equal(mediaCalls, 2);
+});
+
+void test('reading_list 失败不阻断 media 主清单，并保留旧摘要供展示降级', async (context: TestContext) => {
+  let readingCalls = 0;
+  context.mock.method(ipcClient, 'invoke', <T>(command: string): Promise<T> => {
+    if (command === 'media_list') return Promise.resolve([MEDIA] as T);
+    if (command !== 'reading_list') return Promise.reject(new Error(`unexpected: ${command}`));
+    readingCalls += 1;
+    if (readingCalls === 2) return Promise.reject(new Error('reading unavailable'));
+    return Promise.resolve([READING] as T);
+  });
+  useLibraryDataStore.getState().reset();
+
+  await useLibraryDataStore.getState().load();
+  assert.equal(useLibraryDataStore.getState().readingStatus, 'ready');
+
+  await useLibraryDataStore.getState().load();
+  const degraded = useLibraryDataStore.getState();
+  assert.equal(degraded.status, 'ready');
+  assert.equal(degraded.error, null);
+  assert.deepEqual(degraded.media, [MEDIA]);
+  assert.equal(degraded.readingStatus, 'error');
+  assert.match(degraded.readingError ?? '', /reading unavailable/);
+  assert.deepEqual(degraded.reading, [READING], '刷新失败不得清空上次成功数据');
+
+  readingCalls = 3;
+  await useLibraryDataStore.getState().load();
+  const recovered = useLibraryDataStore.getState();
+  assert.equal(recovered.readingStatus, 'ready');
+  assert.equal(recovered.readingError, null);
+});
+
+void test('media 与 reading 失败分别记录，任一恢复都不覆盖另一路状态', async (context: TestContext) => {
+  context.mock.method(ipcClient, 'invoke', <T>(command: string): Promise<T> => {
+    if (command === 'media_list') return Promise.reject(new Error('media down'));
+    if (command === 'reading_list') return Promise.reject(new Error('reading down'));
+    return Promise.reject(new Error(`unexpected: ${command}`));
+  });
+  useLibraryDataStore.getState().reset();
+
+  await useLibraryDataStore.getState().load();
+  const state = useLibraryDataStore.getState();
+  assert.equal(state.status, 'error');
+  assert.match(state.error ?? '', /media down/);
+  assert.equal(state.readingStatus, 'error');
+  assert.match(state.readingError ?? '', /reading down/);
 });
 
 void test('并发 load 共享同一 in-flight Promise，结束后允许重试', async (context: TestContext) => {
