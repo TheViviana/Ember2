@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 const ROOT = process.cwd();
-const store = readFileSync(join(ROOT, 'src/app/translate/translate-store.ts'), 'utf8');
+const store = readFileSync(join(ROOT, 'src/features/translate/translate-store.ts'), 'utf8');
 
 void test('AI 翻译链：失败自动重试一次，仍失败保留 resumeRun 闭包', () => {
   assert.match(store, /for \(let attempt = 0; attempt < 2; attempt \+= 1\)/);
@@ -19,7 +19,7 @@ void test('AI 翻译链：失败自动重试一次，仍失败保留 resumeRun �
 void test('续译从失败段开始，读取最新 AI 配置，进度基于已成功段', () => {
   assert.match(store, /const runChunks = \(startIndex: number\)/);
   assert.match(store, /let done = get\(\)\.segments\.length/);
-  assert.match(store, /useAiChatStore\.getState\(\)\.config/);
+  assert.match(store, /deps\.readConfig\(\)/);
   assert.match(store, /resume: \(\) => \{/);
 });
 

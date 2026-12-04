@@ -7,7 +7,7 @@
 
 > `PLAN.md` 策略性留在本地、不入库；下列约束已生效，实现与复检以本节与 §I 为准。
 
-- **技术栈与分层**：Tauri 2 + Rust + React 19 + TypeScript + Vite + pnpm workspace；依赖方向 `app → features → core → packages`，`core` / `packages` 不依赖 React / zustand / `@tauri-apps/*`，`@tauri-apps/*` 仅 `src/data` 可引，zustand 仅 `app` / `features` 可引（D12，门禁见 I11）。Rust 侧跨顶层模块依赖由 `gate:rust-module-deps` 按显式允许表校验：默认拒绝新方向，普通错误/DTO 可按域冻结方向，关键领域耦合按具体路径前缀窄化；同域内部依赖不在该门禁范围，IPC 厚度仍单独审查。
+- **技术栈与分层**：Tauri 2 + Rust + React 19 + TypeScript + Vite + pnpm workspace；依赖方向 `app → features → core → packages`，`core` / `packages` 不依赖 React / zustand / `@tauri-apps/*`，`@tauri-apps/*` 仅 `src/data` 可引，zustand 仅 `app` / `features` 可引（D12，门禁见 I11）。app 对 features 的引用由 `gate:app-features-deps` 校验：`src/app/canvas/**` 与 `src/app/stores/**` 的目标是只经各 feature 的 `public.ts`（既有 `backup/index.ts` 为例外），迁移期由 `strictScopes` 逐步收紧；其余 app 组合根/宿主按「具体 app 文件 → 具体 feature 模块」冻结存量，新增内部模块必须显式审查，过期规则必须删除，不支持目录或 feature 通配。Rust 侧跨顶层模块依赖由 `gate:rust-module-deps` 按显式允许表校验：默认拒绝新方向，普通错误/DTO 可按域冻结方向，关键领域耦合按具体路径前缀窄化；同域内部依赖不在该门禁范围，IPC 厚度仍单独审查。
 - **数据格式**：明文 `.md` + frontmatter `id`（ULID）+ `.workbench/` + `media/`，可直接打开旧库；库布局见 `vault-format.md`，画布文件见 `canvas-format.md`。
 - **常量单源（I8）**：16 MiB 文档上限、20 MiB 单图、500 MiB 单音/视频、历史 KEEP=20 版 / BUDGET=64 MiB、trash 保留 7 天、watcher 防抖 500 ms 等只在 Rust 定义，经 `vault_constants` 下发；前端与文档不再另写数值。
 - **端口连线（I9）**：每节点默认左 1 输入、右 1 输出；连线必须 `out → in`（out 为源）；同一端口对唯一，同一输出可多分叉、同一输入可多汇入；组不参与连线；`Port { id, dir, name? }` 的 `name` 与边上的 `flow?` 仅为远期预留，当前恒空 / 不实现。
