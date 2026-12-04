@@ -29,6 +29,7 @@
     "test:coverage": "node --import ./tests/helpers/css-hooks.mjs --test --experimental-test-coverage \"tests/**/*.test.ts\"",
     "gate": "node scripts/gates/all.mjs",
     "gate:file-size": "node scripts/gates/file-size.mjs",
+    "gate:app-features-deps": "node scripts/gates/app-features-deps.mjs",
     "gate:rust-deps": "node scripts/gates/rust-module-deps.mjs",
     "audit:tokens": "node scripts/audit-tokens.mjs",
     "audit:deps": "pnpm audit --audit-level=high --registry=https://registry.npmjs.org/",

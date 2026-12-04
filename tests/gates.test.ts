@@ -21,6 +21,7 @@ function makeFixture(): string {
 type GateName =
   | 'bans.mjs'
   | 'layers.mjs'
+  | 'app-features-deps.mjs'
   | 'mutable-exports.mjs'
   | 'cycles.mjs'
   | 'ipc-chokepoint.mjs'
@@ -949,6 +950,225 @@ void test('gate:rust-module-deps：Rust 源码树不可读必须失败而不是�
     assert.match(r.stderr, /src-tauri\/src 扫描失败/);
   } finally {
     chmodSync(src, 0o700);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---- gate:app-features-deps ----
+
+interface AppFeaturesRule {
+  from: string;
+  reason: string;
+  targets: string[];
+}
+
+function appFeaturesAllowlist(groups: AppFeaturesRule[], extra?: Partial<Record<string, unknown>>): Record<string, unknown> {
+  return { publicEntries: [], strictScopes: [], groups, ...extra };
+}
+
+function runAppFeaturesFixture(
+  files: Record<string, string>,
+  groups: AppFeaturesRule[],
+  extra?: Partial<Record<string, unknown>>,
+): SpawnSyncReturns<string> {
+  return runFixture('app-features-deps.mjs', files, 'app-features-deps-allowlist.json', appFeaturesAllowlist(groups, extra));
+}
+
+// 一个最小的「合规」fixture：app 文件经 public.ts 使用 feature，另有一处内部深引被冻结。
+const APP_FEATURES_FILES = {
+  'src/app/App.tsx': "import { useSpatial } from '../features/spatial/public.ts';\n",
+  'src/app/shell/Shell.tsx': "import { readRecord } from '../../features/media/reading-record.ts';\n",
+  'src/features/spatial/public.ts': 'export const useSpatial = () => {};\n',
+  'src/features/media/reading-record.ts': 'export const readRecord = () => {};\n',
+};
+
+const APP_FEATURES_RULES: AppFeaturesRule[] = [
+  { from: 'src/app/shell/Shell.tsx', reason: '宿主冻结', targets: ['src/features/media/reading-record.ts'] },
+];
+
+void test('gate:app-features-deps：public 出口放行 + 已登记内部深引通过', () => {
+  const r = runAppFeaturesFixture(APP_FEATURES_FILES, APP_FEATURES_RULES);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /通过/);
+});
+
+void test('gate:app-features-deps：未登记新边必红', () => {
+  const r = runAppFeaturesFixture(
+    {
+      'src/app/App.tsx': "import { bad } from '../features/media/secret.ts';\n",
+      'src/features/media/secret.ts': 'export const bad = 1;\n',
+    },
+    [],
+  );
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /未登记深引 src\/app\/App\.tsx/);
+  assert.match(r.stderr, /src\/features\/media\/secret\.ts/);
+});
+
+void test('gate:app-features-deps：同边新增符号不改变放行（边粒度）', () => {
+  // 已登记 media/reading-record.ts 的边，再多 import 一个符号仍放行。
+  const r = runAppFeaturesFixture(
+    {
+      'src/app/shell/Shell.tsx': "import { readRecord, readRecordMeta } from '../../features/media/reading-record.ts';\n",
+      'src/features/media/reading-record.ts': 'export const readRecord = () => {};\nexport const readRecordMeta = () => {};\n',
+    },
+    APP_FEATURES_RULES,
+  );
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /通过/);
+});
+
+void test('gate:app-features-deps：strictScope 内禁止深引，public 仍放行', () => {
+  // canvas 在 strictScopes 内：内部深引必红，public 放行。
+  const files = {
+    'src/app/canvas/Canvas.tsx': [
+      "import { draw } from '../../features/media/media-playback.ts';",
+      "import { useSpatial } from '../../features/spatial/public.ts';",
+    ].join('\n'),
+    'src/features/media/media-playback.ts': 'export const draw = () => {};\n',
+    'src/features/spatial/public.ts': 'export const useSpatial = () => {};\n',
+  };
+  const r = runAppFeaturesFixture(files, [], { strictScopes: ['src/app/canvas/'] });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /strict scope 'src\/app\/canvas\/' 禁止深引/);
+  assert.match(r.stderr, /media-playback\.ts/);
+  // public 引用不得作为深引被报错（只报 media-playback 这一处）
+  assert.doesNotMatch(r.stderr, /spatial\/public\.ts/);
+});
+
+void test('gate:app-features-deps：strictScope 内不允许存量深引规则', () => {
+  const files = {
+    'src/app/canvas/Canvas.tsx': "import { draw } from '../../features/media/media-playback.ts';\n",
+    'src/features/media/media-playback.ts': 'export const draw = () => {};\n',
+  };
+  const r = runAppFeaturesFixture(
+    files,
+    [{ from: 'src/app/canvas/Canvas.tsx', reason: '冻结', targets: ['src/features/media/media-playback.ts'] }],
+    { strictScopes: ['src/app/canvas/'] },
+  );
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /不允许存量深引规则/);
+});
+
+void test('gate:app-features-deps：动态 import / export / require 均受检', () => {
+  const files = {
+    'src/app/App.tsx': [
+      "const m = await import('../features/media/secret-a.ts');",
+      "export { x } from '../features/media/secret-b.ts';",
+      "const y = require('../features/media/secret-c.ts');",
+    ].join('\n'),
+    'src/features/media/secret-a.ts': 'export const a = 1;\n',
+    'src/features/media/secret-b.ts': 'export const x = 1;\n',
+    'src/features/media/secret-c.ts': 'export const c = 1;\n',
+  };
+  const r = runAppFeaturesFixture(files, []);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /secret-a\.ts/);
+  assert.match(r.stderr, /secret-b\.ts/);
+  assert.match(r.stderr, /secret-c\.ts/);
+});
+
+void test('gate:app-features-deps：扩展名省略与 index.ts 规范化，同一模块不重复计边', () => {
+  // 三种写法归一为同一真实文件，登记一次即放行。
+  const files = {
+    'src/app/App.tsx': [
+      "import { a } from '../features/ai/model';",
+      "import { b } from '../features/ai/model.ts';",
+      "import { c } from '../features/ai/sub';",
+    ].join('\n'),
+    'src/features/ai/model.ts': 'export const a = 1;\nexport const b = 2;\n',
+    'src/features/ai/sub/index.ts': 'export const c = 3;\n',
+  };
+  const r = runAppFeaturesFixture(files, [
+    { from: 'src/app/App.tsx', reason: '冻结', targets: ['src/features/ai/model.ts', 'src/features/ai/sub/index.ts'] },
+  ]);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /通过/);
+});
+
+void test('gate:app-features-deps：过期规则、重复规则与损坏配置均失败', () => {
+  // 过期规则：登记了真实存在的内部 target，但当前无任何引用。
+  const stale = runAppFeaturesFixture(
+    {
+      'src/app/App.tsx': "import { a } from '../features/ai/public.ts';\n",
+      'src/features/ai/public.ts': 'export const a = 1;\n',
+      'src/features/media/reading-record.ts': 'export const readRecord = () => {};\n',
+    },
+    [{ from: 'src/app/App.tsx', reason: '过期', targets: ['src/features/media/reading-record.ts'] }],
+  );
+  assert.equal(stale.status, 1, stale.stderr + stale.stdout);
+  assert.match(stale.stderr, /过期允许规则/);
+  assert.match(stale.stderr, /reading-record\.ts/);
+
+  // 重复规则：同 from 出现两次。
+  const shellRule = APP_FEATURES_RULES[0];
+  assert.ok(shellRule, '夹具规则存在');
+  const duplicate = runAppFeaturesFixture(
+    APP_FEATURES_FILES,
+    [shellRule, shellRule],
+  );
+  assert.equal(duplicate.status, 1, duplicate.stderr + duplicate.stdout);
+  assert.match(duplicate.stderr, /重复的 from/);
+
+  // 损坏配置。
+  const root = makeFixture();
+  try {
+    mkdirSync(join(root, 'src', 'app'), { recursive: true });
+    writeFileSync(join(root, 'src', 'app', 'App.tsx'), 'export const a = 1;\n');
+    mkdirSync(join(root, 'scripts', 'gates'), { recursive: true });
+    writeFileSync(join(root, 'scripts', 'gates', 'app-features-deps-allowlist.json'), '{ broken');
+    const damaged = runGate('app-features-deps.mjs', root);
+    assert.equal(damaged.status, 1, damaged.stderr + damaged.stdout);
+    assert.match(damaged.stderr, /允许表不可读或损坏/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+
+  // 只有 public 引用时，空 groups 是合法终态，不应为了凑规则而失败。
+  const empty = runAppFeaturesFixture(
+    {
+      'src/app/App.tsx': "import { a } from '../features/ai/public.ts';\n",
+      'src/features/ai/public.ts': 'export const a = 1;\n',
+    },
+    [],
+  );
+  assert.equal(empty.status, 0, empty.stderr + empty.stdout);
+});
+
+void test('gate:app-features-deps：public.ts 与 backup/index.ts 是公共出口，无需登记', () => {
+  const files = {
+    'src/app/App.tsx': [
+      "import { a } from '../features/ai/public.ts';",
+      "import { backup } from '../features/backup/index.ts';",
+    ].join('\n'),
+    'src/features/ai/public.ts': 'export const a = 1;\n',
+    'src/features/backup/index.ts': 'export const backup = () => {};\n',
+  };
+  const r = runAppFeaturesFixture(files, []);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+});
+
+void test('gate:app-features-deps：features 目录不可读必须失败而不是跳过', {
+  skip: process.platform === 'win32' ? 'Windows 无 POSIX 目录权限位' : false,
+}, () => {
+  const root = makeFixture();
+  const features = join(root, 'src', 'features');
+  try {
+    mkdirSync(features, { recursive: true });
+    writeFileSync(join(features, 'public.ts'), 'export const a = 1;\n');
+    mkdirSync(join(root, 'src', 'app'), { recursive: true });
+    writeFileSync(join(root, 'src', 'app', 'App.tsx'), 'export const a = 1;\n');
+    mkdirSync(join(root, 'scripts', 'gates'), { recursive: true });
+    writeFileSync(
+      join(root, 'scripts', 'gates', 'app-features-deps-allowlist.json'),
+      JSON.stringify({ publicEntries: [], strictScopes: [], groups: [{ from: 'src/app/App.tsx', reason: 'x', targets: ['src/features/ghost.ts'] }] }),
+    );
+    chmodSync(features, 0o000);
+    const r = runGate('app-features-deps.mjs', root);
+    assert.equal(r.status, 1, r.stderr + r.stdout);
+    assert.match(r.stderr, /src\/features\/ 扫描失败/);
+  } finally {
+    chmodSync(features, 0o700);
     rmSync(root, { recursive: true, force: true });
   }
 });

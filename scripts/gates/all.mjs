@@ -7,6 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 for (const gate of [
   'bans.mjs',
   'layers.mjs',
+  'app-features-deps.mjs',
   'rust-module-deps.mjs',
   'mutable-exports.mjs',
   'cycles.mjs',

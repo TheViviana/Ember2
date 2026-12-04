@@ -1,0 +1,196 @@
+{
+  "_note": "app→features 深引存量表：from 为具体 app 文件，targets 为规范化后的具体 feature 文件；不支持通配。public.ts 与 publicEntries 中的出口无需登记。每条规则在无匹配时过期失败，只减不增。",
+  "publicEntries": [
+    "src/features/backup/index.ts"
+  ],
+  "strictScopes": [
+    "src/app/canvas/",
+    "src/app/stores/"
+  ],
+  "groups": [
+    {
+      "from": "src/app/App.tsx",
+      "reason": "应用根组件挂载 Spatial workspace，属于组合根存量；本轮冻结。",
+      "targets": [
+        "src/features/spatial/SpatialWorkspaceHost.tsx"
+      ]
+    },
+    {
+      "from": "src/app/panels/ai-text-run.ts",
+      "reason": "编辑器 AI 文本动作的宿主接线与执行器复用 AI 内部动作、请求、错误和会话实现；本轮冻结，后续随 AI 域公共出口缩减。",
+      "targets": [
+        "src/features/ai/ai-chat-request.ts",
+        "src/features/ai/ai-text-actions.ts",
+        "src/features/ai/chat-session.ts"
+      ]
+    },
+    {
+      "from": "src/app/panels/EditorWindow.tsx",
+      "reason": "编辑器窗口宿主复用 AI 文本动作、请求、错误和会话配置，并挂载 tags 标签栏；本轮冻结，后续随 AI 域公共出口与编辑器宿主边界缩减。",
+      "targets": [
+        "src/features/ai/ai-chat-request.ts",
+        "src/features/ai/ai-chat-store.ts",
+        "src/features/ai/ai-error-map.ts",
+        "src/features/ai/ai-text-actions.ts",
+        "src/features/tags/TagBar.tsx"
+      ]
+    },
+    {
+      "from": "src/app/panels/InboxPanelHost.tsx",
+      "reason": "Inbox 窗口宿主直接复用 collect 面板组件、模型和样式；本轮冻结，禁止新增内部模块。",
+      "targets": [
+        "src/features/collect/InboxPanel.tsx",
+        "src/features/collect/inbox.module.css",
+        "src/features/collect/model.ts"
+      ]
+    },
+    {
+      "from": "src/app/panels/LibrarySettingsPanel.tsx",
+      "reason": "库设置与切库面板复用 library 的 reducer、协调器、校验和错误映射；属于设置面板编排，本轮冻结。",
+      "targets": [
+        "src/features/library/library-errors.ts",
+        "src/features/library/library-list-reducer.ts",
+        "src/features/library/library-popover.tsx",
+        "src/features/library/library-validate.ts",
+        "src/features/library/switch-coordinator.ts"
+      ]
+    },
+    {
+      "from": "src/app/panels/media/media-actions.ts",
+      "reason": "媒体导入后仍直接触发既有 EPUB 标题回填；该引用不属于本轮 public 替换范围，保留冻结。",
+      "targets": [
+        "src/features/reading/epub-title-backfill.ts"
+      ]
+    },
+    {
+      "from": "src/app/panels/media/reader-launch-deps.ts",
+      "reason": "app 组合根向 reader-launch 注入既有 EPUB 回填能力；该模块直连数据层，按本轮约束不进入 reading/public。",
+      "targets": [
+        "src/features/reading/epub-title-backfill.ts"
+      ]
+    },
+    {
+      "from": "src/app/panels/reading/EpubReaderView.tsx",
+      "reason": "PDF/EPUB 阅读器窗口宿主直接驱动 reading 会话、OCR、标注与导出逻辑；属于既有窗口宿主装配，本轮冻结，禁止新增内部模块。",
+      "targets": [
+        "src/features/reading/annotation-merge.ts",
+        "src/features/reading/epub-font-size.ts",
+        "src/features/reading/epub-session.ts",
+        "src/features/reading/epub-title-backfill.ts",
+        "src/features/reading/epub-toc.ts",
+        "src/features/settings/appearance.ts"
+      ]
+    },
+    {
+      "from": "src/app/panels/reading/PdfPage.tsx",
+      "reason": "PDF/EPUB 阅读器窗口宿主直接驱动 reading 会话、OCR、标注与导出逻辑；属于既有窗口宿主装配，本轮冻结，禁止新增内部模块。",
+      "targets": [
+        "src/features/reading/pdf-ocr.ts",
+        "src/features/reading/pdfjs-loader.ts"
+      ]
+    },
+    {
+      "from": "src/app/panels/reading/PdfViewport.tsx",
+      "reason": "PDF/EPUB 阅读器窗口宿主直接驱动 reading 会话、OCR、标注与导出逻辑；属于既有窗口宿主装配，本轮冻结，禁止新增内部模块。",
+      "targets": [
+        "src/features/reading/pdf-reader-state.ts"
+      ]
+    },
+    {
+      "from": "src/app/panels/reading/ReaderWindow.tsx",
+      "reason": "PDF/EPUB 阅读器窗口宿主直接驱动 reading 会话、OCR、标注与导出逻辑；属于既有窗口宿主装配，本轮冻结，禁止新增内部模块。",
+      "targets": [
+        "src/features/reading/annotation-merge.ts",
+        "src/features/reading/pdf-reader-state.ts",
+        "src/features/reading/pdf-session.ts",
+        "src/features/reading/pdfjs-loader.ts",
+        "src/features/reading/reader-window-id.ts"
+      ]
+    },
+    {
+      "from": "src/app/panels/reading/use-reading-export.ts",
+      "reason": "PDF/EPUB 阅读器窗口宿主直接驱动 reading 会话、OCR、标注与导出逻辑；属于既有窗口宿主装配，本轮冻结，禁止新增内部模块。",
+      "targets": [
+        "src/features/reading/annotation-merge.ts"
+      ]
+    },
+    {
+      "from": "src/app/shell/AppShell.tsx",
+      "reason": "应用组合根/设置壳负责挂载和装配多个 feature 的 UI、controller 与设置状态；本轮有意冻结，禁止新增具体内部模块。",
+      "targets": [
+        "src/features/ai/AiPanelHost.tsx",
+        "src/features/board/BoardView.tsx",
+        "src/features/board/model.ts",
+        "src/features/collect/model.ts",
+        "src/features/collect/storage.ts",
+        "src/features/commands/bindings.ts",
+        "src/features/commands/bus.ts",
+        "src/features/commands/commands.ts",
+        "src/features/commands/context.ts",
+        "src/features/commands/ids.ts",
+        "src/features/commands/keybinding-dispatcher.ts",
+        "src/features/commands/palette.tsx",
+        "src/features/health/health-flow.ts",
+        "src/features/history/history-flow.ts",
+        "src/features/import/ImportDialog.tsx",
+        "src/features/import/import-runner.ts",
+        "src/features/replace/replace-runner.ts",
+        "src/features/spatial/spatial-store.ts",
+        "src/features/updater/model.ts"
+      ]
+    },
+    {
+      "from": "src/app/shell/HelpSettingsBody.tsx",
+      "reason": "应用组合根/设置壳负责挂载和装配多个 feature 的 UI、controller 与设置状态；本轮有意冻结，禁止新增具体内部模块。",
+      "targets": [
+        "src/features/settings/settings-shared.module.css"
+      ]
+    },
+    {
+      "from": "src/app/shell/SettingsShellHost.tsx",
+      "reason": "应用组合根/设置壳负责挂载和装配多个 feature 的 UI、controller 与设置状态；本轮有意冻结，禁止新增具体内部模块。",
+      "targets": [
+        "src/features/ai/AiPanel.tsx",
+        "src/features/ai/AiSettingsBody.tsx",
+        "src/features/ai/ai-chat-store.ts",
+        "src/features/collect/model.ts",
+        "src/features/commands/bindings.ts",
+        "src/features/commands/commands.ts",
+        "src/features/health/HealthPanel.tsx",
+        "src/features/health/health-flow.ts",
+        "src/features/history/HistoryPanel.tsx",
+        "src/features/history/history-flow.ts",
+        "src/features/replace/ReplacePanel.tsx",
+        "src/features/replace/replace-runner.ts",
+        "src/features/settings/AppearancePanel.tsx",
+        "src/features/settings/EditorSettingsBody.tsx",
+        "src/features/settings/ShortcutSettings.tsx",
+        "src/features/settings/appearance.ts",
+        "src/features/spatial/SpatialSettingsBody.tsx",
+        "src/features/spatial/spatial-store.ts",
+        "src/features/tools/ToolsPanel.tsx",
+        "src/features/tools/audio-engine.ts",
+        "src/features/tools/pomodoro.ts",
+        "src/features/translate/TranslateSettingsPanel.tsx",
+        "src/features/translate/translate-settings.ts",
+        "src/features/updater/UpdatePanel.tsx"
+      ]
+    },
+    {
+      "from": "src/app/shell/ShellNotices.tsx",
+      "reason": "应用组合根/设置壳负责挂载和装配多个 feature 的 UI、controller 与设置状态；本轮有意冻结，禁止新增具体内部模块。",
+      "targets": [
+        "src/features/notice/NoticeIcon.tsx"
+      ]
+    },
+    {
+      "from": "src/app/shell/use-tool-controllers.ts",
+      "reason": "应用组合根/设置壳负责挂载和装配多个 feature 的 UI、controller 与设置状态；本轮有意冻结，禁止新增具体内部模块。",
+      "targets": [
+        "src/features/tools/audio-engine.ts",
+        "src/features/tools/pomodoro.ts",
+        "src/features/tools/tool-preferences.ts"
+      ]
+    }
+  ]
+}
