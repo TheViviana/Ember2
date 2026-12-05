@@ -21,7 +21,15 @@ fn request(command: &str, body: serde_json::Value) -> tauri::webview::InvokeRequ
         cmd: command.to_string(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
-        url: "tauri://localhost".parse().expect("URL"),
+        // Windows WebView2 的本地来源是 http://tauri.localhost；固定写成
+        // tauri://localhost 会被 Tauri ACL 当作 remote origin 而拒绝调用。
+        url: if cfg!(windows) {
+            "http://tauri.localhost"
+        } else {
+            "tauri://localhost"
+        }
+        .parse()
+        .expect("URL"),
         body: InvokeBody::Json(body),
         headers: Default::default(),
         invoke_key: tauri::test::INVOKE_KEY.to_string(),
