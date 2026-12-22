@@ -16,3 +16,6 @@ src-tauri/gen/
 /playwright-report/
 /test-results/
 /blob-report/
+
+# 覆盖率运行日志（失败时由 CI 上传为 artifact，不复用为版本库内容）
+coverage-report/

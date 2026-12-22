@@ -97,3 +97,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: pnpm test:coverage（硬门槛）
         run: pnpm test:coverage
+      # 匿名读不到 job 日志，失败时把完整输出带上来（scripts/run-coverage.mjs 落盘）。
+      - name: Upload coverage log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-log
+          path: coverage-report/
+          retention-days: 7

@@ -34,6 +34,7 @@
 
 ### Internal
 
+- 覆盖率 job 可诊断性：`scripts/run-coverage.mjs` 把完整运行输出落到 `coverage-report/test-run.log`（已 gitignore），失败时由 workflow 上传为 `coverage-log` artifact，spawn 失败也会输出 `::error::` 注解；匿名读不到 job 日志时也能定位
 - CI 入口：`check.yml` 的 `pnpm check` 矩阵在 push 到 main 时只跑 Windows——GitHub 托管的 macOS runner 长时间排队后会被直接取消（零 steps、`Cancelled after ~15m`），与代码无关却把每次 push 判红；macOS 改由 PR、夜间 `schedule`（UTC 19:00）与手动 `workflow_dispatch` 覆盖，加上发版本机 macOS 的 `pnpm check`
 - 备份恢复：新增 `vault::restore`（预检 manifest → 库外快照 → 持写闸逐文件恢复并复验哈希）与 IPC `backup_restore`；`docs/contract.md` §III 补充错误码与三段式语义
 - 库体检：新增 `vault::health` 与 IPC `vault_health_scan`；`ipc → vault::restore` / `vault::health` 登记进 `gate:rust-module-deps` 允许表

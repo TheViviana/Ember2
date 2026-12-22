@@ -6,6 +6,7 @@
  * 为 macOS 与 Linux CI 之间的平台分支差异留出余量；覆盖率下降将直接使门禁失败。
  */
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,13 +32,26 @@ const args = [
 const escapeCommand = (text) =>
   text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 
+// 运行日志落盘：CI 失败时由 workflow 作为 artifact 上传，否则匿名读不到 job 日志。
+const logDir = path.join(root, 'coverage-report');
+const logPath = path.join(logDir, 'test-run.log');
+
 const result = spawnSync(process.execPath, args, { cwd: root, stdio: 'pipe', encoding: 'utf8' });
-if (result.error) throw result.error;
+if (result.error) {
+  mkdirSync(logDir, { recursive: true });
+  writeFileSync(logPath, `spawn 失败：${String(result.error)}`, 'utf8');
+  const code = result.error.code ?? 'UNKNOWN';
+  process.stdout.write(`::error::覆盖率运行无法启动（${code}）：${escapeCommand(String(result.error))}\n`);
+  process.exit(1);
+}
 
 const stdout = result.stdout ?? '';
 const stderr = result.stderr ?? '';
 process.stdout.write(stdout);
 process.stderr.write(stderr);
+
+mkdirSync(logDir, { recursive: true });
+writeFileSync(logPath, `${stdout}\n${stderr}`, 'utf8');
 
 const status = result.status;
 const failed = status !== 0 || result.signal !== null;
