@@ -73,7 +73,7 @@ tests        node --test 测试
 docs         架构契约与文件格式说明
 ```
 
-`docs/contract.md`、`docs/vault-format.md`、`docs/canvas-format.md`、`docs/ui-spec.md` 与 `docs/updater.md` 随仓库维护；`PLAN.md`、`DESIGN.md` 等本地方案/设计底稿不入库。
+`docs/contract.md`、`docs/vault-format.md`、`docs/canvas-format.md`、`docs/ui-spec.md`、`docs/design-system.md` 与 `docs/updater.md` 随仓库维护；路线与里程碑见 `docs/roadmap.md`，协作与交付标准见 `AGENTS.md`。
 
 ## 数据与隐私
 

@@ -1,0 +1,27 @@
+# Tasks：M5 收尾发版（1.5.0）
+
+- [x] 1. 版本与文档
+  - `package.json` / `src-tauri/Cargo.toml` / `src-tauri/tauri.conf.json` 升至 1.5.0；`Cargo.lock` 随构建更新为 1.5.0。
+  - `CHANGELOG.md` 写入 `## [1.5.0] - 2026-11-30`（Added/Changed/Fixed/Known Limitations/Internal）。
+  - `docs/contract.md` 与 Rust 命令清单对账：51 条，缺失 `[]`。
+  - 主题重构大纲保存至 `docs/specs/theme-refactor-outline.md`。
+- [x] 2. 依赖与安全审计
+  - `pnpm run audit:deps`（public registry）→ No known vulnerabilities found。
+  - `pnpm run audit:cargo` → 526 crates，无漏洞输出（exit 0）。
+- [x] 3. 自动化回归
+  - `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm gate && pnpm verify:spatial` 全部通过（2034 tests）。
+- [x] 4. 性能基准
+  - 300 页 PDF：Safari/WebKit 基准 3 轮，open 27–73ms、首页 23–54ms（代理指标，非端到端）。
+  - 1000 条标注：合并 0.12ms / 计数 0.02ms / 导出 0.49ms / 分组 0.07ms（纯逻辑，10 轮中位数）。
+  - 20 章 EPUB 切换：**BLOCKED**（样本仅 2 章，需埋点/逐帧；步骤见 report §3.1）。
+  - 60s 连续滚动掉帧：**BLOCKED**（无帧分析器；步骤见 report §3.1）。
+- [x] 5. 运行中验收
+  - 打包版 QA 库实跑：PDF 渲染/滚动/橙色选区；EPUB 封面→正文→章节滚动；进度落盘。
+  - 异常态：损坏/不可解密 EPUB → 错误页 + 重试；501 MiB PDF 导入 → 「媒体文件超过大小上限」；外部删除 → 不白屏、进度可存、条目刷新后消失（孤儿记录观察项）。
+- [x] 6. macOS 打包回归
+  - Universal（x86_64+arm64）1.5.0，`Ember.app` 43.23 MiB / DMG 23.58 MiB；生产 CSP 无 `unsafe-eval`，pdf.js `isEvalSupported:false`；运行日志无 CSP/eval 报错。
+- [x] 7. 跨平台静态审计
+  - Windows WebView2 实机：**BLOCKED**（无 Windows 硬件）；静态审计与实机清单见 report §2.3 / §3.2。
+- [x] 8. 验收报告与清理
+  - 输出 `.trae/specs/m5-release/report.md`。
+  - 清理 QA 临时资产；用户真实库与阅读记录未删除（过程误连真实库仅查看画布，无写入）。

@@ -1,6 +1,6 @@
 # Ember 库文件格式 v2（骨架 · 随 P1 填充）
 
-> 上位契约：`contract.md`；方案：本地 `PLAN.md`（未入库，仅本机参考）。本文件是磁盘格式的唯一事实源。
+> 上位契约：[contract.md](contract.md)；方案：[plan-v2-rewrite.md](plan-v2-rewrite.md)。本文件是磁盘格式的唯一事实源。
 > 与旧版 `vault-format.md` 的差异以本文件为准；未提及处沿旧版。
 
 ## 1. 库目录结构（沿旧版，新增媒体类型分目录）

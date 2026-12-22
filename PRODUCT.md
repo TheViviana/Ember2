@@ -40,7 +40,7 @@ Ember 的创新在于重新定义「画布」在知识管理中的角色：从�
 - 节点类型：文档、媒体（image / audio / video）、自由文本、组、AI（预留槽位）。每节点默认 1 入 1 出端口，只允许 out→in，组不参与连线。
 - 数据流执行（边 `flow` 字段）与 AI 节点渲染为已预留、当前不实现。
 - 规模按中库（500–5000 篇）设计，架构为大库预留增量索引与虚拟化余量。
-- 当前版本 1.5.0；bundle identifier 沿用 `app.ember.desktop`。
+- 当前版本 1.6.1；bundle identifier 沿用 `app.ember.desktop`。
 - 未决：AI 节点从预留槽位进入可用渲染的时机；画布数据流执行的落地时机。
 
 ## Brand Commitments
@@ -52,7 +52,7 @@ Ember 的创新在于重新定义「画布」在知识管理中的角色：从�
 ## Evidence on Hand
 
 - README 演示视频与封面：`docs/assets/ember2-demo.mp4`、`docs/assets/ember2-demo-poster.jpg`（进仓库，被 README 直接引用，不要改名或移动）。
-- 对外介绍原稿：`docs/article-v1.1.0.md`；参赛介绍与截图只在本机 `.workbuddy/` 与 `_local/`，不入库。
+- 对外介绍原稿：1.1.0 发布文章（未入库，仅本机归档）；参赛介绍与截图只在本机 `.workbuddy/` 与 `_local/`，不入库。
 - GitHub Releases 提供 Universal DMG（ad-hoc 签名、未做 Apple 公证）；历史安装包保存在本机 `_local/安装包/`。
 - 缺：没有用户评价、客户案例、性能基准或商业定价数据；未来内容不得虚构这些证据。
 

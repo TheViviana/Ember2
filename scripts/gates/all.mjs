@@ -16,6 +16,7 @@ for (const gate of [
   'spacing.mjs',
   'z-index.mjs',
   'file-size.mjs',
+  'docs-consistency.mjs',
 ]) {
   const r = spawnSync('node', [join(here, gate)], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);

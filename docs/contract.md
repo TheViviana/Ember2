@@ -1,11 +1,11 @@
 # Ember 2.0 内核契约（骨架 · 随阶段填充）
 
 > 本文件是 v2 重写的唯一契约源：与代码不一致时以本文件为准，代码是 bug；改行为必须先改本文件并经用户确认。
-> 上位方案：本地 `PLAN.md`（未入库，仅本机参考）；其中已生效的硬性约束已提炼到 §0，契约不依赖该文件。
+> 上位方案：[plan-v2-rewrite.md](plan-v2-rewrite.md)（2026-11-15 定稿的 v2.0 重写基线，已入库）；其中已生效的硬性约束已提炼到 §0，契约不依赖该文件。
 
-## 0. 方案基准（自本地 PLAN.md 提炼的生效约束）
+## 0. 方案基准（自 plan-v2-rewrite.md 提炼的生效约束）
 
-> `PLAN.md` 策略性留在本地、不入库；下列约束已生效，实现与复检以本节与 §I 为准。
+> 下列约束已生效，实现与复检以本节与 §I 为准；历史基线见 [plan-v2-rewrite.md](plan-v2-rewrite.md)。
 
 - **技术栈与分层**：Tauri 2 + Rust + React 19 + TypeScript + Vite + pnpm workspace；依赖方向 `app → features → core → packages`，`core` / `packages` 不依赖 React / zustand / `@tauri-apps/*`，`@tauri-apps/*` 仅 `src/data` 可引，zustand 仅 `app` / `features` 可引（D12，门禁见 I11）。app 对 features 的引用由 `gate:app-features-deps` 校验：`src/app/canvas/**` 与 `src/app/stores/**` 的目标是只经各 feature 的 `public.ts`（既有 `backup/index.ts` 为例外），迁移期由 `strictScopes` 逐步收紧；其余 app 组合根/宿主按「具体 app 文件 → 具体 feature 模块」冻结存量，新增内部模块必须显式审查，过期规则必须删除，不支持目录或 feature 通配。Rust 侧跨顶层模块依赖由 `gate:rust-module-deps` 按显式允许表校验：默认拒绝新方向，普通错误/DTO 可按域冻结方向，关键领域耦合按具体路径前缀窄化；同域内部依赖不在该门禁范围，IPC 厚度仍单独审查。
 - **数据格式**：明文 `.md` + frontmatter `id`（ULID）+ `.workbench/` + `media/`，可直接打开旧库；库布局见 `vault-format.md`，画布文件见 `canvas-format.md`。

@@ -1,7 +1,7 @@
 # 设置壳（Settings Shell）实施规格
 
 状态：待审核
-依据：[ui-cinematic-ember.md](../../ui-cinematic-ember.md) §8.6、§8.8
+依据：ui-cinematic-ember.md §8.6、§8.8（设计底稿，未入库）
 前置已完成：材质与动态背景、菜单系统、节点字段行
 
 ---

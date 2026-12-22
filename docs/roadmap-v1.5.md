@@ -59,7 +59,7 @@
 
 | 能力 | 现状 | 证据 |
 |---|---|---|
-| 媒体库「文档」页 | 已有 `doc` 类型与「文档」tab | [media-groups.ts](../src/features/media/media-groups.ts#L7-L18)、[MediaLibraryWindow.tsx](../src/app/panels/MediaLibraryWindow.tsx#L35-L41) |
+| 媒体库「文档」页 | 已有 `doc` 类型与「文档」tab | `src/features/media/media-groups.ts`、`src/app/panels/MediaLibraryWindow.tsx` |
 | PDF 阅读 | 有，只读；用 iframe 交给系统 PDFKit | [DocViewerOverlay.tsx](../src/app/panels/media/DocViewerOverlay.tsx#L44-L52) |
 | HTML 阅读 | 有，沙箱 iframe，协议层带 nosniff + sandbox CSP | [protocol.rs](../src-tauri/src/vault/protocol.rs#L217-L220)、[contract.md](./contract.md) §III |
 | EPUB | 完全没有：判型、扩展名、查看器、CSP 均未覆盖 | [media.rs](../src-tauri/src/vault/media.rs#L391-L420)、[doc-viewer.ts](../src/features/media/doc-viewer.ts#L15-L22) |

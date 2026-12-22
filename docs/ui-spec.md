@@ -1,7 +1,7 @@
 # Ember UI 界面规范（用户 2026-11-15 提供的硬性约束 · 绑定 P3~P6 全部界面代码）
 
 > 所有数值为硬性约束，不得替换为近似值；不得添加规范未指定的装饰性样式、动画或兜底设计。
-> 上位方案：本地 `PLAN.md` §9.11（未入库，仅本机参考）；契约口径见 `contract.md` §0。token 落点见 `../src/styles/tokens.css`（UI 交互规范 token 节）。
+> 上位方案：[plan-v2-rewrite.md](plan-v2-rewrite.md) §9.11；契约口径见 [contract.md](contract.md) §0；视觉语言见 [design-system.md](design-system.md)。token 落点见 `../src/styles/tokens.css`（UI 交互规范 token 节）。
 
 ## 1. 圆角嵌套必须同心
 

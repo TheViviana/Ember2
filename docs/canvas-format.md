@@ -1,6 +1,6 @@
 # Ember 画布文件格式 v4（C0-A package 契约已实现）
 
-> 上位契约：`contract.md`；方案：本地 `PLAN.md` §3（未入库，仅本机参考）。本文件是画布磁盘格式的唯一事实源。
+> 上位契约：[contract.md](contract.md)；方案：[plan-v2-rewrite.md](plan-v2-rewrite.md) §3。本文件是画布磁盘格式的唯一事实源。
 > 实现状态：`packages/canvas-format` 已在 CR-20261118-03 C0-A 落地 types、inspection、validate、mutate/inverse；`src/app/canvas/format.ts` 仍只负责信封解析与序列化，生产适配与真实调用方接线属于 C0-B。本文不把 package 完成等同于 UI/真机验收完成。
 
 ## 1. 文件与 schema

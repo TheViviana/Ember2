@@ -26,17 +26,17 @@ P0 从「3 个新节点」收敛为 **2 个新节点类型 + 1 个 AI 节点扩�
 
 ### 1.1 新增节点类型 = 五触点固定成本
 
-节点类型是白名单，[node-types.ts](file:///Users/zero/Downloads/Ember2/packages/canvas-format/src/node-types.ts#L2-L11) 只有 8 类。新增一类必须逐项确认：
+节点类型是白名单，[node-types.ts](../../../packages/canvas-format/src/node-types.ts#L2-L11) 只有 8 类。新增一类必须逐项确认：
 
 | 触点 | 落点 |
 |---|---|
-| schema | [types.ts](file:///Users/zero/Downloads/Ember2/packages/canvas-format/src/types.ts)、[document.ts](file:///Users/zero/Downloads/Ember2/packages/canvas-format/src/document.ts)、[mutate.ts](file:///Users/zero/Downloads/Ember2/packages/canvas-format/src/mutate.ts) |
-| 投影 | [node-layout.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/node-layout.ts#L234-L303) `extractNodeViews` + 固定尺寸常量 |
-| 工厂 | [canvas-interactions.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/canvas-interactions.ts) |
-| 渲染 | [node-layer.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/node-layer.ts) |
-| 菜单 | [CanvasMenus.tsx](file:///Users/zero/Downloads/Ember2/src/app/canvas/CanvasMenus.tsx) |
+| schema | [types.ts](../../../packages/canvas-format/src/types.ts)、[document.ts](../../../packages/canvas-format/src/document.ts)、[mutate.ts](../../../packages/canvas-format/src/mutate.ts) |
+| 投影 | [node-layout.ts](../../../src/app/canvas/node-layout.ts#L234-L303) `extractNodeViews` + 固定尺寸常量 |
+| 工厂 | [canvas-interactions.ts](../../../src/app/canvas/canvas-interactions.ts) |
+| 渲染 | [node-layer.ts](../../../src/app/canvas/node-layer.ts) |
+| 菜单 | [CanvasMenus.tsx](../../../src/app/canvas/CanvasMenus.tsx) |
 
-覆盖断言在 [node-type-coverage.test.ts](file:///Users/zero/Downloads/Ember2/tests/app/canvas/node-type-coverage.test.ts)，新增类型不回填即红。ADR 0002 明确**暂不引入注册表**，升级门槛是「漏改 ≥2 处或单次 ≥6 文件跨层」，见 [ADR 0002](file:///Users/zero/Downloads/Ember2/docs/adr/0002-ipc-thickness-and-canvas-extension.md#L27-L50)。
+覆盖断言在 [node-type-coverage.test.ts](../../../tests/app/canvas/node-type-coverage.test.ts)，新增类型不回填即红。ADR 0002 明确**暂不引入注册表**，升级门槛是「漏改 ≥2 处或单次 ≥6 文件跨层」，见 [ADR 0002](../../../docs/adr/0002-ipc-thickness-and-canvas-extension.md#L27-L50)。
 
 **结论**：每新增一个类型都要付一次固定成本，所以能复用 `ai` 节点语义的能力不新建类型。
 
@@ -44,14 +44,14 @@ P0 从「3 个新节点」收敛为 **2 个新节点类型 + 1 个 AI 节点扩�
 
 画布没有数据载荷通道：runner 自己遍历邻居、读文档或读邻居 `label`，再写目标 `label`。证据：
 
-- AI 节点：[collectAiNeighbors](file:///Users/zero/Downloads/Ember2/src/app/canvas/ai-node-execution.ts#L62-L116) + [ai-node-run.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/ai-node-run.ts#L72-L131)
-- 分块/汇总：[collectSplitConfig](file:///Users/zero/Downloads/Ember2/src/app/canvas/split-node-execution.ts#L93-L124)、[collectMergeConfig](file:///Users/zero/Downloads/Ember2/src/app/canvas/split-node-execution.ts#L135-L178)
+- AI 节点：[collectAiNeighbors](../../../src/app/canvas/ai-node-execution.ts#L62-L116) + [ai-node-run.ts](../../../src/app/canvas/ai-node-run.ts#L72-L131)
+- 分块/汇总：[collectSplitConfig](../../../src/app/canvas/split-node-execution.ts#L93-L124)、[collectMergeConfig](../../../src/app/canvas/split-node-execution.ts#L135-L178)
 
 **结论**：所谓「逻辑节点」的唯一可落地语义，是**按规则决定把什么内容写进哪个文本节点**，而不是动态决定哪条边被激活。
 
 ### 1.3 执行是手动、单任务，没有自动传播
 
-- 每个节点由用户点运行钮触发；`ai` / `split` / `merge` 共用一把单任务锁，见 [use-canvas-ai-runs.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/use-canvas-ai-runs.ts#L140-L144)。
+- 每个节点由用户点运行钮触发；`ai` / `split` / `merge` 共用一把单任务锁，见 [use-canvas-ai-runs.ts](../../../src/app/canvas/use-canvas-ai-runs.ts#L140-L144)。
 - 运行结果写回后不会自动触发下游。
 
 **结论**：「人工确认/暂停节点」没有可暂停的自动链条；「确认」已经由「结果是可编辑文本 + 下游需手动运行」天然实现。删除该节点类型。
@@ -60,32 +60,32 @@ P0 从「3 个新节点」收敛为 **2 个新节点类型 + 1 个 AI 节点扩�
 
 端口 schema 支持多端口，但交互层写死单端口：
 
-- 命中测试固定左 `in` / 右 `out`：[engine.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/engine.ts#L922-L944)
-- 连线创建固定 `portId: 'in'/'out'`：[interaction.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/interaction.ts#L480-L570)
-- 新建并连边同样写死：[canvas-interactions.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/canvas-interactions.ts#L334-L347)
+- 命中测试固定左 `in` / 右 `out`：[engine.ts](../../../src/app/canvas/engine.ts#L922-L944)
+- 连线创建固定 `portId: 'in'/'out'`：[interaction.ts](../../../src/app/canvas/interaction.ts#L480-L570)
+- 新建并连边同样写死：[canvas-interactions.ts](../../../src/app/canvas/canvas-interactions.ts#L334-L347)
 
 **结论**：真正的「多路分支节点」需要改端口命中、端口渲染、边锚点与连线 UX，成本远大于一个节点。P0 用**单输出路由**，多端口分支延后（见 §9 决策点 2）。
 
 ### 1.5 外部网络必须走 Rust IPC
 
-- CSP 只允许 `connect-src 'self' ipc:`，WebView 内不能直连外网：[tauri.conf.json](file:///Users/zero/Downloads/Ember2/src-tauri/tauri.conf.json#L29-L30)
-- 网络能力已在 Rust 存在（AI 流式、联网翻译），依赖 `reqwest`：[Cargo.toml](file:///Users/zero/Downloads/Ember2/src-tauri/Cargo.toml#L29-L30)
-- IPC 调用必须经 [app-api.ts](file:///Users/zero/Downloads/Ember2/src/data/app-api.ts) 收口，命令名受 IPC allowlist 门禁约束。
+- CSP 只允许 `connect-src 'self' ipc:`，WebView 内不能直连外网：[tauri.conf.json](../../../src-tauri/tauri.conf.json#L29-L30)
+- 网络能力已在 Rust 存在（AI 流式、联网翻译），依赖 `reqwest`：[Cargo.toml](../../../src-tauri/Cargo.toml#L29-L30)
+- IPC 调用必须经 [app-api.ts](../../../src/data/app-api.ts) 收口，命令名受 IPC allowlist 门禁约束。
 
 **结论**：URL 抓取必然新增一条 `web_fetch` IPC；HTML→Markdown 属于业务格式转换，留在 TS（`src/core`），Rust 只负责「受控取字节」。
 
 ### 1.6 schema 版本：新增节点类型应按前例升 v4，且一次批量
 
-`CANVAS_SCHEMA_VERSION = 3`，v2 可读、首次保存升 v3；v3 的升级理由就是「新增 split/merge 节点类型」，见 [canvas-format.md](file:///Users/zero/Downloads/Ember2/docs/canvas-format.md#L9-L11)。信封只接受 2 与当前版本：[format.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/format.ts#L54-L61)。
+`CANVAS_SCHEMA_VERSION = 3`，v2 可读、首次保存升 v3；v3 的升级理由就是「新增 split/merge 节点类型」，见 [canvas-format.md](../../../docs/canvas-format.md#L9-L11)。信封只接受 2 与当前版本：[format.ts](../../../src/app/canvas/format.ts#L54-L61)。
 
 **结论**：`route` 与 `fetch` 同批升 **v4**；v2/v3 读入并在首次保存写 v4。`ai.output` 是可选未知字段，旧版会原样保留，不单独触发版本变更。
 
 **前提核实（2026-11-28，已验证为「宽容」）**：
 
-- [document.ts](file:///Users/zero/Downloads/Ember2/packages/canvas-format/src/document.ts) 的 `inspectNode` 只对已知字段逐个 `hasOwn` 校验，**没有任何 `Object.keys` 遍历拒绝未知字段**。
-- 测试已钉死该行为：未知节点字段 `customNode`、未知边字段 `customEdge`、未知顶层 `customRoot`、端口上的 `side` 均被保留并通过校验，见 [inspection.test.ts](file:///Users/zero/Downloads/Ember2/tests/packages/canvas-format/inspection.test.ts#L296-L323)。
-- `mutate` 不触碰未修改条目，嵌套自定义字段原样保留，见 [mutate-input-copy.test.ts](file:///Users/zero/Downloads/Ember2/tests/packages/canvas-format/mutate-input-copy.test.ts#L37-L60)。
-- 信封层 `parseCanvasDocument` 只做 `{ ...raw, schemaVersion, nodes, edges }`，同样保留未知字段，见 [format.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/format.ts#L69)。
+- [document.ts](../../../packages/canvas-format/src/document.ts) 的 `inspectNode` 只对已知字段逐个 `hasOwn` 校验，**没有任何 `Object.keys` 遍历拒绝未知字段**。
+- 测试已钉死该行为：未知节点字段 `customNode`、未知边字段 `customEdge`、未知顶层 `customRoot`、端口上的 `side` 均被保留并通过校验，见 [inspection.test.ts](../../../tests/packages/canvas-format/inspection.test.ts#L296-L323)。
+- `mutate` 不触碰未修改条目，嵌套自定义字段原样保留，见 [mutate-input-copy.test.ts](../../../tests/packages/canvas-format/mutate-input-copy.test.ts#L37-L60)。
+- 信封层 `parseCanvasDocument` 只做 `{ ...raw, schemaVersion, nodes, edges }`，同样保留未知字段，见 [format.ts](../../../src/app/canvas/format.ts#L69)。
 
 因此：M1 写出的 `ai.output` 在 1.3.0 下是「未知字段」，被原样保留、渲染忽略、行为退化为 text，**不会触发 `E_SCHEMA_FIELD`**。M1 无需升版本。唯一边界：若历史画布在**非 `ai`** 节点上手写过 `output`，M1 的新规则会拒绝它；真实数据中不存在该字段，记录为已知边界，不做兼容垫片。
 
@@ -154,7 +154,7 @@ readonly output?: CanvasAiOutput | null; // null 删除字段（回退 text）
 
 ### 3.4 执行语义
 
-1. 沿用 [ai-node-run.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/ai-node-run.ts) 的邻居收集、长度上限、失败提示、模型解析、取消与写回。
+1. 沿用 [ai-node-run.ts](../../../src/app/canvas/ai-node-run.ts) 的邻居收集、长度上限、失败提示、模型解析、取消与写回。
 2. 新增纯函数 `finalizeAiOutput`，签名与返回类型**固定如下**（§3.4 的实现契约，不留解释空间）：
 
 ```ts
@@ -193,7 +193,7 @@ export const AI_OUTPUT_MALFORMED_NOTICE = '模型未按 JSON 输出，已写入�
    - 单元格：string 原样；number/boolean `String()`；`null` → 空串；嵌套 object/array → `JSON.stringify`；随后 `|` → `\|`，`\r?\n` → 单个空格（防止撑破表格）。
    - 表格代码块与转义规则由纯函数单测钉死，验收不再依赖主观判断。
 
-   > 当前 AI 流只有 `delta/done/error`，**没有 `finish_reason`**（[ipc.ts](file:///Users/zero/Downloads/Ember2/src/types/ipc.ts#L571-L589)），因此步骤 4 是启发式。P1 若在 `done` 事件补 `finishReason`，只替换 `classifyJsonFailure` 的实现，返回类型与调用方不变。
+   > 当前 AI 流只有 `delta/done/error`，**没有 `finish_reason`**（[ipc.ts](../../../src/types/ipc.ts#L571-L589)），因此步骤 4 是启发式。P1 若在 `done` 事件补 `finishReason`，只替换 `classifyJsonFailure` 的实现，返回类型与调用方不变。
 
 ### 3.5 失败处理矩阵
 
@@ -209,7 +209,7 @@ export const AI_OUTPUT_MALFORMED_NOTICE = '模型未按 JSON 输出，已写入�
 
 ### 3.6 UI 交互
 
-AI 卡片头部（[ai-node-card.ts](file:///Users/zero/Downloads/Ember2/src/app/canvas/ai-node-card.ts#L49-L66)）在模型左侧加一个 `data-node-control` 输出 chip：
+AI 卡片头部（[ai-node-card.ts](../../../src/app/canvas/ai-node-card.ts#L49-L66)）在模型左侧加一个 `data-node-control` 输出 chip：
 
 ```
 ┌ AI 步骤        [文本 ▾]  [模型]   ▶ ┐
@@ -580,7 +580,7 @@ HTML→Markdown 留在 TS：新增 `src/core/html-to-markdown.ts`（零依赖、
 | RSS / 文件监视 | P2 | 延后 | 需常驻调度器；现有 watcher 只覆盖库内文件，RSS 要新增轮询与去重 |
 | 通用 API 查询 / REST 字段映射 | P2 | 延后（P3） | SSRF + 凭据存储 + 字段映射 DSL，风险高于价值 |
 | 延时 / 定时触发 | P2 | 延后 | 需调度器与睡眠唤醒策略，与「本地优先、按需运行」冲突 |
-| 表格 / 图谱 / 仪表盘视图 | P2 | 延后，复用 board 纯函数 | [network.ts](file:///Users/zero/Downloads/Ember2/src/features/board/network.ts) 与 board 统计已有确定性实现，先别重写 |
+| 表格 / 图谱 / 仪表盘视图 | P2 | 延后，复用 board 纯函数 | [network.ts](../../../src/features/board/network.ts) 与 board 统计已有确定性实现，先别重写 |
 | 子画布 / 节点组 | P2 | 延后（P3） | group 有 schema 无 UI；暴露端口需 schema 与执行语义扩展 |
 | 运行历史 / 调试快照 | P2 | **降为 P0 支撑项（可选）** | 新 runner 在 engine 内存记录「最近一次：输入数/命中数/输出字数/错误」；**不进 schema、不落盘，随画布关闭即失**，避免被误解为持久化功能 |
 
@@ -695,7 +695,7 @@ pnpm run check:rust   # fmt + check + clippy -D warnings + test + audit
 - 不做后台常驻任务与调度器。
 - 不做向量库、语义搜索、RAG。
 - 不让 AI 静默写入用户已有内容的文档。
-- 不为内部重构成因单独发版（遵守 [release.md](file:///Users/zero/Downloads/Ember2/.trae/rules/release.md)）。
+- 不为内部重构成因单独发版（遵守 [release.md](../../../.trae/rules/release.md)）。
 
 ---
 

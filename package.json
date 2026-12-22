@@ -31,6 +31,7 @@
     "gate:file-size": "node scripts/gates/file-size.mjs",
     "gate:app-features-deps": "node scripts/gates/app-features-deps.mjs",
     "gate:rust-deps": "node scripts/gates/rust-module-deps.mjs",
+    "gate:docs": "node scripts/gates/docs-consistency.mjs",
     "audit:tokens": "node scripts/audit-tokens.mjs",
     "audit:deps": "pnpm audit --audit-level=high --registry=https://registry.npmjs.org/",
     "audit:cargo": "cd src-tauri && cargo audit",
