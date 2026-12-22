@@ -86,26 +86,8 @@
   pointer-events: none;
 }
 
-/* 2026-11-24：选中节点的环境光斑。固定 1200px 一层、只改 transform/opacity，
- * 不跟随每帧重绘渐变；未选中时淡出，避免画布出现无来源的亮块。 */
-.ambientGlow {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 1200px;
-  height: 1200px;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(circle at 50% 50%, var(--ember-flame-glow-soft), transparent 68%);
-  transition: opacity var(--duration-ambient) ease-out;
-  will-change: transform, opacity;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ambientGlow {
-    transition: none;
-  }
-}
+/* 2026-12-22 用户裁定：选中节点不再在画布上投环境光斑（原 .ambientGlow 整层删除）。
+   选中只靠节点自身 1px 灰系描边（见下方 .node.selected），背景保持纯色。 */
 
 /* C3 端点契约（§13.1 方案 C）：盒尺寸固定 160×96，与 node-layout.ts 常量同源；
    edge-layout.test.ts 读本文件源码断言，禁止静默改尺寸。溢出截断，滚动待节点交互阶段。 */

@@ -671,6 +671,11 @@
   border-color: var(--ember-border-strong);
 }
 
+.filterButton:active:not(:disabled) {
+  background: var(--ember-bg-pressed);
+  color: var(--ember-text-primary);
+}
+
 /* ---------- S4：筛选面包屑 ---------- */
 
 .filterBar {

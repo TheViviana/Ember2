@@ -104,6 +104,18 @@
   background: var(--ember-bg-hover);
 }
 
+/* 按下：多压一层中性底，让点击有物理回馈（与悬停区分）。 */
+.libButton:active:not(:disabled) {
+  border-color: var(--ember-border-strong);
+  background: var(--ember-bg-pressed);
+}
+
+.libButton:disabled {
+  color: var(--ember-text-muted);
+  cursor: default;
+  opacity: 0.45;
+}
+
 .libButton[aria-pressed='true'] {
   border-color: transparent;
   background: var(--ember-flame-soft);
@@ -137,6 +149,16 @@
 .canvasPicker:hover {
   background: var(--ember-bg-hover);
   color: var(--ember-text-primary);
+}
+
+.canvasPicker:active:not(:disabled) {
+  background: var(--ember-bg-pressed);
+  color: var(--ember-text-primary);
+}
+
+.canvasPicker:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
 .canvasPicker b {
@@ -181,6 +203,15 @@
   background: var(--ember-bg-hover);
 }
 
+.search:active:not(:disabled) {
+  border-color: var(--ember-border-strong);
+  background: var(--ember-bg-pressed);
+}
+
+.search:focus-visible {
+  outline-offset: 1px;
+}
+
 .searchPlaceholder {
   flex: 1;
   overflow: hidden;
@@ -189,10 +220,39 @@
   text-overflow: ellipsis;
 }
 
+/* 快捷键做成键帽：描边 + 微内缩底，与搜索文字区分层级。 */
 .searchKbd {
+  flex: none;
+  padding: 1px var(--space-2xs);
+  border: 1px solid var(--ember-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--ember-bg-input);
   color: var(--ember-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
+  line-height: var(--leading-tight);
+}
+
+/* 窄窗兜底（≤1000px，实测 960px 起插槽开始裁掉画布选择器）：搜索条收成图标按钮、
+   画布选择器让位，避免「设置 / 连接点」被卡片圆角裁掉。 */
+@media (max-width: 1000px) {
+  .search {
+    flex: 0 0 auto;
+    justify-content: center;
+    width: var(--topbar-control-size);
+    min-width: 0;
+    padding: 0;
+  }
+
+  .searchPlaceholder,
+  .searchKbd {
+    display: none;
+  }
+
+  /* 画布名在设置窗口里也能看到，窄窗直接让位给知识库按钮的完整文字。 */
+  .canvasPicker {
+    display: none;
+  }
 }
 
 /* 右侧操作簇：搜索 → AI → 知识库 → 说明 → 连接状态 → 设置，间距统一 8px。 */
@@ -293,9 +353,50 @@
   background: var(--ember-bg-hover);
 }
 
-.iconButtonActive,
-.modeSwitch .iconButton[aria-pressed='true'] {
+/* 按下：比悬停再深一档，边框同步加深，避免「点了没反应」。 */
+.iconButton:active:not(:disabled) {
   color: var(--ember-text-primary);
+  border-color: var(--ember-border);
+  background: var(--ember-bg-pressed);
+}
+
+.iconButton:disabled {
+  color: var(--ember-text-muted);
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* 顶栏按钮热区 32px，键盘焦点环内缩 1px 贴住按钮边界，不压到相邻控件。 */
+.iconButton:focus-visible {
+  outline-offset: 1px;
+}
+
+/* 已开启的开关（AI / 知识库 / 设置）：火焰弱底 + 强调色，与设置里的开关同语义。
+   模式胶囊两段也是 aria-pressed，但它们是「二选一」而非「开/关」，下面单独复位。 */
+.iconButton[aria-pressed='true'],
+.iconButtonActive {
+  border-color: transparent;
+  background: var(--ember-flame-soft);
+  color: var(--ember-text-accent);
+}
+
+.iconButton[aria-pressed='true']:hover,
+.iconButtonActive:hover {
+  border-color: transparent;
+  background: var(--ember-flame-soft);
+  color: var(--ember-text-accent);
+}
+
+.modeSwitch .iconButton[aria-pressed='true'],
+.modeSwitch .iconButton[aria-pressed='true']:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ember-text-primary);
+}
+
+.modeSwitch .iconButton:active:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
 }
 
 /* 悬停 var(--duration-ambient) 后浮现：第一行名称，第二行快捷键；宽度上限 220px。 */

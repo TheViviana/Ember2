@@ -14,7 +14,6 @@ import {
   nodeLocalPosition,
   nodeOutsideLabelLayout,
   nodeScreenRect,
-  NODE_WIDTH,
   type CanvasNodeView,
 } from './node-layout.ts';
 import { mediaLoadErrorMessage } from '../../features/media/public.ts';
@@ -224,8 +223,6 @@ export interface NodeLayerOptions {
   readonly measureAutoHeight?: (id: string, h: number) => void;
   /** CR-20261119-12：测试注入的 offsetHeight getter；默认 el => el.offsetHeight。 */
   readonly getOffsetHeightForTest?: (el: HTMLElement) => number;
-  /** 2026-11-24：选中节点的环境光层类名（缺省不渲染，测试与无主题场景零影响）。 */
-  readonly glowClassName?: string;
 }
 
 export interface NodeLayer {
@@ -318,42 +315,6 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
   const element = createElement();
   element.className = options.className;
   let selected = new Set<string>();
-  /* 2026-11-24：选中节点的环境光。只做一层固定尺寸的光斑，随同步循环更新 transform，
-   * 不参与布局、不拦截指针；未注入类名时不创建（单测零影响）。 */
-  const glow = options.glowClassName === undefined ? null : createElement();
-  if (glow !== null) {
-    glow.className = options.glowClassName as string;
-    glow.setAttribute('aria-hidden', 'true');
-    element.append(glow);
-  }
-  const nodeCenters = new Map<string, { x: number; y: number }>();
-  let glowShown = false;
-  /** 选中唯一节点时把光斑移到它中心；多选/无选中淡出。坐标与节点同为屏幕空间。 */
-  const updateGlow = (): void => {
-    if (glow === null) return;
-    /* 2026-12-02：原位编辑时必须完全无框——连同选中环境光斑一起隐藏。 */
-    if (editing !== null) {
-      if (glowShown) {
-        glow.style.opacity = '0';
-        glowShown = false;
-      }
-      return;
-    }
-    const id = selected.size === 1 ? selected.values().next().value : undefined;
-    const center = id === undefined ? undefined : nodeCenters.get(id);
-    if (center === undefined) {
-      if (glowShown) {
-        glow.style.opacity = '0';
-        glowShown = false;
-      }
-      return;
-    }
-    glow.style.transform = `translate3d(${(center.x - 600).toFixed(1)}px, ${(center.y - 600).toFixed(1)}px, 0)`;
-    if (!glowShown) {
-      glow.style.opacity = '1';
-      glowShown = true;
-    }
-  };
   const elements = new Map<string, HTMLElement>();
   const sizedElements = new WeakSet<HTMLElement>();
   const mediaParts = new Map<
@@ -1591,7 +1552,6 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
       previousTransform = transform;
       if (viewport !== undefined) previousViewport = viewport;
       const alive = new Set<string>();
-      nodeCenters.clear();
       for (const node of nodes) {
         alive.add(node.id);
         let item = elements.get(node.id);
@@ -1604,11 +1564,7 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
           created = true;
         }
         const local = nodeLocalPosition(node, transform);
-        nodeCenters.set(node.id, {
-          x: local.x + (node.w ?? NODE_WIDTH) / 2,
-          y: local.y + (node.h ?? 120) / 2,
-        });
-        // C2：脏增量帧里未变节点只更新中心点，不触 DOM。
+        // C2：脏增量帧里未变节点直接跳过，不触 DOM。
         if (!full && !created && !dirtyIds.has(node.id)) continue;
         const prev = paintState.get(node.id);
         let contentKey = '';
@@ -1750,19 +1706,16 @@ export function createNodeLayer(parent: NodeLayerParent, options: NodeLayerOptio
         item.remove();
         elements.delete(id);
       }
-      updateGlow();
     },
     setSelectedNodes(next): void {
       selected = new Set(next);
       for (const [id, item] of elements) applyFlags(item, id);
-      updateGlow();
     },
     setEditingNode(id): void {
       editing = id;
       for (const [nodeId, item] of elements) {
         if (editing === nodeId || item.dataset.editing !== undefined) applyFlags(item, nodeId);
       }
-      updateGlow();
     },
     setHoverNode(id): void {
       hovered = id === null ? new Set<string>() : new Set([id]);

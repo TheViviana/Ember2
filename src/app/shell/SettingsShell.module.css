@@ -131,6 +131,11 @@
   color: var(--settings-text);
 }
 
+.navItem:active:not(:disabled) {
+  background: var(--ember-bg-pressed);
+  color: var(--settings-text);
+}
+
 .navItem:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -240,6 +245,11 @@
   color: var(--settings-text);
 }
 
+.backButton:active:not(:disabled) {
+  background: var(--ember-bg-pressed);
+  color: var(--settings-text);
+}
+
 .closeButton {
   display: inline-flex;
   flex-shrink: 0;
@@ -264,6 +274,16 @@
 .closeButton:hover {
   background: var(--settings-hover);
   color: var(--settings-text);
+}
+
+.closeButton:active:not(:disabled) {
+  background: var(--ember-bg-pressed);
+  color: var(--settings-text);
+}
+
+.closeButton:focus-visible,
+.backButton:focus-visible {
+  outline-offset: 1px;
 }
 
 .groupLabel {
@@ -312,6 +332,10 @@
 
 .row:hover:not(:disabled) {
   background: var(--settings-hover);
+}
+
+.row:active:not(:disabled) {
+  background: var(--ember-bg-pressed);
 }
 
 .row:disabled {
@@ -424,6 +448,10 @@
 
 .recentChip:hover {
   background: var(--settings-hover);
+}
+
+.recentChip:active:not(:disabled) {
+  background: var(--ember-bg-pressed);
 }
 
 .searchEmpty {

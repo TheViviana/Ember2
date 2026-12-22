@@ -99,9 +99,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 缩放是唯一可点击项：默认无底，悬停才给反馈。 */
+/* 缩放是唯一可点击项：默认无底，悬停才给反馈；热区撑到规范下限 44×26。 */
 .zoom {
-  padding: 0 var(--space-xs);
+  min-width: var(--hitzone-min);
+  padding: 0 var(--space-sm);
   color: inherit;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -117,6 +118,11 @@
 .zoom:hover {
   color: var(--ember-text-secondary);
   background: var(--ember-bg-hover);
+}
+
+.zoom:active:not(:disabled) {
+  color: var(--ember-text-primary);
+  background: var(--ember-bg-pressed);
 }
 
 .separator {

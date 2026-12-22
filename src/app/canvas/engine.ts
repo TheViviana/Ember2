@@ -344,7 +344,6 @@ export class CanvasEngine {
     const classNames = createCanvasNodeClassNames(classOf);
     this.nodes = createNodeLayer(this.world.getWorldElement(), {
       className: classOf('nodeLayer'),
-      glowClassName: classOf('ambientGlow'),
       nodeClassName: classOf('node'),
       selectedClassName: classOf('selected'),
       mediaClassNames: classNames.media,

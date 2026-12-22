@@ -246,6 +246,11 @@
   color: var(--ember-text-primary);
 }
 
+.canvasAddRow:active:not(:disabled) {
+  background: var(--ember-bg-pressed);
+  color: var(--ember-text-primary);
+}
+
 .canvasItem {
   min-width: 0;
 }
@@ -269,6 +274,11 @@
 
 .canvasRow:hover:not([aria-disabled='true']) {
   background: var(--ember-bg-hover);
+  color: var(--ember-text-primary);
+}
+
+.canvasRow:active:not([aria-disabled='true']) {
+  background: var(--ember-bg-pressed);
   color: var(--ember-text-primary);
 }
 
@@ -396,6 +406,11 @@
 .emptyAction:hover {
   border-color: var(--ember-border-strong);
   background: var(--ember-bg-hover);
+  color: var(--ember-text-primary);
+}
+
+.emptyAction:active:not(:disabled) {
+  background: var(--ember-bg-pressed);
   color: var(--ember-text-primary);
 }
 
