@@ -330,6 +330,35 @@
    高度 > 96px 由 engine/node-layer 切换；本文件只负责两种形态的排版，
    user-select 继承 body 禁选，不在此新增声明。
    CR-20261119-12：autoH 撑高卡片 + tags 自然换行 + 简介空态占位。 */
+/* ---------- 节点类型色语（2026-12-23 对齐原型 .cnode[data-type]） ----------
+ * 原型给每个类型的头部类型标分色：AI 用强调色，其余走 chart-1..4 家族。
+ * 这里只把类型墨色收敛到一个局部变量 --node-type-ink，具体的点/徽标/标题各自取用，
+ * 不改节点卡面底（卡片仍是中性纸面，颜色只出现在「这是什么」的那一处）。
+ * 未登记的类型（group / 自由文本）保持中性灰。 */
+.node[data-node-type='document'],
+.node[data-node-type='fetch'] {
+  --node-type-ink: var(--ember-chart-series-1);
+}
+
+.node[data-node-type='split'],
+.node[data-node-type='merge'],
+.node[data-node-type='recall'] {
+  --node-type-ink: var(--ember-chart-series-2);
+}
+
+.node[data-node-type='route'] {
+  --node-type-ink: var(--ember-chart-series-3);
+}
+
+.node[data-node-type='prompt'],
+.node[data-node-type='media'] {
+  --node-type-ink: var(--ember-chart-series-4);
+}
+
+.node[data-node-type='ai'] {
+  --node-type-ink: var(--ember-primary);
+}
+
 .node[data-node-type='document'] {
   display: flex;
   flex-direction: column;
@@ -381,9 +410,9 @@
   align-items: center;
   gap: 4px;
   padding: 1px 6px;
-  border: 1px solid var(--ember-border);
+  border: 1px solid color-mix(in srgb, var(--node-type-ink) 30%, var(--ember-border));
   border-radius: var(--radius-full);
-  color: var(--ember-text-secondary);
+  color: var(--node-type-ink);
   font-size: var(--text-2xs);
   letter-spacing: 0.08em;
 }
@@ -1494,7 +1523,7 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
-  color: var(--ember-text-muted);
+  color: var(--node-type-ink);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   font-weight: 500;
@@ -1507,7 +1536,7 @@
   width: 5px;
   height: 5px;
   border-radius: var(--radius-full);
-  background: var(--ember-ai);
+  background: var(--node-type-ink);
 }
 
 .stepModel {

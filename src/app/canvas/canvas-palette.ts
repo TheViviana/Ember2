@@ -30,7 +30,7 @@ export interface ThemeColors {
 
 /* 兜底调色板 = 深色档字面量（仅 node 测试环境使用；浏览器恒走令牌解析）。 */
 const FALLBACK: ThemeColors = Object.freeze({
-  canvasBg: '#1a1a1c',
+  canvasBg: '#0a0a0a', // 与 --ref-d-void 同步（2026-12-23 深色阶差加深）
   gridDot: 'rgba(255, 255, 255, 0.06)',
   edge: '#55555b',
   edgeSelected: '#e0e0e2',
@@ -45,7 +45,7 @@ const FALLBACK: ThemeColors = Object.freeze({
   flame: '#fb923c',
   flameGlow: 'rgba(251, 146, 60, 0.28)',
   labelText: '#e0e0e2',
-  labelBg: '#26262a',
+  labelBg: '#1d1d1d', // 与 --ref-d-card 同步
 });
 
 const state: {
