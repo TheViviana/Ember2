@@ -51,7 +51,7 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    files: ['vite.config.ts'],
+    files: ['vite.config.ts', 'playwright.config.ts'],
     extends: [...tseslint.configs.recommended],
     languageOptions: { globals: { ...globals.node } },
   },

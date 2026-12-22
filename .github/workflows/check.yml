@@ -42,7 +42,32 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: pnpm check（typecheck+lint+gate+test+audit:deps+check:rust）
         run: pnpm check
-      # 覆盖率软门槛：先观察趋势，不阻塞合并；基线稳定后再转硬阈值。
-      - name: Coverage (soft)
-        continue-on-error: true
+      # 覆盖率硬门槛：阈值见 scripts/run-coverage.mjs，低于阈值直接失败。
+      - name: Coverage (hard)
         run: pnpm test:coverage
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: pnpm test:e2e（画布拖拽 / 编辑器保存与冲突 / PDF 阅读器）
+        run: pnpm test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

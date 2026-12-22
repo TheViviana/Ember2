@@ -12,3 +12,7 @@ src-tauri/gen/
 # 全局检索的本地 embedding 模型，由 scripts/recall/fetch-model.mjs 下载
 /src-tauri/resources/recall/*
 !/src-tauri/resources/recall/.gitkeep
+# Playwright 产物
+/playwright-report/
+/test-results/
+/blob-report/
