@@ -175,6 +175,13 @@
   min-height: 0;
 }
 
+/* 打开设置时焦点落在 dialog 容器（tabIndex=-1）作为朗读/键盘起点；
+ * 容器本身不画焦点框，避免整窗亮一圈描边——内部控件仍有各自的 :focus-visible。 */
+.window:focus,
+.window:focus-visible {
+  outline: none;
+}
+
 .head {
   display: flex;
   flex-shrink: 0;
@@ -193,7 +200,7 @@
 .overview {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2xs);
+  gap: var(--space-lg);
   padding: var(--space-md) var(--space-md) var(--space-lg);
 }
 
@@ -311,9 +318,23 @@
 }
 
 /* 首页概览行：卡片形态，一行一个分区的第一步。 */
-.overview .row {
+/* 一组行 = 一张卡片 + 行间发丝线（原型 .set-row 的行式语言）：
+ * 单行不再各自成卡，origin 行圆角归零，避免「卡片墙」。 */
+.rowCard {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid var(--settings-border);
+  border-radius: var(--radius-md-plus);
   background: var(--settings-paper-raised);
+}
+
+.rowCard .row {
+  border-radius: 0;
+}
+
+.rowCard .row + .row {
+  border-top: 1px solid var(--settings-border);
 }
 
 .row {
@@ -504,4 +525,19 @@
   --ember-control-inset: none;
   --ember-panel-shadow: none;
   --ember-float-bg: transparent;
+}
+
+/* ---------- 首页「快捷动作」区块（2026-12-23） ----------
+ * 与上方概览行共用 .row 行式语言，只多一行小字分组标题 + 分段留白，
+ * 让「配置项」和「动作」在同一页里视觉上分层，而不是混成一长串。 */
+.shortcutGroup {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.shortcutLabel {
+  color: var(--ember-text-muted);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }

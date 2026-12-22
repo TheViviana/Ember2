@@ -12,6 +12,7 @@ import {
   computeDefaultPosition,
   computeTileLayout,
   hasTileOverlap,
+  offsetToFreeSlot,
   DEFAULT_WINDOW_SIZES,
   MIN_WINDOW_HEIGHT,
   MIN_WINDOW_WIDTH,
@@ -567,4 +568,53 @@ void test('契约：所有修改 records 的 public 方法调用后 snapshot() �
     c.run(wm);
     assert.notEqual(wm.snapshot(), before, `${c.name} 修改 records 后必须让快照换引用`);
   }
+});
+
+void test('offsetToFreeSlot：位置未被占用时原样返回，不引入偏移', () => {
+  const g = computeDefaultGeometry('editor', VP);
+  assert.deepEqual(offsetToFreeSlot(g, [], VP), g);
+});
+
+void test('offsetToFreeSlot：同点重合时按 28px 阶梯向右下错开，尺寸不变', () => {
+  const g = computeDefaultGeometry('editor', VP);
+  const moved = offsetToFreeSlot(g, [g], VP);
+  assert.equal(moved.x, g.x + 28);
+  assert.equal(moved.y, g.y + 28);
+  assert.equal(moved.width, g.width);
+  assert.equal(moved.height, g.height);
+});
+
+void test('offsetToFreeSlot：连续三窗两两不同点（可叠放但能看见标题栏）', () => {
+  const wm = new WindowManager();
+  const a = wm.open('a', 'editor', VP).geometry;
+  const b = wm.open('b', 'editor', VP).geometry;
+  const c = wm.open('c', 'editor', VP).geometry;
+  assert.notDeepEqual({ x: a.x, y: a.y }, { x: b.x, y: b.y });
+  assert.notDeepEqual({ x: b.x, y: b.y }, { x: c.x, y: c.y });
+  assert.equal(b.x - a.x, 28);
+  assert.equal(c.x - b.x, 28);
+});
+
+void test('offsetToFreeSlot：顶到视口边界时停住，不把窗口推出可视区', () => {
+  const viewport: Viewport = { width: 760, height: 520 };
+  const g = computeDefaultGeometry('editor', viewport);
+  const occupied: Geometry[] = [];
+  let cursor = g;
+  for (let i = 0; i < 20; i += 1) {
+    occupied.push(cursor);
+    cursor = offsetToFreeSlot(g, occupied, viewport);
+  }
+  for (const item of occupied) {
+    assert.ok(item.x >= 0 && item.y >= 0, '左/上不越界');
+    assert.ok(item.x + item.width <= viewport.width, '右不越界');
+    assert.ok(item.y + item.height <= viewport.height, '下不越界');
+  }
+});
+
+void test('offsetToFreeSlot：记忆几何优先，不因避让改写已记住的位置', () => {
+  const wm = new WindowManager();
+  const a = wm.open('a', 'editor', VP).geometry;
+  wm.close('a');
+  const reopened = wm.open('a', 'editor', VP).geometry;
+  assert.deepEqual(reopened, a);
 });

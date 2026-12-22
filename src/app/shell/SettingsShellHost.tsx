@@ -33,7 +33,13 @@ import { RecoveryDemoBody } from '../../windows/RecoveryDemoPanel.tsx';
 import { SpatialSettingsBody } from '../../features/spatial/SpatialSettingsBody.tsx';
 import { openSpatialWorkspace } from '../../features/spatial/spatial-store.ts';
 import { SETTINGS_ENTRIES } from './settings-registry.ts';
-import { buildSettingsNav, findSettingsNavEntry, type SettingsPageId } from './settings-nav.ts';
+import {
+  buildSettingsNav,
+  collectSettingsShortcuts,
+  findSettingsNavEntry,
+  type SettingsNavEntry,
+  type SettingsPageId,
+} from './settings-nav.ts';
 import { SETTINGS_HOME_ID, SettingsShell } from './SettingsShell.tsx';
 import { useAiChatStore } from '../../features/ai/ai-chat-store.ts';
 import { readArticleFontSize } from '../../core/article-font.ts';
@@ -109,17 +115,29 @@ export function SettingsShellHost({
   onOpenImport,
   onTriggerRenderFault,
 }: SettingsShellHostProps) {
-  const sections = useMemo(
-    () => buildSettingsNav(SETTINGS_ENTRIES, { vaultId, readonly, activePath, dev }),
+  const navOptions = useMemo(
+    () => ({ vaultId, readonly, activePath, dev }),
     [vaultId, readonly, activePath, dev],
   );
+  const sections = useMemo(() => buildSettingsNav(SETTINGS_ENTRIES, navOptions), [navOptions]);
+  // 快捷动作与导航共用同一份登记表与禁用规则，只是露出位置不同。
+  const quickActions = useMemo(
+    () => collectSettingsShortcuts(SETTINGS_ENTRIES, navOptions),
+    [navOptions],
+  );
+
+  const findEntry = (id: string): SettingsNavEntry | null => {
+    const inNav = findSettingsNavEntry(sections, id);
+    if (inNav !== null) return inNav;
+    return quickActions.find((entry) => entry.id === id) ?? null;
+  };
 
   const handleSelect = (id: string): void => {
     if (id === SETTINGS_HOME_ID) {
       onEntryChange(id);
       return;
     }
-    const target = findSettingsNavEntry(sections, id);
+    const target = findEntry(id);
     if (target === null || target.disabled === true) return;
     if (target.action === 'import') {
       onOpenImport();
@@ -195,7 +213,7 @@ export function SettingsShellHost({
     }
   };
 
-  const activeEntry = findSettingsNavEntry(sections, entry);
+  const activeEntry = findEntry(entry);
   const aiModel = useAiChatStore((state) => state.config.model);
   // 每次渲染重读本地偏好：返回首页、重新打开时都能看到最新值。
   const theme = readThemePreference();
@@ -213,6 +231,7 @@ export function SettingsShellHost({
     <SettingsShell
       open={open}
       sections={sections}
+      shortcuts={quickActions}
       activeId={entry}
       badges={badges}
       onSelect={handleSelect}

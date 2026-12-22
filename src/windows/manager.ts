@@ -104,6 +104,33 @@ export function computeDefaultPosition(
   return { x, y };
 }
 
+/**
+ * 新窗落点避让（2026-12-23）：默认位置与已开窗口完全重合时，沿右下按 step 阶梯错开，
+ * 每步都经 clampGeometry 钳制；顶到视口边界或试满 12 步仍无空位时返回最后一次候选
+ * （宁可叠一点，也不把窗口推出可视区）。只避让「同点同尺寸」的完全重合，不做区域求交。
+ */
+export function offsetToFreeSlot(
+  geometry: Geometry,
+  occupied: readonly Geometry[],
+  viewport: Viewport,
+  step = DEFAULT_CASCADE_STEP,
+): Geometry {
+  const taken = (candidate: Geometry): boolean =>
+    occupied.some((other) => other.x === candidate.x && other.y === candidate.y);
+  if (!taken(geometry)) return geometry;
+  let candidate = geometry;
+  for (let i = 1; i <= 12; i += 1) {
+    const next = clampGeometry(
+      { x: geometry.x + i * step, y: geometry.y + i * step, width: geometry.width, height: geometry.height },
+      viewport,
+    );
+    if (!taken(next)) return next;
+    if (next.x === candidate.x && next.y === candidate.y) break;
+    candidate = next;
+  }
+  return candidate;
+}
+
 /** 某内容类型的默认几何：取默认尺寸 → 算默认位置 → clampGeometry 钳制。 */
 export function computeDefaultGeometry(contentType: string, viewport: Viewport): Geometry {
   const size = defaultSizeFor(contentType);
@@ -272,12 +299,17 @@ export class WindowManager {
   private resolveGeometry(id: string, contentType: string, viewport: Viewport): Geometry {
     const remembered = this.rememberedById.get(id);
     if (remembered) return clampGeometry(remembered, viewport);
+    const occupied = this.records.map((record) => record.geometry);
     const custom = this.defaultByContentType.get(contentType);
     if (custom) {
       const pos = computeDefaultPosition(custom, viewport);
-      return clampGeometry({ x: pos.x, y: pos.y, width: custom.width, height: custom.height }, viewport);
+      const base = clampGeometry(
+        { x: pos.x, y: pos.y, width: custom.width, height: custom.height },
+        viewport,
+      );
+      return offsetToFreeSlot(base, occupied, viewport);
     }
-    return computeDefaultGeometry(contentType, viewport);
+    return offsetToFreeSlot(computeDefaultGeometry(contentType, viewport), occupied, viewport);
   }
 
   /** 关闭窗口：移除记录；焦点顺势落到最顶层非最小化窗口。会话内记忆保留（W2=C：跨 close/reopen 仍生效，跨会话持久化递延）。 */

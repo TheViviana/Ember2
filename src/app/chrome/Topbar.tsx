@@ -2,7 +2,7 @@
  * 顶栏（2026-12-22 全档）：一条贯通标题栏，按朋友原型的 any-gui 顶栏槽位排布。
  *
  *   左：品牌标记（火焰）+ 「Ember 笔记」+ 面包屑 · 库名
- *   中：我的知识库（篇数）｜ 画布 / 知识看板胶囊开关 ｜ 当前画布选择器
+ *   中：画布 / 知识看板胶囊开关 ｜ 我的知识库（篇数，展开/收起目录列）
  *   右：搜索条（⌘K）→ AI → 知识库抽屉 → 事件面板（未读角标）→ 使用说明 → 连接状态 → 设置
  *
  * 交通灯=系统原生（tauri.conf titleBarStyle:'Overlay' + hiddenTitle，悬浮于顶栏之上，
@@ -35,8 +35,6 @@ export interface TopbarProps {
   readonly vaultName?: string | null;
   /** 已索引文档数（「我的知识库 N 篇」）。 */
   readonly docCount?: number;
-  /** 当前画布 id（画布选择器标题）。 */
-  readonly canvasId?: string | null;
   /** 目录列是否展开（顶栏「我的知识库」按钮 aria-pressed）。 */
   readonly documentsOpen?: boolean;
   /** 展开/收起卡片内的目录列。 */
@@ -84,14 +82,6 @@ const BOOK_OPEN_ICON = (
   <Icon size={14}>
     <path d="M12 6.5c-1.7-1.2-3.7-1.7-6-1.5v11c2.3-.2 4.3.3 6 1.5 1.7-1.2 3.7-1.7 6-1.5v-11c-2.3-.2-4.3.3-6 1.5Z" />
     <path d="M12 6.5v12" />
-  </Icon>
-);
-
-const LAYERS_ICON = (
-  <Icon size={14}>
-    <path d="m12 3.5 8 4.2-8 4.2-8-4.2 8-4.2Z" />
-    <path d="m4 12.4 8 4.2 8-4.2" />
-    <path d="m4 16.4 8 4.2 8-4.2" />
   </Icon>
 );
 
@@ -157,7 +147,6 @@ export function Topbar({
   focusFade = false,
   vaultName = null,
   docCount,
-  canvasId = null,
   documentsOpen = false,
   onToggleDocuments,
   aiOpen = false,
@@ -225,18 +214,6 @@ export function Topbar({
           <span className={styles.libCount}>
             {docCount === undefined ? '—' : `${docCount} 篇`}
           </span>
-          {CHEVRON_ICON}
-        </button>
-
-
-        <button
-          type="button"
-          className={styles.canvasPicker}
-          onClick={onToggleDocuments}
-          title="当前画布（点开目录列可切换）"
-        >
-          {LAYERS_ICON}
-          <b>{canvasId ?? '未选择画布'}</b>
           {CHEVRON_ICON}
         </button>
       </div>

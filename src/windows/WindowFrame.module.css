@@ -25,16 +25,17 @@
   height: 100%;
   overflow: hidden;
   background: var(--ember-float-bg);
-  border: var(--ember-hairline) solid var(--ember-border);
-  /* 二级表面：浮窗与侧栏/AI 面板同级，统一 12px 面板圆角与面板阴影。 */
+  /* 浮窗是最高一层表面（盖住主卡片与目录列），描边取 strong、阴影取窗级档，
+   * 与侧栏/AI 面板的面板档区分开，避免窗口「糊」进底图。 */
+  border: var(--ember-hairline) solid var(--ember-border-strong);
   border-radius: var(--radius-lg);
-  box-shadow: var(--ember-panel-shadow);
+  box-shadow: var(--ember-window-shadow);
   transform-origin: center center;
   animation: windowEnter var(--duration-fast) var(--ease-out);
 }
 
 .frameFocused .frameInner {
-  border-color: var(--ember-border-strong);
+  border-color: var(--ember-border-focus);
 }
 
 /* C4：关闭协调中——弱化视觉，并停用拖动/缩放手柄（× 由 disabled 控制）。 */
@@ -56,9 +57,10 @@
   justify-content: space-between;
   gap: var(--space-md);
   flex-shrink: 0;
-  /* §8.6：窗口 chrome 标题栏 44px，与文章浮窗共用同一令牌。 */
+  /* 原型 .fwin-bar：36px + 比窗身深一档的栏底，标题栏与内容分层。 */
   height: var(--ember-float-topbar-height);
-  padding: 0 var(--space-md);
+  padding: 0 var(--space-sm) 0 var(--space-md);
+  background: var(--ember-float-bar-bg);
   border-bottom: 1px solid var(--ember-border-subtle);
   cursor: grab;
   -webkit-user-select: none;
@@ -96,8 +98,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-sm);
-  font-weight: 500;
+  /* 原型 .ft：12px / 600，36px 栏高下与 28px 类型砖同一基线下最稳。 */
+  font-size: var(--text-xs);
+  font-weight: 600;
   color: var(--ember-text-primary);
 }
 
@@ -139,12 +142,13 @@
   outline-offset: var(--focus-ring-gap);
 }
 
-/* CR-20261121-58：关闭钮悬停改中性软底——danger 令牌在 CR-44 已重映射为反色档
- * （行内错误文字用），沿用会把关闭钮 hover 染成一大块白底白字。 */
+/* 关闭钮悬停：原型 .fbtn.close 的语义红底。
+ * 用 danger 当底色 + 表面色当字色（浅色档 danger 是深红、深色档是浅粉），
+ * 两档都能读，也不再出现「白底白字」。 */
 .controlButtonClose:hover {
-  background: var(--ember-bg-hover);
-  border-color: var(--ember-border-strong);
-  color: var(--ember-text-primary);
+  background: var(--ember-danger);
+  border-color: var(--ember-danger);
+  color: var(--ember-bg-elevated);
 }
 
 .content {

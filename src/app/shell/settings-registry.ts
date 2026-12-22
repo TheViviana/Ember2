@@ -1,8 +1,12 @@
 /**
- * 设置入口单一登记表（18 项）。
+ * 设置入口单一登记表（18 项 = 12 导航 + 6 快捷动作）。
  *
- * 分区 / 禁用态由 settings-nav 按 section + requires 派生；
+ * 分区 / 露出位置 / 禁用态由 settings-nav 按 section + surface + requires 派生；
  * 页面与动作由 SettingsShellHost 按 page / action 分发，禁止另写平行映射表。
+ *
+ * 2026-12-23 信息架构重组：导航按「外观与阅读 / 内容与库 / AI 与语言 / 系统 / 开发」分组；
+ * 导入、搜索替换、历史版本、收集箱、效率工具、空间工作区属"动作/面板"而非"配置"，
+ * 标 surface: 'home' 落到设置首页的快捷动作区，不再挤占导航位（原型同样是基座设置 + 插件设置两组）。
  */
 import type {
   SettingsActionId,
@@ -31,7 +35,7 @@ export const SETTINGS_ENTRIES = Object.freeze([
   },
   {
     id: 'editor',
-    section: 'editor',
+    section: 'appearance',
     title: '编辑器',
     description: '编辑浮窗行号与文章正文字号',
     page: 'editor',
@@ -52,56 +56,59 @@ export const SETTINGS_ENTRIES = Object.freeze([
   },
   {
     id: 'library',
-    section: 'sync',
+    section: 'library',
     title: '知识库与媒体库',
     description: '切换或添加知识库，浏览与清理媒体文件',
     page: 'library',
   },
   {
     id: 'backup',
-    section: 'sync',
+    section: 'library',
     title: '备份与恢复',
     description: '导出知识库备份或检查已有备份',
     page: 'backup',
   },
   {
     id: 'shortcuts',
-    section: 'shortcuts',
+    section: 'system',
     title: '快捷键',
     description: '查看并修改全局命令的按键绑定',
     page: 'shortcuts',
   },
   {
     id: 'help',
-    section: 'about',
+    section: 'system',
     title: '帮助与画布规则',
     description: '新手示例画布、静默连线与整链重跑规则',
     page: 'help',
   },
   {
     id: 'updater',
-    section: 'about',
+    section: 'system',
     title: '检查更新',
     description: '检查并安装 Ember 新版本',
     page: 'update',
   },
   {
     id: 'tools',
-    section: 'tools',
+    section: 'actions',
+    surface: 'home',
     title: '效率工具',
     description: '番茄钟、白噪音与今日回顾',
     page: 'tools',
   },
   {
     id: 'spatial',
-    section: 'tools',
+    section: 'actions',
+    surface: 'home',
     title: '空间工作区（实验）',
     description: '在 3D 空间中打开只读文档与 AI 摘要面板',
     page: 'spatial',
   },
   {
     id: 'import',
-    section: 'tools',
+    section: 'actions',
+    surface: 'home',
     title: '导入文档',
     description: '把 Markdown 文件导入当前知识库',
     action: 'import',
@@ -109,7 +116,8 @@ export const SETTINGS_ENTRIES = Object.freeze([
   },
   {
     id: 'inbox',
-    section: 'tools',
+    section: 'actions',
+    surface: 'home',
     title: '收集箱',
     description: '查看暂存的待整理文件与链接',
     page: 'inbox',
@@ -117,7 +125,8 @@ export const SETTINGS_ENTRIES = Object.freeze([
   },
   {
     id: 'replace',
-    section: 'tools',
+    section: 'actions',
+    surface: 'home',
     title: '搜索替换',
     description: '在整个知识库中查找并替换文本',
     page: 'replace',
@@ -125,7 +134,7 @@ export const SETTINGS_ENTRIES = Object.freeze([
   },
   {
     id: 'health',
-    section: 'tools',
+    section: 'library',
     title: '健康检查',
     description: '查看回收站占用并执行清理',
     page: 'health',
@@ -133,7 +142,8 @@ export const SETTINGS_ENTRIES = Object.freeze([
   },
   {
     id: 'history',
-    section: 'tools',
+    section: 'actions',
+    surface: 'home',
     title: '历史版本',
     description: '查看与恢复当前文档的历史版本',
     page: 'history',

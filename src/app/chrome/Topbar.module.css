@@ -127,48 +127,6 @@
   font-weight: 400;
 }
 
-/* 当前画布选择器（proto .canvas-pick）。 */
-.canvasPicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  flex-shrink: 0;
-  max-width: 200px;
-  height: var(--topbar-control-size);
-  padding: 0 var(--space-sm);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ember-text-secondary);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
-}
-
-.canvasPicker:hover {
-  background: var(--ember-bg-hover);
-  color: var(--ember-text-primary);
-}
-
-.canvasPicker:active:not(:disabled) {
-  background: var(--ember-bg-pressed);
-  color: var(--ember-text-primary);
-}
-
-.canvasPicker:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-
-.canvasPicker b {
-  overflow: hidden;
-  color: var(--ember-text-primary);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* 模式开关容器：胶囊开关放在插槽里，与两侧控件同高。 */
 .center {
   display: flex;
@@ -234,7 +192,7 @@
 }
 
 /* 窄窗兜底（≤1000px，实测 960px 起插槽开始裁掉画布选择器）：搜索条收成图标按钮、
-   画布选择器让位，避免「设置 / 连接点」被卡片圆角裁掉。 */
+   避免「设置 / 连接点」被卡片圆角裁掉。 */
 @media (max-width: 1000px) {
   .search {
     flex: 0 0 auto;
@@ -246,11 +204,6 @@
 
   .searchPlaceholder,
   .searchKbd {
-    display: none;
-  }
-
-  /* 画布名在设置窗口里也能看到，窄窗直接让位给知识库按钮的完整文字。 */
-  .canvasPicker {
     display: none;
   }
 }

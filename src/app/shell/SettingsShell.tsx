@@ -8,7 +8,7 @@
  * 首页（SETTINGS_HOME_ID）展示「当前配置」概览行，点行直接进对应页。
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { findSettingsNavEntry, type SettingsNavSection } from './settings-nav.ts';
+import { findSettingsNavEntry, type SettingsNavEntry, type SettingsNavSection } from './settings-nav.ts';
 import { filterSettingsSections, findRecentEntries } from './settings-search.ts';
 import { loadRecentSettings, recordRecentSetting } from './settings-recent.ts';
 import { useModalFocus } from '../../ui/use-modal-focus.ts';
@@ -44,6 +44,8 @@ export interface SettingsShellProps {
   readonly onClose: () => void;
   /** 首页每行右侧的当前值摘要（主题、字号、模型、目标语言、库名）。 */
   readonly badges?: Readonly<Record<string, string>>;
+  /** 快捷动作（surface: 'home'）：只出现在首页区块与搜索结果，不占左侧导航位。 */
+  readonly shortcuts?: readonly SettingsNavEntry[];
   readonly children: ReactNode;
 }
 
@@ -54,8 +56,14 @@ export function SettingsShell({
   onSelect,
   onClose,
   badges,
+  shortcuts,
   children,
 }: SettingsShellProps) {
+  // 稳定引用：默认空数组不能每次渲染都新建，否则下游 useMemo 依赖每次失效。
+  const shortcutEntries = useMemo<readonly SettingsNavEntry[]>(
+    () => shortcuts ?? [],
+    [shortcuts],
+  );
   const activeRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   useModalFocus(open, panelRef);
@@ -73,6 +81,14 @@ export function SettingsShell({
   const recentEntries = useMemo(
     () => (query.trim() === '' ? findRecentEntries(sections, recent) : []),
     [query, recent, sections],
+  );
+  // 搜索命中快捷动作时，把它们作为独立分组并到导航结果里，避免「导入文档」这类词搜不到。
+  const shortcutMatches = useMemo(
+    () =>
+      query.trim() === ''
+        ? []
+        : filterSettingsSections([{ id: 'actions', label: '快捷动作', entries: shortcutEntries }], query),
+    [query, shortcutEntries],
   );
   // 首页概览：每个分区第一条可进入的页，带上当前值，点一行即进对应页。
   const overviewEntries = useMemo(
@@ -96,7 +112,11 @@ export function SettingsShell({
 
   useEffect(() => {
     if (!open) return;
-    const frame = requestAnimationFrame(() => activeRef.current?.focus());
+    // 焦点先给当前分区条目；停在首页时给面板容器本身——不要落到关闭钮上（打开即亮一圈焦点框）。
+    const frame = requestAnimationFrame(() => {
+      const target: HTMLElement | null = activeRef.current ?? panelRef.current;
+      target?.focus();
+    });
     return () => cancelAnimationFrame(frame);
   }, [open, activeId]);
 
@@ -178,7 +198,7 @@ export function SettingsShell({
               </div>
             ) : null}
             <div className={styles.navList}>
-              {filteredSections.length === 0 ? (
+              {filteredSections.length === 0 && shortcutMatches.length === 0 ? (
                 <div className={styles.searchEmpty}>
                   <p>没有匹配的设置项</p>
                   <button
@@ -190,7 +210,7 @@ export function SettingsShell({
                   </button>
                 </div>
               ) : null}
-              {filteredSections.map((section) => (
+              {[...filteredSections, ...shortcutMatches].map((section) => (
                 <div className={styles.navGroup} key={section.id}>
                   <div className={styles.groupLabel}>{section.label}</div>
                   {section.entries.map((entry) => (
@@ -234,30 +254,59 @@ export function SettingsShell({
             <div className={styles.scroll}>
               {isHome ? (
                 <div className={styles.overview}>
-                  {overviewEntries.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      className={styles.row}
-                      disabled={entry.disabled}
-                      onClick={() => handleEntry(entry.id)}
-                    >
-                      <span className={styles.rowBody}>
-                        <span className={styles.rowTitle}>{entry.title}</span>
-                        <span className={styles.rowDescription}>{entry.description}</span>
-                      </span>
-                      <span className={styles.rowMeta}>
-                        {badges?.[entry.id] === undefined ? null : (
-                          <span className={styles.rowBadge} title={badges[entry.id]}>
-                            {badges[entry.id]}
-                          </span>
-                        )}
-                        <span className={styles.rowChevron} aria-hidden="true">
-                          ›
+                  {/* 概览行：整组一张卡片、行间发丝线分隔（原型 .set-row），不再是每行一张小卡。 */}
+                  <div className={styles.rowCard}>
+                    {overviewEntries.map((entry) => (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        className={styles.row}
+                        disabled={entry.disabled}
+                        onClick={() => handleEntry(entry.id)}
+                      >
+                        <span className={styles.rowBody}>
+                          <span className={styles.rowTitle}>{entry.title}</span>
+                          <span className={styles.rowDescription}>{entry.description}</span>
                         </span>
-                      </span>
-                    </button>
-                  ))}
+                        <span className={styles.rowMeta}>
+                          {badges?.[entry.id] === undefined ? null : (
+                            <span className={styles.rowBadge} title={badges[entry.id]}>
+                              {badges[entry.id]}
+                            </span>
+                          )}
+                          <span className={styles.rowChevron} aria-hidden="true">
+                            ›
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  {shortcutEntries.length === 0 ? null : (
+                    <div className={styles.shortcutGroup}>
+                      <div className={styles.shortcutLabel}>快捷动作</div>
+                      <div className={styles.rowCard}>
+                        {shortcutEntries.map((entry) => (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            className={styles.row}
+                            disabled={entry.disabled}
+                            onClick={() => handleEntry(entry.id)}
+                          >
+                            <span className={styles.rowBody}>
+                              <span className={styles.rowTitle}>{entry.title}</span>
+                              <span className={styles.rowDescription}>{entry.description}</span>
+                            </span>
+                            <span className={styles.rowMeta}>
+                              <span className={styles.rowChevron} aria-hidden="true">
+                                ›
+                              </span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className={styles.contentBody}>{children}</div>

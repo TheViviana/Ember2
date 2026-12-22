@@ -831,7 +831,6 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
         settingsButtonRef={settingsButtonRef}
         vaultName={vaultName}
         docCount={boardDocs.length}
-        canvasId={activeCanvasId}
         documentsOpen={surfaces.leftPanel}
         onToggleDocuments={handleToggleDocuments}
         aiOpen={panels.open.ai}
