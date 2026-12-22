@@ -435,6 +435,8 @@
 
   /* ---------- 布局尺寸（主题不改） ---------- */
   --sidebar-width: 250px;
+  /* 主卡片内的目录列（proto .doclist 238px）；旧边缘面板仍用 --sidebar-width。 */
+  --doc-column-width: 238px;
   --topbar-height: 44px; /* 保留 2026-11-23 裁定；proto 为 40，本轮不动壳高度 */
   --statusbar-height: 32px; /* 保留现状；proto 为 30，本轮不动壳高度 */
   --menu-width: 220px;
@@ -546,6 +548,16 @@
   --ember-heat-2: light-dark(rgba(28, 38, 50, 0.22), rgba(237, 241, 246, 0.26));
   --ember-heat-3: light-dark(rgba(28, 38, 50, 0.38), rgba(237, 241, 246, 0.44));
   --ember-heat-4: light-dark(rgba(28, 38, 50, 0.56), rgba(237, 241, 246, 0.62));
+
+  /* ---------- 壳三层（2026-12-22 全档，对齐朋友原型 any-gui 壳） ----------
+   * frame=窗口底（proto --window-solid）/ chrome=顶栏·状态栏·目录列（proto --nav-solid）
+   * / card=主卡片表面（proto --surface-solid）。整条壳改「窗口 + 卡片」结构后，
+   * 组件只引用这三个语义令牌，不碰参考层。 */
+  --ember-shell-frame: light-dark(var(--ref-l-canvas), var(--ref-d-void));
+  --ember-shell-chrome: light-dark(var(--ref-l-surface), var(--ref-d-surface));
+  --ember-shell-card: light-dark(var(--ref-l-float), var(--ref-d-card));
+  /* 主卡片与状态栏同一圆角族（proto --r-card 12），与浮窗 14 分档。 */
+  --ember-shell-card-radius: var(--radius-lg);
 
   /* ---------- 无边框窗口（2026-11-25：外圆角与节点统一为 18px；外 18 − 环宽 6 = 内 12 同心圆角） ---------- */
   --ember-window-radius: 14px; /* proto --r-win */

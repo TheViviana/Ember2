@@ -15,13 +15,13 @@
   gap: var(--space-lg);
   max-width: 1400px;
   margin: 0 auto;
-  /* 顶栏是透明覆盖层：内容从 topbar 下方开始，标题不再钻到交通灯/顶栏图标下面。 */
-  padding: calc(var(--topbar-height) + var(--space-md)) var(--space-xl) var(--space-lg);
+  /* 2026-12-22 全档：顶栏是卡片外的实心标题栏，看板舞台已在卡片内，无需再让出顶栏高度。 */
+  padding: var(--space-md) var(--space-xl) var(--space-lg);
 }
 
 .header {
   position: sticky;
-  top: var(--topbar-height);
+  top: 0;
   z-index: var(--z-canvas-pulse);
   display: flex;
   flex-wrap: wrap;
@@ -181,7 +181,7 @@
 .card {
   display: flex;
   flex-direction: column;
-  scroll-margin-top: calc(var(--topbar-height) + 88px);
+  scroll-margin-top: calc(88px + var(--space-md));
   gap: var(--space-md);
   padding: var(--space-lg);
   border: 1px solid var(--ember-border-subtle);

@@ -1,19 +1,20 @@
 /* 状态栏（§8.3）：32px 三段式——左保存状态、中当前文档、右节点/缩放。
  * 只有可点击项（缩放）有 hover 与 pointer；其余是静态信息。 */
 
+/* 全档：状态栏从「画布上的透明条」变成卡片外的第二张小卡（proto .statusbar），
+ * 与主卡片同圆角、同描边，left/right/bottom 交给卡片列排布，不再绝对定位。 */
 .statusbar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-sidebar-overlay);
   display: flex;
   align-items: center;
   gap: var(--space-lg);
+  flex: none;
+  box-sizing: border-box;
   min-width: 0;
   height: var(--statusbar-height);
   padding: 0 var(--space-md);
-  background: transparent;
+  border: var(--ember-hairline) solid var(--ember-border-subtle);
+  border-radius: var(--ember-shell-card-radius);
+  background: var(--ember-shell-chrome);
   font-size: var(--text-2xs);
   color: var(--ember-text-muted);
   -webkit-user-select: none;

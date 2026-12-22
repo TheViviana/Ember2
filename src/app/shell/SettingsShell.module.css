@@ -1,19 +1,20 @@
-/* 设置壳（2026-11-25）：贴右全高侧栏，清单式分区 + 栏内详情页。
+/* 设置窗口（2026-12-22 全档）：居中窗口，取代 2026-11-25 的贴右全高侧栏。
+ * 结构与原型 #settingsWin 一致：42px 标题栏 + 左 208px 导航 + 右标题/滚动内容。
  * 颜色全部走 --settings-* 语义别名，随应用主题切换。 */
 
 .host {
-  /* 2026-11-25：改用 absolute 贴住 .shell 的 padding box（已让出 body 的窗口外环 6px 与
-   * 内描边 1px），侧栏顶部/底部落在界面内边线内侧，并随 .shell 的圆角被裁切。
-   * 若改回 fixed，会以视口为包含块，重新盖住窗口外环与四角。 */
+  /* absolute 贴住 .shell 的 padding box，窗口随 .shell 圆角被裁切；改 fixed 会盖住窗口外环。 */
   position: absolute;
   inset: 0;
   /* 高于 Z_MODAL（3000）以覆盖 AI 对话浮窗，低于 Z_TOAST（4000）。 */
   z-index: var(--z-settings);
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg);
 }
 
-/* 侧栏不压暗画布；透明背板只负责「点外部关闭」。 */
+/* 窗口浮在画布之上，背板只负责「点外部关闭」，不再把画布压暗。 */
 .backdrop {
   position: absolute;
   inset: 0;
@@ -26,31 +27,169 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  /* 宽度相对宿主（.shell 内容区），窄窗时两侧至少留 24px 画布 */
-  width: min(440px, calc(100% - 24px));
-  height: 100%;
+  width: min(920px, 100%);
+  height: min(700px, 100%);
   overflow: hidden;
-  border-left: var(--ember-hairline) solid var(--settings-border);
-  border-radius: var(--ember-window-radius) 0 0 var(--ember-window-radius);
+  border: var(--ember-hairline) solid var(--settings-border);
+  border-radius: var(--settings-radius);
   background: var(--settings-paper);
   color: var(--settings-text);
-  box-shadow: var(--settings-sidebar-shadow);
+  box-shadow: var(--settings-shadow);
 }
 
-.header {
+/* 标题栏：齿轮 + 「设置」+ 关闭，整条可拖窗（与原型 .sw-titlebar 同高 42px）。 */
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  height: 42px;
+  padding: 0 var(--space-sm) 0 var(--space-md);
+  border-bottom: 1px solid var(--settings-border);
+  background: var(--settings-paper-sunken);
+}
+
+.titlebarIcon {
+  display: inline-flex;
+  color: var(--settings-text-muted);
+}
+
+.windowTitle {
+  margin: 0;
+  color: var(--settings-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+}
+
+.titlebarSpacer {
+  flex: 1;
+}
+
+/* 左右两栏：导航固定 208px（原型 .sw-nav），内容列自适应。 */
+.body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 208px;
+  min-height: 0;
+  border-right: 1px solid var(--settings-border);
+  background: var(--settings-paper-sunken);
+}
+
+.navSearch {
+  flex-shrink: 0;
+  padding: var(--space-sm) var(--space-sm) var(--space-xs);
+}
+
+.navList {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-xs) var(--space-sm) var(--space-md);
+  overflow-y: auto;
+}
+
+.navGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: var(--space-sm);
+}
+
+.navGroup:first-child {
+  margin-top: 0;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--settings-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.navItem:hover:not(:disabled) {
+  background: var(--settings-hover);
+  color: var(--settings-text);
+}
+
+.navItem:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.navItem[aria-current='page'] {
+  border-color: var(--settings-border);
+  background: var(--settings-active);
+  color: var(--settings-active-text);
+  font-weight: 600;
+}
+
+.navItemTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.navBadge {
+  flex-shrink: 0;
+  max-width: 84px;
+  overflow: hidden;
+  color: var(--settings-text-muted);
+  font-size: var(--text-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 右列：标题/说明固定，内容滚动。 */
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.head {
   display: flex;
   flex-shrink: 0;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-md);
-  padding: 18px 16px 14px 18px;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg) var(--space-sm);
   border-bottom: 1px solid var(--settings-border);
 }
 
-.heading {
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.overview {
   display: flex;
-  min-width: 0;
-  gap: var(--space-sm);
+  flex-direction: column;
+  gap: var(--space-2xs);
+  padding: var(--space-md) var(--space-md) var(--space-lg);
 }
 
 .headingText {
@@ -127,37 +266,12 @@
   color: var(--settings-text);
 }
 
-/* 首页：分区清单。标签字号与颜色沿用「左栏固定分组文字」的橙色规范。
-   2026-12-02：加宽内边距，分组改为独立卡片，避免所有项挤在一起。 */
-.list {
-  flex: 1;
-  min-height: 0;
-  padding: var(--space-md) var(--space-md) var(--space-lg);
-  overflow-y: auto;
-}
-
-.group {
-  margin-top: var(--space-md);
-  padding: var(--space-sm);
-  border: 1px solid var(--settings-border);
-  border-radius: var(--radius-md-plus);
-  background: var(--settings-paper-raised);
-}
-
-.group:first-of-type {
-  margin-top: 0;
-}
-
-.group + .group {
-  margin-top: var(--space-md);
-}
-
 .groupLabel {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
   margin: 0;
-  padding: var(--space-xs) var(--space-sm) var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
   color: var(--settings-text-muted);
   font-family: var(--font-body);
   font-size: var(--text-2xs);
@@ -174,6 +288,12 @@
   height: 10px;
   border-radius: var(--radius-full);
   background: var(--settings-text-muted);
+}
+
+/* 首页概览行：卡片形态，一行一个分区的第一步。 */
+.overview .row {
+  border: 1px solid var(--settings-border);
+  background: var(--settings-paper-raised);
 }
 
 .row {
@@ -254,10 +374,6 @@
 }
 
 /* 首页搜索与最近使用：只辅助定位，不改变分组顺序。 */
-.searchRow {
-  padding: 0 6px var(--space-sm);
-}
-
 .searchInput {
   width: 100%;
   height: 30px;

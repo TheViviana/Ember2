@@ -6,7 +6,7 @@
   gap: var(--space-md);
 }
 
-/* 浏览入口：左侧浮窗 / 底部知识库，可同时开启，至少保留一个。 */
+/* 浏览入口：目录与画布列 / 底部知识库抽屉，可同时开启，至少保留一个。 */
 .surfaces {
   display: flex;
   flex-wrap: wrap;

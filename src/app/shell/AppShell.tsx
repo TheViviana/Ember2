@@ -1,6 +1,8 @@
 /**
- * 应用壳：顶栏 + 中央主区 + 左右可折叠边缘面板（C0-C R9=D）。
+ * 应用壳（2026-12-22 全档）：窗口 + 卡片。
  *
+ * - 顶栏贯通，下面是一张主卡片：卡内横向分「目录与画布列（238px）」与舞台，
+ *   底部停靠知识库抽屉；状态栏是卡片外的第二条，独立成卡。
  * - 主区默认画布模式；画布模式替换 EditorLauncher，文档模式恢复；
  * - 画布位于 #window-layer 之下，浮窗叠加契约不变；
  * - 模式/当前画布只保留会话内状态，不跨启动持久化。
@@ -12,7 +14,6 @@ import {
   useReducer,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { Topbar } from '../chrome/Topbar';
 import { DocumentList } from '../panels/DocumentList';
@@ -28,6 +29,7 @@ import {
   useWindowManager,
 } from '../../windows/use-window-manager.ts';
 import { hasTileOverlap } from '../../windows/manager.ts';
+import { visibleWindowIds } from './window-ids.ts';
 import { EDITOR_WINDOW_CONTENT } from '../../windows/content-types.ts';
 import { useTreeStore } from '../stores/tree-store';
 import { useNoticeStore, pushNotice } from '../stores/notice-store';
@@ -38,6 +40,7 @@ import { useCoreSessionStore } from '../stores/core-session-store';
 import { useDocSessionStore } from '../stores/doc-session-store';
 import { useVaultIndexStore } from '../stores/vault-index-store';
 import { useSurfacesStore } from '../stores/surfaces-store';
+import { useKnowledgeDrawerStore } from '../stores/knowledge-drawer-store.ts';
 import { useEditorModeRequestStore } from '../stores/editor-mode-requests.ts';
 import { CanvasView, type CanvasViewController } from '../canvas/CanvasView';
 import { BoardView } from '../../features/board/BoardView';
@@ -49,7 +52,6 @@ import type { CanvasDocumentStore } from '../canvas/engine';
 import { collapsePinnedLeftPanel, createEdgePanelController, type EdgePanelController } from './edge-panel-state';
 import { useCanvasStats } from './use-canvas-stats.ts';
 import { usePaletteTags } from './use-palette-tags.ts';
-import { EdgePanel } from './EdgePanel';
 import {
   createCommandRegistry,
   createCommandExecutor,
@@ -82,7 +84,7 @@ import { resolveFinderDocumentPath } from '../canvas/canvas-interactions.ts';
 import { insertAiAnswerToCanvas } from '../canvas/use-create-empty-article.ts';
 import { AiPanelHost, type AiPanelEffects } from '../../features/ai/AiPanelHost';
 import { aiApi, backupApi, docApi, historyApi, trashApi, vaultApi } from '../../data/app-api.ts';
-import type { EmberIpcError } from '../../data/ipc-client.ts';
+import { rethrowIpc } from './ipc-rethrow.ts';
 import { openDirectory, openMarkdownFiles } from '../../data/dialog.ts';
 import { onTrashSweep } from '../../data/ipc-events.ts';
 import { formatSweepNotice } from './trash-sweep-notice';
@@ -111,12 +113,6 @@ import styles from './AppShell.module.css';
 export interface AppShellProps {
   readonly closeError: string | null;
   readonly guardError: string | null;
-}
-
-function visibleWindowIds(): string[] {
-  return getWindowSnapshot()
-    .windows.filter((w) => !w.minimized)
-    .map((w) => w.id);
 }
 
 export function AppShell({ closeError, guardError }: AppShellProps) {
@@ -159,6 +155,17 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
     }
     openSettingsAt('home');
   }, [panels.open.settings, openSettingsAt]);
+  // 全档：目录与画布是卡片内静态列；开合统一由 surfaces.leftPanel 持有（顶栏按钮与设置同一状态）。
+  const handleToggleDocuments = useCallback((): void => {
+    const surfaces = useSurfacesStore.getState();
+    surfaces.setLeftPanel(!surfaces.leftPanel);
+  }, []);
+  const knowledgeOpen = useKnowledgeDrawerStore((state) => state.open);
+  const handleToggleKnowledge = useCallback((): void => {
+    const drawer = useKnowledgeDrawerStore.getState();
+    if (drawer.open) drawer.close();
+    else drawer.requestOpen();
+  }, []);
   const noticeItems = useNoticeStore((state) => state.items);
   const dismissNotice = useNoticeStore((state) => state.dismiss);
   const closeViews = useCloseFlowStore((state) => state.views);
@@ -487,47 +494,40 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
   );
 
   // ─── AI Panel effects：桥接 app-api → AiPanelEffects ──
-  // EmberIpcError.rawCode 保留原始 E_AI_* 码；message 由 Rust 侧构造。
-  function rethrow(e: unknown): Error {
-    const err = e as EmberIpcError;
-    const wrapped = new Error(err.message);
-    (wrapped as { code?: string }).code = err.rawCode;
-    return wrapped;
-  }
   const aiEffects: AiPanelEffects = useMemo(() => ({
     async saveKey(args) {
       try {
         return await aiApi.keySave(args);
       } catch (e) {
-        throw rethrow(e);
+        throw rethrowIpc(e);
       }
     },
     async deleteKey(args) {
       try {
         return await aiApi.keyDelete(args);
       } catch (e) {
-        throw rethrow(e);
+        throw rethrowIpc(e);
       }
     },
     async keyStatus(args) {
       try {
         return await aiApi.keyStatus(args);
       } catch (e) {
-        throw rethrow(e);
+        throw rethrowIpc(e);
       }
     },
     async testConnection(args) {
       try {
         return await aiApi.testConnection(args);
       } catch (e) {
-        throw rethrow(e);
+        throw rethrowIpc(e);
       }
     },
     async listModels(args) {
       try {
         return await aiApi.listModels(args);
       } catch (e) {
-        throw rethrow(e);
+        throw rethrowIpc(e);
       }
     },
     async chatStream(request, handlers) {
@@ -538,14 +538,14 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
           onError: (_error, event) => handlers.onError(event),
         });
       } catch (e) {
-        throw rethrow(e);
+        throw rethrowIpc(e);
       }
     },
     async cancelChat(requestId) {
       try {
         return await aiApi.cancel(requestId);
       } catch (e) {
-        throw rethrow(e);
+        throw rethrowIpc(e);
       }
     },
     insertToCanvas(text) {
@@ -568,21 +568,21 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
       try {
         return await backupApi.destination(parentDir);
       } catch (e) {
-        throw rethrow(e);
+        throw rethrowIpc(e);
       }
     },
     async exportBackup(destination) {
       try {
         return await backupApi.export(destination);
       } catch (e) {
-        throw rethrow(e);
+        throw rethrowIpc(e);
       }
     },
     async inspectBackup(destination) {
       try {
         return await backupApi.inspect(destination);
       } catch (e) {
-        throw rethrow(e);
+        throw rethrowIpc(e);
       }
     },
   }), []);
@@ -830,18 +830,9 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
     [setActiveCanvasId, setMode],
   );
 
+  // 边缘面板控制器保留（模式切换仍要收起曾钉住的左浮窗），浮层本身已不挂载。
   const edgePanels = useMemo(() => createEdgePanelController(), []);
   edgePanelsRef.current = edgePanels;
-  const subscribeEdgePanels = useCallback(
-    (listener: () => void) => edgePanels.subscribe(listener),
-    [edgePanels],
-  );
-  const getEdgePanelsState = useCallback(() => edgePanels.getState(), [edgePanels]);
-  const edgeState = useSyncExternalStore(
-    subscribeEdgePanels,
-    getEdgePanelsState,
-    getEdgePanelsState,
-  );
   const surfaces = useSurfacesStore();
   useEffect(
     () => () => {
@@ -870,48 +861,57 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
         onOpenHelp={() => openSettingsAt('help')}
         settingsOpen={panels.open.settings}
         settingsButtonRef={settingsButtonRef}
+        vaultName={vaultName}
+        docCount={boardDocs.length}
+        canvasId={activeCanvasId}
+        documentsOpen={surfaces.leftPanel}
+        onToggleDocuments={handleToggleDocuments}
+        aiOpen={panels.open.ai}
+        onToggleAi={handleToggleChat}
+        knowledgeOpen={knowledgeOpen}
+        onToggleKnowledge={handleToggleKnowledge}
       />
       <div className={styles.body}>
-        {surfaces.leftPanel ? <EdgePanel
-          side="left"
-          label="文档与画布"
-          open={edgeState.open.left}
-          pinned={edgeState.pinned.left}
-          onHover={(hovered) => edgePanels.setHover('left', hovered)}
-          onToggle={() => edgePanels.toggle('left')}
-          onPin={(pinned) => edgePanels.setPinned('left', pinned)}
-        >
-          <DocumentList onOpenImport={() => openImportDialog()} />
-        </EdgePanel> : null}
-        <main className={`${styles.main} ${immersive ? styles.mainImmersive : ''}`}>
-          {mode === 'docs' ? (
-            <BoardView
-              docs={boardDocs}
-              vaultId={vaultId}
-              links={boardLinks}
-              readDoc={docApi.read}
-              onRevealDoc={requestReveal}
-            />
-          ) : null}
-          <CanvasView
-            ref={canvasRef}
-            active={mode === 'canvas'}
-            canvasId={activeCanvasId}
-            store={canvasStore}
-            registry={canvasRegistry}
-            onSwitchFailure={handleSwitchFailure}
-            onCollectFiles={handleCollectFiles}
-            onOpenReadMode={handleOpenReadMode}
-            menuAccelerators={menuAccelerators}
-          />
-        </main>
+        <div className={styles.card}>
+          <div className={styles.row}>
+            {surfaces.leftPanel ? (
+              <div className={styles.docColumn} hidden={!surfaces.leftPanel}>
+                <div className={styles.docColumnScroll}>
+                  <DocumentList onOpenImport={() => openImportDialog()} />
+                </div>
+              </div>
+            ) : null}
+            <main className={`${styles.main} ${immersive ? styles.mainImmersive : ''}`}>
+              {mode === 'docs' ? (
+                <BoardView
+                  docs={boardDocs}
+                  vaultId={vaultId}
+                  links={boardLinks}
+                  readDoc={docApi.read}
+                  onRevealDoc={requestReveal}
+                />
+              ) : null}
+              <CanvasView
+                ref={canvasRef}
+                active={mode === 'canvas'}
+                canvasId={activeCanvasId}
+                store={canvasStore}
+                registry={canvasRegistry}
+                onSwitchFailure={handleSwitchFailure}
+                onCollectFiles={handleCollectFiles}
+                onOpenReadMode={handleOpenReadMode}
+                menuAccelerators={menuAccelerators}
+              />
+            </main>
+          </div>
+          {surfaces.bottomDrawer ? <KnowledgeDrawer /> : null}
+        </div>
+        <StatusBar
+          canvasStats={canvasStats}
+          onResetZoom={() => canvasRef.current?.resetZoom()}
+          onFitAll={() => canvasRef.current?.getEngine()?.fitAllNodes()}
+        />
       </div>
-      <StatusBar
-        canvasStats={canvasStats}
-        onResetZoom={() => canvasRef.current?.resetZoom()}
-        onFitAll={() => canvasRef.current?.getEngine()?.fitAllNodes()}
-      />
-      {surfaces.bottomDrawer ? <KnowledgeDrawer /> : null}
       <WindowLayer
         notices={notices}
         closingIds={closingIds}

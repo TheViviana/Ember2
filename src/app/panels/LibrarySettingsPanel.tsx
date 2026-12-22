@@ -235,7 +235,7 @@ export function LibrarySettingsBody({ onCloseSettings }: LibrarySettingsBodyProp
                 disabled={leftPanel && !bottomDrawer}
                 onChange={(event) => setLeftPanel(event.target.checked)}
               />
-              左侧浮窗
+              目录与画布
             </label>
             <label className={styles.surfaceOption}>
               <input

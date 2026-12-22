@@ -1,14 +1,18 @@
 /**
- * 设置壳：右侧栏（2026-11-25 由居中浮窗改为贴右全高侧栏）。
+ * 设置壳（2026-12-22 全档）：居中窗口，尺寸与结构对齐朋友原型 #settingsWin。
  *
- * 纯展示组件：首页是分区设置清单（标签 + 说明 + 箭头），点入后在栏内切到详情页。
- * 入口、页面与动作由 SettingsShellHost 决定；本组件只负责开合、焦点与关闭。
+ *   .titlebar 42px（齿轮 + 「设置」+ 关闭）
+ *   .body     左 208px 导航（搜索 + 最近 + 分组条目） ｜ 右 main（标题/说明 + 滚动内容）
+ *
+ * 纯展示组件：条目清单来自 SettingsShellHost，本组件只负责开合、焦点、搜索与关闭。
+ * 首页（SETTINGS_HOME_ID）展示「当前配置」概览行，点行直接进对应页。
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { findSettingsNavEntry, type SettingsNavSection } from './settings-nav.ts';
 import { filterSettingsSections, findRecentEntries } from './settings-search.ts';
 import { loadRecentSettings, recordRecentSetting } from './settings-recent.ts';
 import { useModalFocus } from '../../ui/use-modal-focus.ts';
+import { Icon } from '../../ui/icon.tsx';
 import styles from './SettingsShell.module.css';
 
 /** 隐私模式下 localStorage 可能抛错；失败时最近列表退化为空。 */
@@ -22,6 +26,15 @@ function settingsStorage(): Storage | null {
 
 /** 首页（设置清单）的保留 id；不是登记表条目。 */
 export const SETTINGS_HOME_ID = 'home';
+
+/** 窗口标题栏的齿轮（与顶栏设置按钮同形）。 */
+const GEAR_ICON = (
+  <Icon size={14}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 4.2v1.6M12 18.2v1.6M4.2 12h1.6M18.2 12h1.6" />
+    <path d="M6.6 6.6l1.1 1.1M16.3 16.3l1.1 1.1M17.4 6.6l-1.1 1.1M7.7 16.3l-1.1 1.1" />
+  </Icon>
+);
 
 export interface SettingsShellProps {
   readonly open: boolean;
@@ -60,6 +73,14 @@ export function SettingsShell({
   const recentEntries = useMemo(
     () => (query.trim() === '' ? findRecentEntries(sections, recent) : []),
     [query, recent, sections],
+  );
+  // 首页概览：每个分区第一条可进入的页，带上当前值，点一行即进对应页。
+  const overviewEntries = useMemo(
+    () =>
+      sections
+        .map((section) => section.entries.find((entry) => entry.disabled !== true))
+        .filter((entry) => entry !== undefined),
+    [sections],
   );
 
   const handleEntry = (id: string): void => {
@@ -105,6 +126,11 @@ export function SettingsShell({
 
   if (!open) return null;
 
+  const headTitle = isHome ? '设置' : (active?.title ?? '设置');
+  const headDescription = isHome
+    ? '修改即保存，下次启动自动恢复'
+    : (active?.description ?? '');
+
   return (
     <div className={styles.host} role="presentation">
       <div
@@ -114,32 +140,17 @@ export function SettingsShell({
         }}
       />
       <section ref={panelRef} tabIndex={-1} className={styles.window} role="dialog" aria-modal="true" aria-label="设置">
-        <header className={styles.header}>
-          <div className={styles.heading}>
-            {isHome ? null : (
-              <button
-                type="button"
-                className={styles.backButton}
-                aria-label="返回设置列表"
-                onClick={() => onSelect(SETTINGS_HOME_ID)}
-              >
-                ←
-              </button>
-            )}
-            <div className={styles.headingText}>
-              <h2 className={styles.title}>{isHome ? '设置' : (active?.title ?? '设置')}</h2>
-              <p className={styles.subtitle}>
-                {isHome ? '修改即保存，下次启动自动恢复' : (active?.description ?? '')}
-              </p>
-            </div>
-          </div>
+        <header className={styles.titlebar}>
+          <span className={styles.titlebarIcon} aria-hidden="true">{GEAR_ICON}</span>
+          <h2 className={styles.windowTitle}>设置</h2>
+          <span className={styles.titlebarSpacer} />
           <button type="button" className={styles.closeButton} onClick={onClose} aria-label="关闭设置">
             ×
           </button>
         </header>
-        {isHome ? (
-          <nav className={styles.list} aria-label="设置分区">
-            <div className={styles.searchRow}>
+        <div className={styles.body}>
+          <nav className={styles.nav} aria-label="设置导航">
+            <div className={styles.navSearch}>
               <input
                 className={styles.searchInput}
                 type="search"
@@ -166,52 +177,94 @@ export function SettingsShell({
                 </div>
               </div>
             ) : null}
-            {filteredSections.length === 0 ? (
-              <div className={styles.searchEmpty}>
-                <p>没有匹配的设置项</p>
+            <div className={styles.navList}>
+              {filteredSections.length === 0 ? (
+                <div className={styles.searchEmpty}>
+                  <p>没有匹配的设置项</p>
+                  <button
+                    type="button"
+                    className={styles.searchClear}
+                    onClick={() => setQuery('')}
+                  >
+                    清除搜索
+                  </button>
+                </div>
+              ) : null}
+              {filteredSections.map((section) => (
+                <div className={styles.navGroup} key={section.id}>
+                  <div className={styles.groupLabel}>{section.label}</div>
+                  {section.entries.map((entry) => (
+                    <button
+                      key={entry.id}
+                      ref={entry.id === activeId ? activeRef : undefined}
+                      type="button"
+                      className={styles.navItem}
+                      aria-current={entry.id === activeId ? 'page' : undefined}
+                      disabled={entry.disabled}
+                      title={entry.description}
+                      onClick={() => handleEntry(entry.id)}
+                    >
+                      <span className={styles.navItemTitle}>{entry.title}</span>
+                      {badges?.[entry.id] === undefined ? null : (
+                        <span className={styles.navBadge}>{badges[entry.id]}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </nav>
+          <div className={styles.main}>
+            <div className={styles.head}>
+              {isHome ? null : (
                 <button
                   type="button"
-                  className={styles.searchClear}
-                  onClick={() => setQuery('')}
+                  className={styles.backButton}
+                  aria-label="返回设置列表"
+                  onClick={() => onSelect(SETTINGS_HOME_ID)}
                 >
-                  清除搜索
+                  ←
                 </button>
+              )}
+              <div className={styles.headingText}>
+                <h3 className={styles.title}>{headTitle}</h3>
+                <p className={styles.subtitle}>{headDescription}</p>
               </div>
-            ) : null}
-            {filteredSections.map((section) => (
-              <section className={styles.group} key={section.id}>
-                <h3 className={styles.groupLabel}>{section.label}</h3>
-                {section.entries.map((entry) => (
-                  <button
-                    key={entry.id}
-                    ref={entry.id === activeId ? activeRef : undefined}
-                    type="button"
-                    className={styles.row}
-                    disabled={entry.disabled}
-                    onClick={() => handleEntry(entry.id)}
-                  >
-                    <span className={styles.rowBody}>
-                      <span className={styles.rowTitle}>{entry.title}</span>
-                      <span className={styles.rowDescription}>{entry.description}</span>
-                    </span>
-                    <span className={styles.rowMeta}>
-                      {badges?.[entry.id] === undefined ? null : (
-                        <span className={styles.rowBadge} title={badges[entry.id]}>
-                          {badges[entry.id]}
-                        </span>
-                      )}
-                      <span className={styles.rowChevron} aria-hidden="true">
-                        ›
+            </div>
+            <div className={styles.scroll}>
+              {isHome ? (
+                <div className={styles.overview}>
+                  {overviewEntries.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className={styles.row}
+                      disabled={entry.disabled}
+                      onClick={() => handleEntry(entry.id)}
+                    >
+                      <span className={styles.rowBody}>
+                        <span className={styles.rowTitle}>{entry.title}</span>
+                        <span className={styles.rowDescription}>{entry.description}</span>
                       </span>
-                    </span>
-                  </button>
-                ))}
-              </section>
-            ))}
-          </nav>
-        ) : (
-          <div className={styles.contentBody}>{children}</div>
-        )}
+                      <span className={styles.rowMeta}>
+                        {badges?.[entry.id] === undefined ? null : (
+                          <span className={styles.rowBadge} title={badges[entry.id]}>
+                            {badges[entry.id]}
+                          </span>
+                        )}
+                        <span className={styles.rowChevron} aria-hidden="true">
+                          ›
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className={styles.contentBody}>{children}</div>
+              )}
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   );

@@ -4,8 +4,8 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
-  /* 左浮窗本身是玻璃卡片（AppShell .edgePanel）；列表内部不再铺不透明底，
-     否则会把父级半透明与 backdrop blur 全部盖住。 */
+  /* 全档：目录列是主卡片内的静态列（AppShell .docColumn 提供底色与右描边），
+     列表自身不再铺底、不再画分隔线。 */
   border-right: none;
   background: transparent;
 }
@@ -15,7 +15,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
-  padding: var(--space-lg) var(--space-lg) var(--space-md);
+  /* 全档：这里是卡片内的 238px 目录列（proto .doclist），头部落到紧凑档。 */
+  padding: var(--space-md) var(--space-sm) var(--space-xs);
 }
 
 .title {

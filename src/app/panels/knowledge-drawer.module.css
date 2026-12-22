@@ -1,7 +1,8 @@
-/* 底部知识库抽屉：纯热区触发、从下方滑出、顶部边缘可拖拽调高。 */
+/* 底部知识库抽屉（全档）：停靠在主卡片底沿，卡片自己裁切，所以从卡内滑出。
+ * 热区仍是卡片底部一条细带；顶部边缘可拖拽调高。 */
 
 .hotzone {
-  position: fixed;
+  position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
@@ -15,18 +16,20 @@
 }
 
 .drawer {
-  position: fixed;
-  left: var(--space-md);
-  right: var(--space-md);
+  position: absolute;
+  left: 0;
+  right: 0;
   bottom: 0;
   z-index: var(--z-sidebar-overlay);
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* 卡内抽屉：高度上限跟卡片走，不让 480px 默认值把舞台挤空。 */
+  max-height: 82%;
   overflow: hidden;
-  border-top: 1px solid var(--ember-menu-border);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--ember-bg-void);
+  border-top: 1px solid var(--ember-border-subtle);
+  border-radius: 0 0 var(--ember-shell-card-radius) var(--ember-shell-card-radius);
+  background: var(--ember-shell-card);
   box-shadow: var(--ember-menu-shadow);
   transform: translateY(100%);
   visibility: hidden;

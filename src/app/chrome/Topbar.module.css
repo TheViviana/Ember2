@@ -1,52 +1,204 @@
-/* 顶栏：透明覆盖层（用户 2026-11-21 裁定：不用玻璃底），浮在画布之上；整条可拖动。
- * §8.2：中部模式切换，右侧搜索 → 连接状态 → 设置，统一 32px 控件与 8px 间距。
- * reduced-transparency 无需降级——无半透明层。 */
+/* 顶栏（2026-12-22 全档）：贯通标题栏，替代原「透明覆盖层」。
+ * 左=品牌与面包屑，中=我的知识库 / 画布·看板胶囊开关 / 当前画布选择器，
+ * 右=搜索条 → AI → 知识库抽屉 → 使用说明 → 连接状态 → 设置。
+ * 底色走 --ember-shell-chrome（proto --nav-solid），整条仍在窗口拖拽区内。 */
 
 .topbar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: var(--z-sidebar-overlay);
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  flex: none;
   box-sizing: border-box;
   min-width: 0;
   height: var(--topbar-height);
   /* 左侧仍让出系统交通灯（titleBarStyle:'Overlay'，三灯约占 72px）。 */
-  padding: 0 var(--space-md) 0 calc(72px + var(--space-lg));
-  background: transparent;
+  padding: 0 var(--space-sm) 0 calc(72px + var(--space-lg));
+  border-bottom: var(--ember-hairline) solid var(--ember-border-subtle);
+  background: var(--ember-shell-chrome);
   -webkit-user-select: none;
   user-select: none;
-  /* 顶栏本体不再拦截内容：只有中部模式、右侧操作簇与顶部拖拽带可交互。 */
+  /* 顶栏本体不拦截内容：只有品牌、槽位、右侧操作簇与拖拽带可交互。 */
   pointer-events: none;
   transition: opacity var(--duration-fast) ease-out;
 }
 
+/* 拖拽带铺满整条：z-index 0，交互块抬到 1，空档处才落到拖窗。 */
 .dragHandle {
   position: absolute;
   top: 0;
   right: 0;
   left: calc(72px + var(--space-lg));
-  /* 2026-12-02：只加高隐形拖拽感应区，不改变视觉；中部切换与右侧操作簇仍在 DOM 后方覆盖。 */
+  z-index: var(--z-base);
   height: var(--topbar-height);
   pointer-events: auto;
 }
 
-/* 中部模式切换：绝对居中，不随左右两侧内容宽度漂移。 */
-.center {
-  position: absolute;
-  top: 50%;
-  left: 50%;
+/* 品牌区：火焰标记 + 「Ember 笔记 · 库名」。 */
+.brand {
+  position: relative;
+  z-index: var(--z-raised);
   display: flex;
   align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  min-width: 0;
   pointer-events: auto;
-  transform: translate(-50%, -50%);
 }
 
-/* 右侧操作簇：搜索 → 连接状态 → 设置，间距统一 8px。 */
+.brandMark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--ember-flame-soft);
+  color: var(--ember-text-accent);
+}
+
+.brandTitle {
+  overflow: hidden;
+  color: var(--ember-text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 中段插槽：插件注册的三块内容，横向滚动兜底窄窗。 */
+.slot {
+  position: relative;
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+/* 我的知识库：带篇数的主按钮（proto .lib-btn）。 */
+.libButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  height: var(--topbar-control-size);
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--ember-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--ember-bg-elevated);
+  color: var(--ember-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.libButton:hover {
+  border-color: var(--ember-border);
+  background: var(--ember-bg-hover);
+}
+
+.libButton[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--ember-flame-soft);
+  color: var(--ember-text-accent);
+}
+
+.libCount {
+  color: var(--ember-text-muted);
+  font-weight: 400;
+}
+
+/* 当前画布选择器（proto .canvas-pick）。 */
+.canvasPicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  max-width: 200px;
+  height: var(--topbar-control-size);
+  padding: 0 var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ember-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.canvasPicker:hover {
+  background: var(--ember-bg-hover);
+  color: var(--ember-text-primary);
+}
+
+.canvasPicker b {
+  overflow: hidden;
+  color: var(--ember-text-primary);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 模式开关容器：胶囊开关放在插槽里，与两侧控件同高。 */
+.center {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+/* 搜索条：唯一全局搜索入口（⌘K），proto .tb-search 的窄条形态。 */
+.search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  height: var(--topbar-control-size);
+  /* 窄窗让搜索条先缩，模式开关与设置永不被挤掉。 */
+  flex: 0 1 220px;
+  min-width: 96px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--ember-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--ember-bg-elevated);
+  color: var(--ember-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.search:hover {
+  border-color: var(--ember-border);
+  background: var(--ember-bg-hover);
+}
+
+.searchPlaceholder {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.searchKbd {
+  color: var(--ember-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+/* 右侧操作簇：搜索 → AI → 知识库 → 说明 → 连接状态 → 设置，间距统一 8px。 */
 .trailing {
+  position: relative;
+  z-index: var(--z-raised);
   display: flex;
   align-items: center;
   gap: var(--space-sm);

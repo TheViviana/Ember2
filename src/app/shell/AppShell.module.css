@@ -1,32 +1,100 @@
-/* 顶栏与状态栏改为覆盖层：画布铺满整个窗口，上下栏透明浮在其上。
-   CR-36：去掉上下两条背景色带，视觉上与画布连成一片。 */
+/* 2026-12-22 全档：壳改为「窗口 + 主卡片」结构（对齐朋友原型 any-gui 壳）。
+ *
+ *   .shell   窗口底（--ember-shell-frame），1px 描边 + 圆角，整窗裁切
+ *   ├─ 顶栏（Topbar，44px，横向贯通）
+ *   └─ .body  6px 间隙的纵向列
+ *      ├─ .card   主卡片（--ember-shell-card + 1px 边 + 12px 圆角，裁切内容）
+ *      │  ├─ .row      横向：目录列（可选）+ 舞台
+ *      │  └─ 知识库抽屉（停靠卡片底沿，见 knowledge-drawer.module.css）
+ *      └─ 状态栏（StatusBar，卡片化）
+ *
+ * 不再让画布铺满整窗、顶栏与状态栏浮在其上；原「覆盖层 + 边缘面板」实现保留在
+ * .edge* 规则里（组件仍在，当前壳不挂载），避免与既有边缘面板契约测试冲突。 */
+
 .shell {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
   height: 100%;
   width: 100%;
   overflow: hidden;
   border: var(--ember-hairline) solid var(--ember-window-outline-border);
   border-radius: var(--ember-window-inner-radius);
-  background: var(--ember-bg-deep);
+  background: var(--ember-shell-frame);
   color: var(--ember-text-primary);
 }
 
+/* 卡片与状态栏之间的缝 + 与窗口边线的内缩（proto .app padding 6）。 */
 .body {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--space-2xs);
+  padding: var(--space-2xs);
+}
+
+/* 主卡片：整个工作区都在这张卡里，卡内再分目录列 / 舞台 / 底部抽屉。 */
+.card {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--ember-hairline) solid var(--ember-border-subtle);
+  border-radius: var(--ember-shell-card-radius);
+  background: var(--ember-shell-card);
+}
+
+.row {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 目录列：卡片内的静态左列（proto .doclist，238px），不是浮层侧栏。 */
+.docColumn {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--doc-column-width);
+  min-height: 0;
+  overflow: hidden;
+  border-right: var(--ember-hairline) solid var(--ember-border-subtle);
+  background: var(--ember-shell-chrome);
+}
+
+.docColumn[hidden] {
+  display: none;
+}
+
+.docColumnScroll {
+  flex: 1;
   min-height: 0;
   overflow: hidden;
 }
 
-/* C0-C R9=D：中央主区；左右栏改为覆盖式可折叠边缘面板。 */
+/* 舞台：画布 / 看板共用，位于卡片内，不再让出顶栏与状态栏高度。 */
 .main {
   position: relative;
+  flex: 1;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  transition: opacity var(--duration-fast) ease-out;
 }
+
+/* CR-20261121-45 项2：沉浸阅读——画布/主区降至 40% 不透明度（浮窗阅读态开关） */
+.mainImmersive {
+  opacity: 0.4;
+}
+
+/* ---------- 以下为旧「边缘面板」实现：组件保留、当前壳不挂载 ---------- */
 
 .edge {
   position: absolute;
@@ -205,13 +273,4 @@
   min-height: 0;
   /* 面板高度受 max-height 限制，内容超出时在面板内部滚动。 */
   overflow: auto;
-}
-
-/* CR-20261121-45 项2：沉浸阅读——画布/主区降至 40% 不透明度（浮窗阅读态开关） */
-.mainImmersive {
-  opacity: 0.4;
-}
-
-.main {
-  transition: opacity var(--duration-fast) ease-out;
 }
