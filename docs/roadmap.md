@@ -4,14 +4,19 @@
 > 执行流程与交付标准见 [AGENTS.md](../AGENTS.md)；文档-代码一致性矩阵见 [doc-code-map.md](doc-code-map.md)。
 > 维护纪律：每个里程碑开工前写 `docs/specs/<feature>/spec.md` 与 `tasks.md`，完成后把状态、验证结果与遗留项回填到本表。
 
-## 当前状态（2026-12-22）
+## 当前状态（2026-12-23）
 
-- **版本**：1.6.1（tag `v1.6.1`，2026-12-02）
+- **版本**：1.7.0（macOS DMG 与 Windows NSIS 安装包均已本地打包，tag `v1.7.0` 推送后待平台流水线/人工发布；上一发布为 `v1.6.1`，2026-12-02）
 - **质量基线**：CI `check` 在 macOS + Windows 上跑 `pnpm check`（typecheck / lint / 门禁 / build / verify:spatial / test / audit:deps / cargo fmt / check / clippy / test / audit）；`e2e` job 在 Ubuntu 跑 Playwright 回归；覆盖率硬门槛在独立 `coverage` job（Ubuntu）度量，失败时脚本输出 `::error::` 注解便于匿名定位。
 - **已知未清零项（遗留）**：
-  - Windows WebView2 实机验收尚未执行（1.5.0 已知限制；发 Windows 正式版前需在实机补跑）。
-  - `roadmap-v1.5.md` 第 13 节列出的后续项仍有未做：ADR `0004-reading-and-annotation`、`0005-version-1.5` 未写；1.4.0 已知限制行仍写「计划 1.4.1」（历史 CHANGELOG 不再追改）。
-  - 1.2.0 及更早版本没有 CHANGELOG 条目（历史欠账，自 1.5.1 起补齐）。
+  - Windows WebView2 实机验收尚未执行（Docker 无法承载 WebView2 桌面应用；发 Windows 正式版前需在 Windows 实机补跑，见 `docs/release-windows.md` §5）。
+  - 生产 updater 私钥 `~/.tauri/ember.key` 本机缺失：1.7.0 已用测试密钥完成本地更新链路验证，但正式 `.app.tar.gz.sig` 需恢复私钥后重签；macOS / Windows 均不购买代码签名证书（按用户决策）。
+  - 阅读器与网页抓取的已知边界保持显式（ADR 0004：旋转页/跨页 PDF、跨章节 EPUB、书内字体、仅 UTF-8 抓取）。
+  - 待用户决策：第二套交互语言（i18n vs VR）、候选新节点清单、React 19 → Vue 3 迁移评估。
+- **已清零（2026-12-23）**：
+  - ADR `0004-reading-and-annotation`、`0005-version-1.5` 已补写；1.4.0 CHANGELOG 遗留行与 `docs/specs/node-extension/plan.md` 状态已更正。
+  - 1.2.0 / 1.1.0 / 1.0.0 CHANGELOG 条目已按 GitHub Release 说明回填。
+  - Windows 磁盘空间预检与 exFAT/FAT32 硬链接回退已修；启动失败页已加「切换库…」；依赖审计告警已清理（`paste` 仅剩不可修传递警告）。
 
 ## 发布历史
 
@@ -65,7 +70,7 @@
 
 | 候选 | 来源 | 状态 |
 |---|---|---|
-| Windows WebView2 实机验收 | 1.5.0 / 1.6.x 已知限制 | 待执行 |
-| 补写 ADR 0004（阅读器选型与标注存储）、0005（跳过 1.4.1 并入 1.5.0） | roadmap-v1.5 §13 | 待决定 |
+| Windows WebView2 实机验收 | 1.5.0 / 1.6.x / 1.7.0 已知限制 | 待执行（需 Windows 实机或 Windows VM） |
+| 恢复生产 updater 私钥并签发 1.7.0 更新产物 | 1.7.0 打包记录 | 待恢复 `~/.tauri/ember.key` 或从 CI secret 重跑 |
 | 1.5 剩余方案并入正式路线（`roadmap-v1.5.md` 中未确认项） | roadmap-v1.5 §0.3 / §13 | 待评审 |
 | 前端框架迁移评估（React 19 → Vue 3） | 2026-12-22 讨论，仅评估未决策 | 若启动需先写 `docs/specs/vue-migration/spec.md` 含渐进共存与验收方案 |

@@ -306,6 +306,7 @@ AI 配置（provider / baseUrl / allowInsecureHttp）不落盘，由前端每次
 - `library_add` 只登记、不切换；目录不存在返回 `E_NOT_FOUND`，同一路径已注册或两库目录互相嵌套返回 `E_INVALID_ARG`。
 - `library_remove` 只删注册项，不动磁盘任何文件；移除当前库固定 `E_INVALID_ARG`。
 - `library_current`：新建会话 → 落盘 → 换 Slot → 显式释放旧 Slot（先排空写闸门，再停监听、放库锁）；落盘失败不改内存态。切库成功后前端应自行重扫。
+- 启动失败页的「切换库」复用 `library_list` + `library_current`，成功后由前端重建内核并重新走启动流程；不新增 IPC 命令。
 - `LibraryDto.available` 表示该目录当前是否存在；不可用的库仍保留在列表中，可移除但不建议切换。
 
 ### translate（CR-20261120-36 已注册 1 条；CR-20261120-39 补录契约；CR-20261121-50 双线路竞速）

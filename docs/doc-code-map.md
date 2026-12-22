@@ -12,7 +12,7 @@
 | 当前版本号 | `package.json`（并以 `CHANGELOG.md` 记录） | `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` | `gate:docs-consistency`：三处版本必须一致，且当前版本在 `CHANGELOG.md` 有非空条目 |
 | 版本变更记录 | `CHANGELOG.md`（Keep a Changelog） | 每次用户可感知变更 | `gate:docs-consistency`（存在性 + 非空） |
 | 是否发版 / 切版本 | `docs/adr/release-policy.md` | 版本号三处、git tag、`.github/workflows/release-*.yml` | `scripts/release/verify-release.mjs`、`tests/release/verify-release.test.ts`、`tests/release/latest-json.test.ts`；发版由人判断 |
-| 自动更新配置 | `docs/updater.md` | `src-tauri/tauri.conf.json`（`plugins.updater`）、`scripts/release/latest-json.mjs` | `tests/updater-config.test.ts`（配置漂移守卫）、`tests/updater-errors.test.ts` |
+| 自动更新配置 | `docs/updater.md` | `src-tauri/tauri.conf.json`（`plugins.updater`）、`scripts/release/latest-json.mjs` | `tests/updater-config.test.ts`（配置漂移守卫）、`tests/updater-errors.test.ts`、`src-tauri/tests/updater_local_e2e.rs`（本地 HTTP 清单 + 验签） |
 | 发布脚本与产物 | `docs/release-windows.md`、`docs/updater.md` | `scripts/release/*.sh`、`scripts/release/verify-release.mjs` | 发布 workflow 内 `verify-artifact.sh` + `verify-release.mjs` |
 | 包内相对链接 | 全部 Markdown | `README.md`、`AGENTS.md`、`PRODUCT.md`、`CHANGELOG.md`、`docs/**/*.md` | `gate:docs-consistency`：相对链接目标必须存在 |
 
@@ -68,7 +68,7 @@
 | 验证与验收记录 | `docs/m0-reading-validation.md`、`docs/m2-reading-validation.md`、`docs/m3-epub-validation.md` 等 | 手工验收的「假设 / 实际 / 结论 / 后续动作」 |
 | 路线与里程碑 | `docs/roadmap.md`（现行）、`docs/roadmap-v1.5.md`（1.5 评审记录） | 里程碑、验证步骤、状态 |
 | 历史方案基线 | `docs/plan-v2-rewrite.md` | 2026-11-15 定稿的 v2.0 重写方案，已由 `docs/contract.md` §0 提炼生效约束 |
-| 架构决策 | `docs/adr/*.md` | 每个重要取舍一篇，含未采纳理由 |
+| 架构决策 | `docs/adr/*.md`（含 0004 阅读器与标注、0005 跳过 1.4.1） | 每个重要取舍一篇，含未采纳理由 |
 
 ## 7. 测试与回归体系（守卫地图）
 
@@ -97,3 +97,9 @@
 - 将 `.trae/specs/` 17 组历史规格归档进 `docs/specs/`，根目录过期的 `spec.md` / `tasks.md` 迁入 `docs/specs/archive/`。
 - 修正 `PRODUCT.md` 的当前版本（1.5.0 → 1.6.1）与失效的 `docs/article-v1.1.0.md` 引用；修正 `docs/specs/settings-shell/spec.md` 指向不存在的 `ui-cinematic-ember.md` 的链接。
 - 新增 `scripts/gates/docs-consistency.mjs` 并接入 `gate:all` 与 CI：版本三处一致、当前版本有非空 CHANGELOG 条目、Markdown 相对链接可解析。
+
+## 10. 2026-12-23 1.7.0 发布前加固记录
+
+- 补写 `docs/adr/0004-reading-and-annotation.md`、`docs/adr/0005-version-1.5.md`；回填 1.2.0 / 1.1.0 / 1.0.0 CHANGELOG。
+- 新增 `docs/specs/release-hardening-2026-12/{spec,tasks,report}.md`，记录 Windows 修复、启动失败切换库、依赖清理、打包与本地更新验证。
+- 新增 Rust 集成测试 `src-tauri/tests/updater_local_e2e.rs`（本地清单 + minisign 验签）；`startup_scan_bench` 移至 `examples/` 以解除 Tauri bundler 误收集导致的打包失败。

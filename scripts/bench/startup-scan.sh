@@ -38,10 +38,10 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 cd "$ROOT/src-tauri"
-echo "== cargo build --release --bin startup_scan_bench ==" >&2
-cargo build --release --bin startup_scan_bench
+echo "== cargo build --release --example startup_scan_bench ==" >&2
+cargo build --release --example startup_scan_bench
 
-BIN="$ROOT/src-tauri/target/release/startup_scan_bench"
+BIN="$ROOT/src-tauri/target/release/examples/startup_scan_bench"
 if [[ ! -x "$BIN" ]]; then
   echo "benchmark binary not found: $BIN" >&2
   exit 2

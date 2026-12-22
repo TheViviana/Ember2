@@ -88,9 +88,9 @@ pub fn write_atomic_create_new(target: &Path, bytes: &[u8]) -> VaultResult<Creat
         let _ = fs::remove_file(&temp);
         return Err(error);
     }
-    let linked = fs::hard_link(&temp, target);
+    let published = link_or_copy_exclusive(&temp, target);
     let _ = fs::remove_file(&temp);
-    match linked {
+    match published {
         Ok(()) => {
             record("link");
             fsync_dir(parent)?;
@@ -104,6 +104,32 @@ pub fn write_atomic_create_new(target: &Path, bytes: &[u8]) -> VaultResult<Creat
         }
         Err(error) => Err(error.into()),
     }
+}
+
+/// 把已完整落盘的 `from` 以「绝不覆盖」的方式发布到 `to`，`from` 保留。
+///
+/// 首选 `hard_link`：目标已存在时原子失败（`AlreadyExists`）。exFAT / FAT32
+/// 等不支持硬链接的文件系统会返回其他错误，此时回落到 `O_CREAT|O_EXCL`
+/// 独占创建目标并流式复制内容；目标已存在仍返回 `AlreadyExists`，绝不覆盖。
+pub(crate) fn link_or_copy_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    match fs::hard_link(from, to) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Err(error),
+        Err(_) => copy_exclusive(from, to),
+    }
+}
+
+/// 独占创建 `to` 并复制 `from` 的内容；任一步失败都清理半成品目标。
+pub(crate) fn copy_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    let mut source = File::open(from)?;
+    let mut target = OpenOptions::new().write(true).create_new(true).open(to)?;
+    let copied = io::copy(&mut source, &mut target).and_then(|_| target.sync_all());
+    if let Err(error) = copied {
+        drop(target);
+        let _ = fs::remove_file(to);
+        return Err(error);
+    }
+    Ok(())
 }
 
 /// 流式临时写的结果：临时文件路径、字节数与内容哈希。
@@ -252,6 +278,7 @@ pub(crate) fn ensure_space(dir: &Path, needed: u64) -> VaultResult<()> {
     Ok(())
 }
 
+#[cfg(not(windows))]
 fn available_bytes(dir: &Path) -> Option<u64> {
     let output = std::process::Command::new("df")
         .arg("-k")
@@ -265,7 +292,36 @@ fn available_bytes(dir: &Path) -> Option<u64> {
     parse_df_kib(&text).map(|kib| kib.saturating_mul(1024))
 }
 
+/// Windows：`GetDiskFreeSpaceExW` 取调用者可用字节数（不依赖 `df`）。
+#[cfg(windows)]
+fn available_bytes(dir: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+
+    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+
+    let mut wide: Vec<u16> = dir.as_os_str().encode_wide().collect();
+    if wide.contains(&0) {
+        return None;
+    }
+    wide.push(0);
+    let mut available: u64 = 0;
+    // SAFETY: `wide` 是以 NUL 结尾的路径缓冲，在调用期间存活；`available` 是栈上有效可写指针。
+    let ok = unsafe {
+        GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut available,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    if ok == 0 {
+        return None;
+    }
+    Some(available)
+}
+
 /// `df -k` 第二行第四列是可用 KiB。
+#[cfg(not(windows))]
 fn parse_df_kib(text: &str) -> Option<u64> {
     let line = text.lines().nth(1)?;
     let mut columns = line.split_whitespace();
@@ -430,6 +486,7 @@ mod tests {
         assert!(leftovers.is_empty(), "失败后不得残留 temp");
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn df_output_parsing() {
         let sample = "Filesystem   1024-blocks      Used Available Capacity  Mounted on\n/dev/disk3s5  482797652  28746760 452709080     6%  /\n";
@@ -497,5 +554,32 @@ mod tests {
             assert!(metadata.file_type().is_file(), "临时文件必须是普通文件");
             fs::remove_file(path).expect("cleanup");
         }
+    }
+
+    #[test]
+    fn link_or_copy_publishes_and_refuses_existing() {
+        let dir = tempdir().expect("tempdir");
+        let temp = dir.path().join("temp");
+        let target = dir.path().join("target");
+        fs::write(&temp, b"payload").expect("seed");
+        link_or_copy_exclusive(&temp, &target).expect("publish");
+        assert_eq!(fs::read(&target).expect("read"), b"payload");
+        assert!(temp.exists(), "temp 由调用方清理");
+        let error = link_or_copy_exclusive(&temp, &target).expect_err("不得覆盖");
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&target).expect("read"), b"payload");
+    }
+
+    #[test]
+    fn copy_exclusive_fallback_writes_and_refuses_existing() {
+        let dir = tempdir().expect("tempdir");
+        let source = dir.path().join("source");
+        let target = dir.path().join("target");
+        fs::write(&source, b"fallback").expect("seed");
+        copy_exclusive(&source, &target).expect("copy");
+        assert_eq!(fs::read(&target).expect("read"), b"fallback");
+        let error = copy_exclusive(&source, &target).expect_err("不得覆盖");
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&target).expect("read"), b"fallback");
     }
 }

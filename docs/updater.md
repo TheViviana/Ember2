@@ -102,10 +102,18 @@ Windows（CI）：[`release-windows.yml`](../.github/workflows/release-windows.y
 - 签名校验由 updater 插件在安装前完成；pubkey 必须与私钥配对。
 - 更新日志按纯文本渲染（`normalizeReleaseNotes`），不解析 HTML。
 
-## 4. 已知限制
+## 4. 本地更新验证（2026-12-23）与已知限制
 
+- **已验证**：用临时测试密钥（未改生产 `plugins.updater.pubkey`）构建 1.7.0 基座与 1.7.1 更新包，
+  本地 HTTP 清单 + `src-tauri/tests/updater_local_e2e.rs` 覆盖 `check → download → minisign 验签`
+  与篡改拒绝；1.7.0 生产源码打包的 universal DMG 已生成。
+- **待恢复生产私钥**：本机 `~/.tauri/ember.key` 不存在，无法用生产 pubkey 为 1.7.0 生成
+  `.app.tar.gz.sig`；正式发布前需从离线备份或仓库 secret `TAURI_SIGNING_PRIVATE_KEY` 恢复私钥，
+  再执行 §2.3 的 `EMBER_WITH_UPDATER=1` 构建。丢失私钥则只能换钥，旧版本将无法自动升级。
+- **GUI 点击安装未自动化**：自动化环境无桌面控制能力，未执行「检查更新 → 下载 → 退出重开 → 版本变化」；
+  发布前仍需用上一版安装包在实机按 §2.4 第 3 步补跑。
 - 安装完成后不自动重启（未引入 process 插件）；面板提示用户手动退出重开。
-- macOS 本机无代码签名证书，更新包未公证；真实更新链路尚未端到端验证，只验证了配置/插件/UI 接线。
+- macOS 本机无代码签名证书，更新包未公证（按 2026-12-23 决策不购买证书）。
 - Windows 代码签名同样未启用（无证书）；CI 已有条件签名钩子，配置
   `WINDOWS_CERTIFICATE` / `WINDOWS_CERTIFICATE_PASSWORD` secret 后自动生效。
 

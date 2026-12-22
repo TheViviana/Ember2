@@ -98,7 +98,15 @@ pnpm tauri build --bundles nsis
 6. 本地 Ollama：虚拟机里的 `localhost` 指虚拟机自身。Ollama 装在宿主机时需
    `OLLAMA_HOST=0.0.0.0:11434`，Base URL 填宿主机局域网 IP，并勾选「允许明文 HTTP」。
 
-## 5. 已知限制（未修，不阻塞使用）
+## 5. 平台限制与验收口径
 
-- `atomic::available_bytes` 用 `df -k`，Windows 上取不到值，磁盘空间预检静默跳过。
-- `write_atomic_create_new` / 库锁依赖 `hard_link`：NTFS 正常，exFAT/FAT32 库会失败。
+- **磁盘空间预检**：Windows 走 `GetDiskFreeSpaceExW` 取可用字节（2026-12-23 修复）；POSIX 用 `df -k`。
+- **exFAT/FAT32**：这些文件系统不支持硬链接。`write_atomic_create_new`、库锁、文档改名现以
+  `O_EXCL` 独占创建 + 流式复制回退，目标已存在仍原子失败、绝不覆盖（2026-12-23 修复）。
+  回退路径在复制期间对并发读可见半成品，仅在无硬链接文件系统上发生。
+- **Windows 实机验收仍未执行，且不能由 Docker 代替**：Docker Desktop for macOS 只能运行
+  Linux 容器；Windows 容器模式也不能运行 WebView2 GUI 桌面应用。需要真实 Windows 主机/虚拟机，
+  或由 GitHub Actions `windows-latest` 做 `pnpm check`（已配置）与 `release-windows` 构建；
+  本文 §4 的实机清单仍需在 Windows 设备上人工补跑。
+- **代码签名**：按 2026-12-23 用户决策不购买证书，Windows 安装包维持未签名（SmartScreen 需手动放行）；
+  CI 的条件签名钩子继续保留，后续配置 secret 即生效。

@@ -5,10 +5,11 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [1.7.0] - 2026-12-23
 
 ### Added
 
+- 启动失败页新增「切换库…」入口：列出已登记知识库并可直接切换到可用库后重建内核重新启动，库权限损坏时不再只能反复重试
 - 外观页新增「强调色」五档（火焰橙 / 琥珀蓝 / 瓷青 / 苔绿 / 梅粉），色卡单选即写 `ember.accent` 并即时切换全局强调色，默认火焰橙
 - 备份页新增「从备份恢复」：两步确认（选备份目录 → 展示备份时间与文件数 → 确认恢复），恢复前自动导出一份库外快照，只覆盖备份中存在的文件，并回报新增/覆盖条数
 - 健康页新增「库体检」三件套：孤立媒体、缺失附件、索引一致性（`doc-missing` / `doc-invisible` / `canvas-ref`），只读扫描，结果按三类分组展示
@@ -38,10 +39,17 @@
 
 ### Fixed
 
+- Windows 磁盘空间预检改走 `GetDiskFreeSpaceExW`，不再因 `df` 不可用而静默跳过
+- exFAT / FAT32 等无硬链接文件系统：新建文档、库锁与文档改名在 `hard_link` 失败时回退 `O_EXCL` 独占创建 + 流式复制，目标已存在仍原子失败且绝不覆盖
+- 修复 macOS 打包失败：`startup_scan_bench` 基准工具从 `src-tauri/src/bin/` 移至 `src-tauri/examples/`，不再被 Tauri bundler 误当作应用二进制复制（`scripts/bench/startup-scan.sh` 同步改用 `--example`）
 - 顶栏搜索条与「我的知识库」在窄窗被挤出视口：模式开关移出可裁切插槽，搜索条改为可收缩（96–220px）；≤1000px 时搜索条收成图标按钮，右侧操作簇与设置按钮不再被卡片圆角裁切
 
 ### Internal
 
+- 依赖审计清零：`serde` / `serde_core` / `serde_derive` 1.0.229 → 1.0.230、`pin-project-lite` 0.2.17 → 0.2.19（消除 yanked 警告）；`minimatch` override 11.0.8 → 11.0.10（修 GHSA-3924-r96c-gp9w，`pnpm audit` 现无已知漏洞）；`cargo audit` 仅剩 `candle` 传递依赖 `paste` 的 unmaintained 提示（无修复版本）
+- 补写 ADR 0004（阅读器选型、标注存储与导出语义）与 ADR 0005（跳过 1.4.1 并入 1.5.0）；更正 1.4.0 CHANGELOG 遗留行与 `docs/specs/node-extension/plan.md` 状态
+- Windows 实机验收口径：Docker 不能承载 WebView2 桌面应用，实机清单仍需 Windows 设备补跑；代码签名按决策不购买证书
+- 新增 `updater_local_e2e` 集成测试：本地 HTTP 提供 `latest.json` 与签名产物，验证 updater 插件的 `check → download → minisign 验签` 与篡改拒绝
 - 覆盖率 job 可诊断性：`scripts/run-coverage.mjs` 把完整运行输出落到 `coverage-report/test-run.log`（已 gitignore），失败时由 workflow 上传为 `coverage-log` artifact，spawn 失败也会输出 `::error::` 注解；匿名读不到 job 日志时也能定位
 - CI 入口：`check.yml` 的 `pnpm check` 矩阵在 push 到 main 时只跑 Windows——GitHub 托管的 macOS runner 长时间排队后会被直接取消（零 steps、`Cancelled after ~15m`），与代码无关却把每次 push 判红；macOS 改由 PR、夜间 `schedule`（UTC 19:00）与手动 `workflow_dispatch` 覆盖，加上发版本机 macOS 的 `pnpm check`
 - 备份恢复：新增 `vault::restore`（预检 manifest → 库外快照 → 持写闸逐文件恢复并复验哈希）与 IPC `backup_restore`；`docs/contract.md` §III 补充错误码与三段式语义
@@ -52,6 +60,13 @@
 - 覆盖率门禁由软门槛转为硬门槛：`pnpm test:coverage` 经 `scripts/run-coverage.mjs` 校验行/分支/函数下限（`@playwright/test@1.66.1`，引入理由：浏览器 e2e 回归）
 - 覆盖率硬门槛改在 Ubuntu `e2e` job 上度量（`check` job 的 macOS/Windows 只保留 `pnpm check`）：阈值按 macOS/Linux 基线标定，Windows 的 V8 分支统计与无 POSIX 权限位分支会让同一份代码算出不同百分比，导致 `check (windows-latest)` 假红
 - 覆盖率硬门槛拆为独立 `coverage` job（Ubuntu，20 分钟预算），与 `e2e` 并行；`scripts/run-coverage.mjs` 失败时把结论与输出末尾写成 `::error::` 注解，CI 日志匿名不可读也能通过 check-runs API 定位
+
+### Known Limitations
+
+- Windows WebView2 实机验收仍未执行（Docker 不可替代），正式宣称 Windows 验收前需在 Windows 设备按 `docs/release-windows.md` §4 补跑。
+- macOS / Windows 安装包均未做代码签名（按决策不购买证书）；macOS 未公证，Windows 首次运行需 SmartScreen 放行。
+- 阅读器边界：旋转页与跨页 PDF 不支持标注、EPUB 不支持跨章节选择、书内字体不加载、网页抓取仅支持 UTF-8。
+- 本地自动更新链路已用测试密钥与本地清单验证（见 `docs/updater.md`）；线上更新仍需发布正式密钥签名的产物。
 
 ## [1.6.1] - 2026-12-02
 
@@ -177,7 +192,7 @@
 - 网页抓取仅支持 UTF-8 页面；显式非 UTF-8（如 `charset=gbk`）返回错误
 - 网页抓取不支持登录态、Cookie、POST、JSON API、RSS、定时轮询
 - HTML 表格降级为纯文本；图片仅保留 alt 文本
-- 各节点状态行提示色尚未统一（路由/汇总、分块、抓取分别使用不同语义色），计划 1.4.1 统一调整
+- 各节点状态行提示色尚未统一（路由/汇总、分块、抓取分别使用不同语义色），并入 1.5.0 统一调整
 
 ## [1.3.0] - 2026-11-28
 
@@ -230,3 +245,42 @@
 - Windows 应用状态目录改用 `%APPDATA%\Ember`，避免锁与库表落到临时目录被清理。
 - 节点视图投影 `CanvasNodeView` 新增必填 `type` 字段（无用户可见变化）。
 - IPC 命令名称门禁改为 AST 双向校验（仅开发期检查）。
+
+## [1.2.0] - 2026-11-26
+
+### Added
+
+- 编辑器默认进入编辑模式，光标外隐藏 Markdown 符号；浮窗内查找替换（大小写/正则/整词）；粘贴截图自动入库并插入引用
+- 画布节点标题原位改名；双击状态栏缩放适配全部节点；AI 回答支持复制、失败重试、加入画布
+- 看板统一筛选条（范围、日期、快捷筛选、未分类）并记忆；未分类/孤立/断链/久未更新可展开定位文档
+- 设置首页搜索、最近使用、当前值回显；主题缩略卡、字号预览、保存反馈、危险区；快捷键搜索空态与录制徽标
+- 顶栏改为长椭圆滑动模式开关；图标统一 12/14/16 三档
+
+### Internal
+
+- 早期公开版本，补齐设置、看板与图标体验（源自 GitHub Release v1.2.0 说明回填）
+
+## [1.1.0] - 2026-11-25
+
+### Added
+
+- 自动更新接入 GitHub Releases（Tauri updater）
+
+### Changed
+
+- 设置改为右侧栏；节点端点改为实色核心 + 半透明外圈；AI 节点模型切换改为下拉菜单
+
+### Fixed
+
+- 修复冷启动画布空白
+- 补齐 AI 配置持久化；主题、行号、字号、翻译、快捷键重启后保持
+
+## [1.0.0] - 2026-11-25
+
+### Added
+
+- 首个公开版本：本地优先、以画布为中心的 Markdown 笔记应用
+- 画布工作流（文档 / 媒体 / AI 节点与连线）、明文知识库、wiki 链接 / 标签 / 反链
+- 看板（KPI、八维覆盖、热力图、趋势、时间线、知识网络）
+- 多库管理、导入、全文替换、历史版本、回收站、备份与健康检查
+- 媒体与 AI（图片/附件、AI 浮窗、翻译）、命令面板、自定义快捷键、窗口平铺/层叠、默认画布 `Zero`

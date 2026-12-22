@@ -158,7 +158,7 @@ pub fn rename(gate: &WriteGate, root: &Path, from: &str, to: &str) -> VaultResul
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|error| gate::map_write_error(gate, error))?;
     }
-    match fs::hard_link(&source, &target) {
+    match atomic::link_or_copy_exclusive(&source, &target) {
         Ok(()) => {}
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
             return Err(VaultError::InvalidArg(format!("目标已存在：{to}")));

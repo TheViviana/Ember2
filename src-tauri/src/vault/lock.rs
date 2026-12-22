@@ -142,7 +142,7 @@ fn claim_stale(
         .map(|bytes| bytes == claimed_bytes)
         .unwrap_or(false);
     if !same {
-        let _ = fs::hard_link(&claim, path);
+        let _ = atomic::link_or_copy_exclusive(&claim, path);
         let _ = fs::remove_file(&claim);
         return Ok(Claim::Replaced);
     }
@@ -187,9 +187,9 @@ fn create(path: &Path, vault_id: &str, machine_id: &str) -> std::io::Result<Vaul
         let _ = fs::remove_file(&temp);
         return Err(error);
     }
-    let linked = fs::hard_link(&temp, path);
+    let published = atomic::link_or_copy_exclusive(&temp, path);
     let _ = fs::remove_file(&temp);
-    linked?;
+    published?;
     Ok(VaultLock {
         path: path.to_path_buf(),
         pid,

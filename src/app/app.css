@@ -34,9 +34,59 @@
   letter-spacing: var(--tracking-caps);
 }
 
-/* H13：启动失败不是死胡同，给一个可点击的「重试」重新走启动流程。 */
-.boot-shell__retry {
+/* H13：启动失败不是死胡同，给「重试」与「切换库」两个出口。 */
+.boot-shell__actions {
+  display: flex;
+  gap: var(--space-sm);
   margin-top: var(--space-sm);
+}
+
+.boot-shell__libraries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: min(420px, 80vw);
+  max-height: 40vh;
+  margin-top: var(--space-sm);
+  overflow-y: auto;
+}
+
+.boot-shell__library {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2xs);
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--ember-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--ember-bg-menu);
+  color: var(--ember-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.boot-shell__library:hover:not(:disabled) {
+  border-color: var(--ember-border-focus);
+}
+
+.boot-shell__library:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.boot-shell__library-name {
+  font-weight: 600;
+}
+
+.boot-shell__library-path {
+  color: var(--ember-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.boot-shell__retry {
   padding: var(--space-xs) var(--space-md);
   border: 1px solid var(--ember-border-strong);
   border-radius: var(--radius-md);
@@ -48,8 +98,17 @@
   cursor: pointer;
 }
 
-.boot-shell__retry:hover {
+.boot-shell__retry:hover:not(:disabled) {
   border-color: var(--ember-border-focus);
+}
+
+.boot-shell__retry:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.boot-shell__error {
+  color: var(--ember-danger);
 }
 
 .boot-shell__retry:focus-visible {

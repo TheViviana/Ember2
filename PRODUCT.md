@@ -40,7 +40,7 @@ Ember 的创新在于重新定义「画布」在知识管理中的角色：从�
 - 节点类型：文档、媒体（image / audio / video）、自由文本、组、AI（预留槽位）。每节点默认 1 入 1 出端口，只允许 out→in，组不参与连线。
 - 数据流执行（边 `flow` 字段）与 AI 节点渲染为已预留、当前不实现。
 - 规模按中库（500–5000 篇）设计，架构为大库预留增量索引与虚拟化余量。
-- 当前版本 1.6.1；bundle identifier 沿用 `app.ember.desktop`。
+- 当前版本 1.7.0；bundle identifier 沿用 `app.ember.desktop`。
 - 未决：AI 节点从预留槽位进入可用渲染的时机；画布数据流执行的落地时机。
 
 ## Brand Commitments
