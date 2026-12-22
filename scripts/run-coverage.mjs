@@ -55,17 +55,18 @@ writeFileSync(logPath, `${stdout}\n${stderr}`, 'utf8');
 
 const status = result.status;
 const failed = status !== 0 || result.signal !== null;
-if (!failed) process.exit(0);
-
-// 失败时把结论与输出末尾转成 GitHub Actions 注解：CI 日志匿名不可读时，
-// 注解仍可通过 /commits/{sha}/check-runs/{id}/annotations 读到，便于定位。
-const reason = result.signal
-  ? `覆盖率运行被信号 ${result.signal} 终止（通常是超时或内存不足，而非阈值未达标）`
-  : `覆盖率门禁失败（exit ${status}）`;
-process.stdout.write(`::error::${escapeCommand(reason)}\n`);
-const tail = `${stdout}\n${stderr}`.trimEnd().split('\n').slice(-40);
-for (const line of tail) {
-  if (line.trim() === '') continue;
-  process.stdout.write(`::error::${escapeCommand(line.slice(0, 400))}\n`);
+if (failed) {
+  // 失败时把结论与输出末尾转成 GitHub Actions 注解：CI 日志匿名不可读时，
+  // 注解仍可通过 /commits/{sha}/check-runs/{id}/annotations 读到，便于定位。
+  const reason = result.signal
+    ? `覆盖率运行被信号 ${result.signal} 终止（通常是超时或内存不足，而非阈值未达标）`
+    : `覆盖率门禁失败（exit ${status}）`;
+  process.stdout.write(`::error::${escapeCommand(reason)}\n`);
+  const tail = `${stdout}\n${stderr}`.trimEnd().split('\n').slice(-40);
+  for (const line of tail) {
+    if (line.trim() === '') continue;
+    process.stdout.write(`::error::${escapeCommand(line.slice(0, 400))}\n`);
+  }
+  // 用 exitCode 而不是 process.exit()，避免 stdout 管道缓冲未刷新时注解被截断丢失。
+  process.exitCode = typeof status === 'number' && status !== 0 ? status : 1;
 }
-process.exit(status ?? 1);
