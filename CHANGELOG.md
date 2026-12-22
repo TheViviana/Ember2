@@ -11,6 +11,7 @@
 
 - 新增 Playwright 浏览器回归（`pnpm test:e2e`，`tests/e2e/`）：画布拖拽节点生成、编辑器输入写回与自动保存三态及冲突裁决（保留本地 / 重新加载）、PDF 阅读器渲染与选区标注；CI 新增 Ubuntu `e2e` job
 - 覆盖率门禁由软门槛转为硬门槛：`pnpm test:coverage` 经 `scripts/run-coverage.mjs` 校验行/分支/函数下限（`@playwright/test@1.66.1`，引入理由：浏览器 e2e 回归）
+- 覆盖率硬门槛改在 Ubuntu `e2e` job 上度量（`check` job 的 macOS/Windows 只保留 `pnpm check`）：阈值按 macOS/Linux 基线标定，Windows 的 V8 分支统计与无 POSIX 权限位分支会让同一份代码算出不同百分比，导致 `check (windows-latest)` 假红
 
 ## [1.6.1] - 2026-12-02
 
