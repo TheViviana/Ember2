@@ -114,6 +114,7 @@ Windows（CI）：[`release-windows.yml`](../.github/workflows/release-windows.y
   发布前仍需用上一版安装包在实机按 §2.4 第 3 步补跑。
 - 安装完成后不自动重启（未引入 process 插件）；面板提示用户手动退出重开。
 - macOS 本机无代码签名证书，更新包未公证（按 2026-12-23 决策不购买证书）。
+  `release-macos.yml` 在缺少 Apple 签名/公证 secrets 时自动跳过签名与公证，仍用 `TAURI_SIGNING_PRIVATE_KEY` 生成 `.app.tar.gz` / `.sig` 并上传到 Release；配置齐 secrets 后自动恢复签名与公证。
 - Windows 代码签名同样未启用（无证书）；CI 已有条件签名钩子，配置
   `WINDOWS_CERTIFICATE` / `WINDOWS_CERTIFICATE_PASSWORD` secret 后自动生效。
 
