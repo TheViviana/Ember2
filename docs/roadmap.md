@@ -7,7 +7,7 @@
 ## 当前状态（2026-12-22）
 
 - **版本**：1.6.1（tag `v1.6.1`，2026-12-02）
-- **质量基线**：CI `check` 在 macOS + Windows 上跑 `pnpm check`（typecheck / lint / 门禁 / build / verify:spatial / test / audit:deps / cargo fmt / check / clippy / test / audit）；`e2e` job 在 Ubuntu 跑 Playwright 回归；覆盖率已转为硬门槛。
+- **质量基线**：CI `check` 在 macOS + Windows 上跑 `pnpm check`（typecheck / lint / 门禁 / build / verify:spatial / test / audit:deps / cargo fmt / check / clippy / test / audit）；`e2e` job 在 Ubuntu 跑 Playwright 回归；覆盖率硬门槛在独立 `coverage` job（Ubuntu）度量，失败时脚本输出 `::error::` 注解便于匿名定位。
 - **已知未清零项（遗留）**：
   - Windows WebView2 实机验收尚未执行（1.5.0 已知限制；发 Windows 正式版前需在实机补跑）。
   - `roadmap-v1.5.md` 第 13 节列出的后续项仍有未做：ADR `0004-reading-and-annotation`、`0005-version-1.5` 未写；1.4.0 已知限制行仍写「计划 1.4.1」（历史 CHANGELOG 不再追改）。

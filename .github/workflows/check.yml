@@ -59,11 +59,6 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: pnpm test:e2e（画布拖拽 / 编辑器保存与冲突 / PDF 阅读器）
         run: pnpm test:e2e
-      # 覆盖率硬门槛：阈值见 scripts/run-coverage.mjs，低于阈值直接失败。
-      # 只在 ubuntu 上度量：阈值由 macOS/Linux 基线标定，Windows 的 V8 分支统计
-      # 与平台分支代码（无 POSIX 权限位等）会让同一份代码算出不同百分比。
-      - name: Coverage (hard)
-        run: pnpm test:coverage
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -73,3 +68,24 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # 覆盖率硬门槛：阈值见 scripts/run-coverage.mjs，低于阈值直接失败。
+  # 单独成 job：与 e2e 并行，且不被浏览器安装/用例耗时挤在同一份 30 分钟预算里；
+  # 失败时脚本会把结论写成 ::error:: 注解，匿名也能通过 check-runs API 读到。
+  # 只在 ubuntu 上度量：阈值由 macOS/Linux 基线标定，Windows 的 V8 分支统计
+  # 与平台分支代码（无 POSIX 权限位等）会让同一份代码算出不同百分比。
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: pnpm test:coverage（硬门槛）
+        run: pnpm test:coverage

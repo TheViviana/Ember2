@@ -28,6 +28,30 @@ const args = [
   'tests/**/*.test.ts',
 ];
 
-const result = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
+const escapeCommand = (text) =>
+  text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+
+const result = spawnSync(process.execPath, args, { cwd: root, stdio: 'pipe', encoding: 'utf8' });
 if (result.error) throw result.error;
-process.exit(result.status ?? 1);
+
+const stdout = result.stdout ?? '';
+const stderr = result.stderr ?? '';
+process.stdout.write(stdout);
+process.stderr.write(stderr);
+
+const status = result.status;
+const failed = status !== 0 || result.signal !== null;
+if (!failed) process.exit(0);
+
+// 失败时把结论与输出末尾转成 GitHub Actions 注解：CI 日志匿名不可读时，
+// 注解仍可通过 /commits/{sha}/check-runs/{id}/annotations 读到，便于定位。
+const reason = result.signal
+  ? `覆盖率运行被信号 ${result.signal} 终止（通常是超时或内存不足，而非阈值未达标）`
+  : `覆盖率门禁失败（exit ${status}）`;
+process.stdout.write(`::error::${escapeCommand(reason)}\n`);
+const tail = `${stdout}\n${stderr}`.trimEnd().split('\n').slice(-40);
+for (const line of tail) {
+  if (line.trim() === '') continue;
+  process.stdout.write(`::error::${escapeCommand(line.slice(0, 400))}\n`);
+}
+process.exit(status ?? 1);
