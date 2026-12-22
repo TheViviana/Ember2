@@ -695,7 +695,7 @@ pnpm run check:rust   # fmt + check + clippy -D warnings + test + audit
 - 不做后台常驻任务与调度器。
 - 不做向量库、语义搜索、RAG。
 - 不让 AI 静默写入用户已有内容的文档。
-- 不为内部重构成因单独发版（遵守 [release.md](../../../.trae/rules/release.md)）。
+- 不为内部重构成因单独发版（遵守本机发版规则 `.trae/rules/release.md`；该目录不入库，不写成链接）。
 
 ---
 
