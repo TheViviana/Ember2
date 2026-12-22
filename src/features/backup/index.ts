@@ -4,3 +4,19 @@
  */
 export { BackupSettingsBody } from './BackupPanel.tsx';
 export type { BackupPanelEffects, BackupSettingsBodyProps } from './BackupPanel.tsx';
+export { RestoreSection } from './RestoreSection.tsx';
+export type { RestoreEffects, RestoreSectionProps } from './RestoreSection.tsx';
+export {
+  INITIAL_RESTORE_STATE,
+  canConfirmRestore,
+  describeRestoreReport,
+  isRestoreBusy,
+  restoreReducer,
+} from './restore-flow.ts';
+export type {
+  RestoreAction,
+  RestoreError,
+  RestorePhase,
+  RestoreState,
+  RestoreStatus,
+} from './restore-flow.ts';

@@ -1,0 +1,23 @@
+{
+  "docs": 3,
+  "indexIssues": [
+    {
+      "detail": "磁盘存在但索引缺失",
+      "kind": "doc-missing",
+      "path": "documents/note.md"
+    }
+  ],
+  "media": 2,
+  "missingAttachments": [
+    {
+      "docPath": "documents/note.md",
+      "target": "media/ab/cd.png"
+    }
+  ],
+  "orphanMedia": [
+    {
+      "bytes": 24,
+      "path": "media/ab/cd.png"
+    }
+  ]
+}

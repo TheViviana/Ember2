@@ -179,3 +179,84 @@
 .themeLabel {
   padding-left: 2px;
 }
+
+/* 强调色色卡：横向五档，色点用 tokens.css 里的只读取样值，
+ * 保证未选中的档位也能显示自身颜色（当前档的 --ref-*-accent 只对当前档生效）。 */
+.accentGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.accentSwatch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--ember-border-input);
+  border-radius: var(--radius-md);
+  background: var(--ember-bg-input);
+  color: var(--ember-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.accentSwatch:hover {
+  background: var(--ember-bg-hover);
+  color: var(--ember-text-primary);
+}
+
+.accentSwatch:active {
+  background: var(--ember-bg-pressed);
+}
+
+.accentSwatch:focus-visible {
+  outline-offset: 1px;
+}
+
+.accentSwatchActive {
+  border-color: var(--ember-primary);
+  background: var(--ember-bg-elevated);
+  color: var(--ember-text-primary);
+}
+
+.accentDot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 var(--ember-hairline) var(--ember-border-strong);
+}
+
+.accentSwatch[data-tier='orange'] .accentDot {
+  background: var(--ember-accent-sample-orange);
+}
+
+.accentSwatch[data-tier='blue'] .accentDot {
+  background: var(--ember-accent-sample-blue);
+}
+
+.accentSwatch[data-tier='teal'] .accentDot {
+  background: var(--ember-accent-sample-teal);
+}
+
+.accentSwatch[data-tier='green'] .accentDot {
+  background: var(--ember-accent-sample-green);
+}
+
+.accentSwatch[data-tier='pink'] .accentDot {
+  background: var(--ember-accent-sample-pink);
+}
+
+.accentLabel {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

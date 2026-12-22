@@ -59,7 +59,7 @@
   margin-top: var(--space-lg);
 }
 
-.panel button {
+.body button {
   min-height: var(--control-height);
   padding: var(--space-sm) var(--space-md);
   color: var(--ember-text-secondary);
@@ -72,45 +72,45 @@
   cursor: pointer;
 }
 
-.panel button:hover:not(:disabled) {
+.body button:hover:not(:disabled) {
   color: var(--ember-text-primary);
   background: var(--ember-bg-hover);
   border-color: var(--ember-border-strong);
 }
 
-.panel button:active:not(:disabled) {
+.body button:active:not(:disabled) {
   background: var(--ember-bg-pressed);
 }
 
-.panel button:focus-visible {
+.body button:focus-visible {
   outline: var(--focus-ring-width) solid var(--ember-border-focus);
   outline-offset: var(--focus-ring-gap);
 }
 
-.panel button:disabled {
+.body button:disabled {
   color: var(--ember-text-muted);
   cursor: default;
 }
 
-.panel button.primary {
+.body button.primary {
   color: var(--ember-text-on-accent);
   background: var(--ember-primary);
   border-color: var(--ember-primary);
   box-shadow: none;
 }
 
-.panel button.primary:hover:not(:disabled) {
+.body button.primary:hover:not(:disabled) {
   color: var(--ember-text-on-accent);
   background: var(--ember-primary-hover);
   border-color: var(--ember-primary-hover);
 }
 
-.panel button.primary:active:not(:disabled) {
+.body button.primary:active:not(:disabled) {
   background: var(--ember-primary-pressed);
   border-color: var(--ember-primary-pressed);
 }
 
-.panel button.primary:disabled {
+.body button.primary:disabled {
   color: var(--ember-text-muted);
   background: var(--ember-bg-pressed);
   border-color: var(--ember-border);
@@ -118,10 +118,16 @@
 
 .durationForm {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  /* 四个数字字段等宽一行；「应用时长」单独占下一行左对齐，避免按钮挤窄长休字段。 */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: end;
   gap: var(--space-sm);
   margin-top: var(--space-lg);
+}
+
+.durationForm > button {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .durationForm label {
@@ -149,11 +155,11 @@
   opacity: 1;
 }
 
-.panel input:hover:not(:disabled) {
+.body input:hover:not(:disabled) {
   border-color: var(--ember-border-strong);
 }
 
-.panel input:focus-visible {
+.body input:focus-visible {
   outline: none;
   border-color: var(--ember-border-focus);
   box-shadow: 0 0 0 var(--focus-ring-width) var(--ember-border-focus);
@@ -195,3 +201,18 @@
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
 }
+
+/* ── 白噪音场景（AUDIO_SCENES） ── */
+.sceneRow { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.sceneRow button { min-height: var(--control-height); padding: 4px 10px; color: var(--ember-text-secondary); background: var(--ember-control-bg); border: 1px solid var(--ember-border); border-radius: var(--radius-sm); font-family: var(--font-body); font-size: var(--text-xs); cursor: pointer; }
+.sceneRow button:hover:not(:disabled) { color: var(--ember-text-primary); background: var(--ember-bg-hover); border-color: var(--ember-border-strong); }
+.sceneRow button:active:not(:disabled) { background: var(--ember-bg-pressed); }
+.sceneRow button:focus-visible { outline: var(--focus-ring-width) solid var(--ember-border-focus); outline-offset: var(--focus-ring-gap); }
+.sceneRow .sceneActive { color: var(--ember-text-on-accent); background: var(--ember-primary); border-color: var(--ember-primary); }
+.sceneRow .sceneActive:hover:not(:disabled) { color: var(--ember-text-on-accent); background: var(--ember-primary-hover); border-color: var(--ember-primary-hover); }
+
+/* ── 今日回顾 ── */
+.reviewGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); margin: 0; }
+.reviewGrid div { min-width: 0; padding: var(--space-sm); border: 1px solid var(--ember-border-subtle); border-radius: var(--radius-sm); background: var(--ember-bg-input); }
+.reviewGrid dt { color: var(--ember-text-secondary); font-family: var(--font-body); font-size: var(--text-2xs); }
+.reviewGrid dd { margin: var(--space-2xs) 0 0; color: var(--ember-text-primary); font-family: var(--font-body); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }

@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type {
+  BackupRestoreReportDto,
   ConflictCopyDto,
   DirEntryDto,
   FileChangedDto,
@@ -31,8 +32,12 @@ import type {
   ScanMetaDto,
   ScanPageDto,
   StatDto,
+  HealthFileDto,
+  IndexIssueDto,
+  MissingAttachmentDto,
   TrashResultDto,
   VaultConstantsDto,
+  VaultHealthReportDto,
   VaultIdentityDto,
   WatchErrorPayload,
   WebFetchDto,
@@ -234,6 +239,40 @@ const samples = {
     dim: 512,
     modelAvailable: true,
   } satisfies RecallEngineDto,
+  BackupRestoreReportDto: {
+    path: '/Users/zero/EmberVault',
+    snapshotPath: '/Users/zero/EmberVault-restore-snapshot-1763000000000',
+    backupCreatedAt: '2026-11-30T00:00:00Z',
+    files: 12,
+    added: 2,
+    overwritten: 10,
+    bytes: 4096,
+    createdAt: '2026-12-23T00:00:00Z',
+  } satisfies BackupRestoreReportDto,
+  HealthFileDto: {
+    path: 'media/ab/cd.png',
+    bytes: 24,
+  } satisfies HealthFileDto,
+  MissingAttachmentDto: {
+    docPath: 'documents/note.md',
+    target: 'media/ab/cd.png',
+  } satisfies MissingAttachmentDto,
+  IndexIssueDto: {
+    path: 'documents/note.md',
+    kind: 'doc-missing',
+    detail: '磁盘存在但索引缺失',
+  } satisfies IndexIssueDto,
+  VaultHealthReportDto: {
+    docs: 3,
+    media: 2,
+    orphanMedia: [{ path: 'media/ab/cd.png', bytes: 24 }],
+    missingAttachments: [{ docPath: 'documents/note.md', target: 'media/ab/cd.png' }],
+    indexIssues: [{
+      path: 'documents/note.md',
+      kind: 'doc-missing',
+      detail: '磁盘存在但索引缺失',
+    }],
+  } satisfies VaultHealthReportDto,
 };
 
 void test('Rust 快照与 TS 类型样本逐字段一致', () => {
@@ -245,7 +284,7 @@ void test('Rust 快照与 TS 类型样本逐字段一致', () => {
 
 const COVERED = new Set(Object.keys(samples));
 
-/** 当前未覆盖的 `*Dto` struct 数量（53 个 struct - 已覆盖 22 个 = 31）；只允许下调。 */
+/** 当前未覆盖的 `*Dto` struct 数量（58 个 struct - 已覆盖 27 个 = 31）；只允许下调。 */
 const UNCOVERED_BASELINE = 31;
 
 function rustFiles(dir: string): string[] {

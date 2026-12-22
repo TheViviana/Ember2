@@ -9,6 +9,7 @@ import {
   type WorkbenchTrashCleanupError,
   type WorkbenchTrashEntry,
 } from './health-flow.ts';
+import { VaultHealthSection } from './VaultHealthSection.tsx';
 import styles from './health.module.css';
 import shared from '../settings/settings-shared.module.css';
 
@@ -109,6 +110,8 @@ export function HealthSettingsBody({ effects, confirmCleanup }: HealthSettingsBo
 
   return (
     <div className={styles.body} aria-label="健康检查" aria-busy={busy !== null}>
+          <VaultHealthSection effects={effects} />
+
           <div className={styles.toolbar}>
             <p className={styles.summary} aria-live="polite">
               Workbench 回收站：{summary.count} 项，共 {formatTrashBytes(summary.totalBytes)}

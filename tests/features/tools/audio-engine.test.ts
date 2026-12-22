@@ -132,7 +132,7 @@ void test('用户手势 start 前不创建 AudioContext，start 内 resume 并�
   assert.ok(gain !== undefined);
   assert.equal(source.loop, true);
   assert.equal(source.startCalls, 1);
-  assert.equal(source.buffer?.length, 20);
+  assert.equal(source.buffer?.length, 40, '4 秒循环缓冲（10Hz × 4s）');
   assert.deepEqual(source.connections, [gain]);
   assert.deepEqual(gain.connections, [context.destination]);
   assert.equal(gain.gain.value, 0.5);

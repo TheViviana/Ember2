@@ -141,6 +141,7 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 | `backup_destination` | `{ destination }`（存放备份的目录） | `BackupDestinationDto { path }` | `E_INVALID_ARG` |
 | `backup_export` | `{ destination }`（最终备份目录，必须不存在） | `BackupReportDto { path, files, bytes, createdAt }` | `E_INVALID_ARG` `E_DISK_FULL` `E_IO` |
 | `backup_inspect` | `{ destination }` | `BackupInspectDto { path, version, createdAt, sourceRoot, files, bytes }` | `E_NOT_FOUND` `E_INVALID_ARG` `E_PATH_ESCAPE` `E_IO` |
+| `backup_restore` | `{ destination }`（一次 `backup_export` 的产物目录） | `BackupRestoreReportDto { path, snapshotPath, backupCreatedAt, files, added, overwritten, bytes, createdAt }` | `E_INVALID_ARG` `E_NOT_FOUND` `E_PATH_ESCAPE` `E_READONLY` `E_DISK_FULL` `E_IO` |
 
 - `vault_write` 的 `expectedSha` 缺省或为 `null` 时保持原有无条件创建 / 覆盖语义；传入 SHA 时，Rust 在取得写许可后、原子写之前复核当前普通文件的 SHA，完全匹配才写入。传入空字符串 `""` 表示“期望目标不存在”：仅目标缺失时允许创建，目标已存在则拒绝。条件不匹配返回 `E_INVALID_ARG`，不得修改目标或登记 self-write；调用方不得自动重试，应重新 `vault_stat` 并重新裁决冲突。
 - `conflict_save`（P2-9）：只把「冲突发生那一刻的本地草稿」快照到 `.workbench/conflicts/<源目录镜像>/<stem>.conflict-<stamp>[-N].md`，不复制磁盘版本。`path` 经 `paths::resolve` 校验且仅接受 `.md`，`text` 上限同 `vault_write`（16 MiB），`stamp` 必须为 `YYYYMMDD-HHmmss-SSS`（本地时区）。`.workbench`、`conflicts` 与镜像目录逐级拒绝 symlink；写入为 create-only 原子写，重名依次追加 `-2`…`-100`，绝不覆盖既有文件。该命令不登记 self-write；`.workbench` 被扫描与监听跳过，副本不进入索引。副本失败不阻断冲突裁决，但横幅会降级为「请手动备份」，避免用户误以为已保存。副本不自动清理（后续考虑 TTL 或容量上限），且路径仅在当前冲突会话的横幅可见；重启后需手动从 `.workbench/conflicts/` 找回。
@@ -166,6 +167,11 @@ IPC 失败统一返回 `ErrorPayload { code, message }`：`code` 是稳定枚举
 - 备份遍历跳过隐藏项与顶层 `history/`、`trash/`，包含 `media/` 与全部文档；唯一例外是 `.workbench/reading/<64hex>.json`（M1）。`manifest.json` 记录 `version / createdAt / sourceRoot / files[{ path, bytes, sha256 }]`。
 - `backup_export` 先在目标同级 `.tmp_backup-*` 写全量文件，逐个流式复制（1 MiB 缓冲）并从落盘后的目标回读 sha256 复核，最后原子写 `manifest.json` 再回读校验，全部通过才 rename 成最终目录；任一步失败整目录清理，目标已存在一律 `E_INVALID_ARG`，绝不覆盖。
 - 导出只读源库，不持 `WriteGate`，不阻塞正常编辑；`backup_inspect` 逐文件核对大小与 sha256，不符返回 `E_IO`。
+- `backup_restore` 是**覆盖式恢复**，分三步且任一步失败都不写库：
+  1. **预检**（不落盘）：manifest 必须存在且 `version == 1`；每个条目先按 `.workbench/reading` / `.workbench/canvas` 精确例外解析（其余走 `paths::resolve` 的库内边界，越界 `E_PATH_ESCAPE`），源必须是普通文件、大小与 sha256 都要与 manifest 一致，不符 `E_INVALID_ARG`（不是 `E_IO`：手动恢复时用户要看到「备份坏了」而不是「磁盘坏了」）；
+  2. **恢复前快照**：用同一套导出逻辑把当前库整份写到库外同级目录 `<库名>-restore-snapshot-<timestamp>`，同名已存在则追加序号，绝不覆盖；快照失败整次恢复放弃；
+  3. **写入**：保持 `WriteGate` 写闸，逐文件临时文件 → 原子发布 → 回读 sha256 复核，再与 manifest 比对；写成功后按文件登记自写，监听线程不会当成外部修改。
+  恢复**只覆盖备份中存在的文件**，库内多出来的文件保持不动（不是整库替换），`added` / `overwritten` 分别计数返回。`E_READONLY` 来自写闸闩锁（ACL / 只读卷）。
 - `media_save` 的 `sourcePath` 来自拖放/文件选择器，不经过库内 `resolve`；Rust 只接受普通文件（symlink 拒绝），流式复制 + 内容寻址去重，`deduped: true` 表示命中已有文件且未产生新文件。
 - `media_save_bytes` 走同一条判型 / 去重 / 上限链路，只把来源换成内存中的 base64（粘贴截图、画布内生成图片）；非法 base64 返回 `E_INVALID_ARG`，成功语义与 `media_save` 完全一致。
 - `media_list` 同时返回类型分目录与旧版平铺 `media/*`；路径一律正斜杠。

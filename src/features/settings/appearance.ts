@@ -48,3 +48,52 @@ export function applyThemePreference(preference: ThemePreference): void {
   window.setTimeout(() => root.classList.remove('theme-transition'), 360);
   window.setTimeout(() => root.classList.remove('theme-sweep'), 700);
 }
+
+/* ---------- 强调色档位（tokens.css 五档，缺省火焰橙） ----------
+ * 键 'ember.accent' 与 public/theme-init.js 的首帧约定一致：boot 时读该键设 data-accent，
+ * 非法值回落 orange。此处只负责校验、读写与落到 documentElement。 */
+export type AccentTier = 'orange' | 'blue' | 'teal' | 'green' | 'pink';
+
+export const ACCENT_STORAGE_KEY = 'ember.accent';
+
+export const DEFAULT_ACCENT: AccentTier = 'orange';
+
+export const ACCENT_TIERS: readonly AccentTier[] = Object.freeze([
+  'orange',
+  'blue',
+  'teal',
+  'green',
+  'pink',
+] as const);
+
+/** 色卡文案：只描述色相，不承诺语义（强调色作用于主按钮、选中态与运行中连线）。 */
+export const ACCENT_LABELS: Readonly<Record<AccentTier, string>> = Object.freeze({
+  orange: '火焰橙',
+  blue: '琥珀蓝',
+  teal: '瓷青',
+  green: '苔绿',
+  pink: '梅粉',
+});
+
+/** 纯函数：任意存储值 → 合法档位；缺失或非法一律回落到缺省档。 */
+export function parseAccentTier(value: unknown): AccentTier {
+  return ACCENT_TIERS.find((tier) => tier === value) ?? DEFAULT_ACCENT;
+}
+
+export function readAccentTier(): AccentTier {
+  try {
+    return parseAccentTier(localStorage.getItem(ACCENT_STORAGE_KEY));
+  } catch {
+    /* localStorage 不可用：缺省档 */
+    return DEFAULT_ACCENT;
+  }
+}
+
+export function applyAccentTier(tier: AccentTier): void {
+  try {
+    localStorage.setItem(ACCENT_STORAGE_KEY, tier);
+  } catch {
+    /* 隐私模式等：仅本次会话生效 */
+  }
+  document.documentElement.dataset.accent = tier;
+}

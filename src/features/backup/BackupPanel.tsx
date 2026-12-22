@@ -20,6 +20,7 @@ import type {
   BackupDestinationDto,
   BackupInspectDto,
   BackupReportDto,
+  BackupRestoreReportDto,
 } from '../../types/ipc.ts';
 import { mapBackupErrorCode } from './backup-errors.ts';
 import { formatBytes, formatTime } from './backup-format.ts';
@@ -35,6 +36,7 @@ import {
   createBackupPanelState,
   type BackupPanelState,
 } from './backup-reducer.ts';
+import { RestoreSection } from './RestoreSection.tsx';
 import styles from './backup.module.css';
 
 // ─── Effects（AppShell 注入的 IPC 桥）──────────────────────────────
@@ -48,6 +50,8 @@ export interface BackupPanelEffects {
   exportBackup(destination: string): Promise<BackupReportDto>;
   /** 检查 `<父目录>/<backupName>` 子路径；须已存在且含 manifest.json，否则 E_NOT_FOUND。 */
   inspectBackup(destination: string): Promise<BackupInspectDto>;
+  /** 从备份恢复（覆盖式；Rust 侧先落恢复前快照）。 */
+  restoreBackup(source: string): Promise<BackupRestoreReportDto>;
 }
 
 // ─── Props ─────────────────────────────────────────────────────────
@@ -299,6 +303,9 @@ export function BackupSettingsBody({ effects }: BackupSettingsBodyProps) {
               检查 / 导出
             </button>
           </footer>
+
+          {/* ── 恢复（CR: backup_restore）── */}
+          <RestoreSection effects={effects} />
     </div>
   );
 }

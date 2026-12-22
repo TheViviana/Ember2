@@ -11,6 +11,12 @@
   margin-bottom: 14px;
 }
 
+/* 同一页里的第二块（从备份恢复）：与上面的导出区用一条弱分隔线断开，避免读成一段。 */
+.sectionDivider {
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--ember-border-subtle);
+}
+
 .sectionLabel {
   display: block;
   margin-bottom: 6px;

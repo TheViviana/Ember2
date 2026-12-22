@@ -7,6 +7,8 @@
  * C4：error 常驻等用户手动关闭；warning / info 自动过期，避免伪造的“已处理”承诺。
  */
 import { create } from 'zustand';
+import { levelOfTone } from '../events/event-log.ts';
+import { useEventStore } from './event-store.ts';
 
 export type NoticeTone = 'info' | 'warning' | 'error';
 
@@ -54,6 +56,13 @@ export const useNoticeStore = create<NoticeState>()((set) => ({
       }
     }
     set({ items: next });
+    // 提示条同时进事件日志（2026-12-23 事件中心）：关掉提示条后仍能在事件面板里查到。
+    useEventStore.getState().push({
+      title: message,
+      detail: '来自提示通道',
+      category: 'system',
+      level: levelOfTone(tone),
+    });
     if (tone !== 'error') {
       const timer = setTimeout(() => {
         autoDismissTimers.value.delete(id);

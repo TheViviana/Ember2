@@ -371,6 +371,28 @@
   outline-offset: 1px;
 }
 
+/* 事件面板未读角标：贴右上角，最小 15px，两位以上自动加宽。 */
+.eventBadge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: var(--z-raised);
+  display: grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 var(--space-2xs);
+  border-radius: var(--radius-full);
+  background: var(--ember-primary);
+  color: var(--ember-text-on-accent);
+  font-family: var(--font-body);
+  font-size: var(--text-2xs);
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
 /* 已开启的开关（AI / 知识库 / 设置）：火焰弱底 + 强调色，与设置里的开关同语义。
    模式胶囊两段也是 aria-pressed，但它们是「二选一」而非「开/关」，下面单独复位。 */
 .iconButton[aria-pressed='true'],

@@ -49,7 +49,9 @@ import { DocNewInput } from '../panels/DocNewInput';
 import type { SubmenuAnchorRect } from '../canvas/doc-submenu-model.ts';
 import { KEY_ZOOM_FACTOR } from '../canvas/engine';
 import type { CanvasDocumentStore } from '../canvas/engine';
-import { collapsePinnedLeftPanel, createEdgePanelController, type EdgePanelController } from './edge-panel-state';
+import { EventCard } from './EventCard.tsx';
+import { useEventStore } from '../stores/event-store.ts';
+import { countUnread } from '../events/event-log.ts';
 import { useCanvasStats } from './use-canvas-stats.ts';
 import { usePaletteTags } from './use-palette-tags.ts';
 import {
@@ -83,8 +85,9 @@ import { routeNativeDrop } from '../dnd/native-drop-router.ts';
 import { resolveFinderDocumentPath } from '../canvas/canvas-interactions.ts';
 import { insertAiAnswerToCanvas } from '../canvas/use-create-empty-article.ts';
 import { AiPanelHost, type AiPanelEffects } from '../../features/ai/AiPanelHost';
-import { aiApi, backupApi, docApi, historyApi, trashApi, vaultApi } from '../../data/app-api.ts';
+import { aiApi, docApi, historyApi, vaultApi } from '../../data/app-api.ts';
 import { rethrowIpc } from './ipc-rethrow.ts';
+import { createBackupEffects } from './backup-effects.ts';
 import { openDirectory, openMarkdownFiles } from '../../data/dialog.ts';
 import { onTrashSweep } from '../../data/ipc-events.ts';
 import { formatSweepNotice } from './trash-sweep-notice';
@@ -98,6 +101,7 @@ import {
 import { defaultImportTarget } from '../../features/import/import-runner.ts';
 import type { ReplaceRunnerEffects } from '../../features/replace/replace-runner.ts';
 import type { HealthPanelEffects } from '../../features/health/health-flow.ts';
+import { createHealthEffects } from './health-effects.ts';
 import type { HistoryPanelEffects } from '../../features/history/history-flow.ts';
 import { useTranslateStore } from '../translate/translate-store.ts';
 import { readDocumentId } from '../../core/document-source.ts';
@@ -398,10 +402,7 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
     yieldControl: () => new Promise<void>((resolve) => { setTimeout(resolve, 0); }),
   }), []);
 
-  const healthEffects = useMemo<HealthPanelEffects>(() => ({
-    list: async () => (await trashApi.list()).entries,
-    cleanup: (ids) => trashApi.cleanup(ids),
-  }), []);
+  const healthEffects = useMemo<HealthPanelEffects>(() => createHealthEffects(), []);
 
   const historyEffects = useMemo<HistoryPanelEffects>(() => ({
     list: (docId) => historyApi.list(docId),
@@ -557,35 +558,11 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
     },
   }), []);
 
-  // ─── Backup Panel effects：桥接 app-api → BackupPanelEffects ──
-  // CR-20261119-22 §3 D1：destination 语义三分——validate 收已存在父目录；
-  // export / inspect 收 <父目录>/<backupName> 子路径（export 须不存在，inspect 须存在）。
-  const backupEffects: BackupPanelEffects = useMemo(() => ({
-    async pickDirectory() {
-      return openDirectory();
-    },
-    async validateDestination(parentDir) {
-      try {
-        return await backupApi.destination(parentDir);
-      } catch (e) {
-        throw rethrowIpc(e);
-      }
-    },
-    async exportBackup(destination) {
-      try {
-        return await backupApi.export(destination);
-      } catch (e) {
-        throw rethrowIpc(e);
-      }
-    },
-    async inspectBackup(destination) {
-      try {
-        return await backupApi.inspect(destination);
-      } catch (e) {
-        throw rethrowIpc(e);
-      }
-    },
-  }), []);
+  // ─── Backup Panel effects：桥接 app-api → BackupPanelEffects（装配见 backup-effects.ts）──
+  const backupEffects: BackupPanelEffects = useMemo(
+    () => createBackupEffects({ pickDirectory: () => openDirectory() }),
+    [],
+  );
 
   // snapshot 构造（每次 palette 打开/执行时实时调用）
   const buildSnapshot = useCallback((): CommandContextSnapshot => {
@@ -611,25 +588,18 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
 
   // handleModeChange 提前引用（用 useCallback，appCommands 依赖它）
   const handleModeChangeRef = useRef<((next: WorkspaceMode) => void) | null>(null);
-  // 边缘面板控制器在下方创建；这里留引用，供模式切换时联动（切看板自动收起已钉住的左浮窗）。
-  const edgePanelsRef = useRef<EdgePanelController | null>(null);
   const handleModeChange = useCallback(
     (next: WorkspaceMode): void => {
       if (next === mode) return;
       if (next === 'canvas') {
         setMode('canvas');
-        edgePanelsRef.current?.resumeLeftFromBoard();
         return;
       }
       // 离开画布模式前 deactivate；失败留在画布模式。
       void (async () => {
         const controller = canvasRef.current;
         const ok = controller === null ? true : await controller.deactivate();
-        if (ok) {
-          setMode('docs');
-          const panels = edgePanelsRef.current;
-          if (panels !== null) collapsePinnedLeftPanel(panels);
-        }
+        if (ok) setMode('docs');
       })();
     },
     [mode, setMode],
@@ -830,16 +800,14 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
     [setActiveCanvasId, setMode],
   );
 
-  // 边缘面板控制器保留（模式切换仍要收起曾钉住的左浮窗），浮层本身已不挂载。
-  const edgePanels = useMemo(() => createEdgePanelController(), []);
-  edgePanelsRef.current = edgePanels;
   const surfaces = useSurfacesStore();
-  useEffect(
-    () => () => {
-      edgePanels.dispose();
-    },
-    [edgePanels],
-  );
+  // 事件中心：右栏小卡的展开态、未读角标与筛选全部来自 event-store。
+  const eventItems = useEventStore((state) => state.items);
+  const eventsOpen = useEventStore((state) => state.open);
+  const eventReadFilter = useEventStore((state) => state.readFilter);
+  const eventCategoryFilter = useEventStore((state) => state.categoryFilter);
+  const eventActions = useEventStore.getState();
+  const unreadEvents = countUnread(eventItems);
 
   const notices = (
     <ShellNotices
@@ -870,6 +838,9 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
         onToggleAi={handleToggleChat}
         knowledgeOpen={knowledgeOpen}
         onToggleKnowledge={handleToggleKnowledge}
+        eventsOpen={eventsOpen}
+        unreadEvents={unreadEvents}
+        onToggleEvents={eventActions.toggleCard}
       />
       <div className={styles.body}>
         <div className={styles.card}>
@@ -912,6 +883,20 @@ export function AppShell({ closeError, guardError }: AppShellProps) {
           onFitAll={() => canvasRef.current?.getEngine()?.fitAllNodes()}
         />
       </div>
+      {eventsOpen ? (
+        <EventCard
+          items={eventItems}
+          readFilter={eventReadFilter}
+          categoryFilter={eventCategoryFilter}
+          now={Date.now()}
+          onReadFilter={eventActions.setReadFilter}
+          onCategoryFilter={eventActions.setCategoryFilter}
+          onMarkRead={eventActions.markRead}
+          onMarkAllRead={eventActions.markAllRead}
+          onClear={eventActions.clear}
+          onClose={eventActions.closeCard}
+        />
+      ) : null}
       <WindowLayer
         notices={notices}
         closingIds={closingIds}

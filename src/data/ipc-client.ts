@@ -31,6 +31,7 @@ import type {
   BackupInspectDto,
   BackupInspectRequest,
   BackupReportDto,
+  BackupRestoreReportDto,
   CanvasEntryDto,
   CanvasReadRequest,
   CanvasWriteRequest,
@@ -80,6 +81,7 @@ import type {
   TrashResultDto,
   TranslateEvent,
   VaultConstantsDto,
+  VaultHealthReportDto,
   VaultIdentityDto,
   VaultImportRequest,
   VaultListRequest,
@@ -136,6 +138,7 @@ export interface IpcCommandMap {
   vault_scan: { args: undefined; result: ScanDocDto[] };
   vault_scan_page: { args: { cursor?: string | null; limit?: number | null }; result: ScanPageDto };
   vault_scan_meta: { args: undefined; result: ScanMetaDto[] };
+  vault_health_scan: { args: undefined; result: VaultHealthReportDto };
   vault_stat: { args: VaultStatRequest; result: StatDto };
   list_canvases: { args: undefined; result: CanvasEntryDto[] };
   canvas_read: { args: CanvasReadRequest; result: ReadCanvasDto };
@@ -165,6 +168,7 @@ export interface IpcCommandMap {
   backup_destination: { args: BackupDestinationRequest; result: BackupDestinationDto };
   backup_export: { args: BackupExportRequest; result: BackupReportDto };
   backup_inspect: { args: BackupInspectRequest; result: BackupInspectDto };
+  backup_restore: { args: BackupInspectRequest; result: BackupRestoreReportDto };
 
   history_list: { args: HistoryListRequest; result: HistoryVersionDto[] };
   history_read: { args: HistoryReadRequest; result: HistoryReadDto };

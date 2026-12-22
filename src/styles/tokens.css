@@ -439,6 +439,7 @@
   --sidebar-width: 250px;
   /* 主卡片内的目录列（proto .doclist 238px）；旧边缘面板仍用 --sidebar-width。 */
   --doc-column-width: 238px;
+  --event-card-width: 320px; /* 右栏事件小卡（proto --right-w 320） */
   --topbar-height: 44px; /* 保留 2026-11-23 裁定；proto 为 40，本轮不动壳高度 */
   --statusbar-height: 32px; /* 保留现状；proto 为 30，本轮不动壳高度 */
   --menu-width: 220px;
@@ -633,6 +634,16 @@
   --z-splash: 9000;
   --z-theme-sweep: 9500;
   --z-toast: 10000;
+}
+
+/* 强调色取样：设置页色卡要同时显示五个档位，而档位属性只让「当前档」生效，
+ * 故另给一组只读取样值（浅色侧 accent 原值）。组件不写裸色，只读这里的变量。 */
+:root {
+  --ember-accent-sample-orange: #a85108;
+  --ember-accent-sample-blue: #2f5fc4;
+  --ember-accent-sample-teal: #0f766e;
+  --ember-accent-sample-green: #287a42;
+  --ember-accent-sample-pink: #a93670;
 }
 
 /* ---------- 强调色档位（镜像 proto 的 5 档；缺省 = orange 火焰橙） ----------

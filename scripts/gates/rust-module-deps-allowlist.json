@@ -12,8 +12,10 @@
       "targets": [
         "vault::backup",
         "vault::canvas",
+        "vault::health",
         "vault::media",
         "vault::reading",
+        "vault::restore",
         "vault::trash",
         "vault::watch"
       ]

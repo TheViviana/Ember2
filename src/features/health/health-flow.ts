@@ -1,4 +1,44 @@
 import { formatUnknownError } from '../../core/errors.ts';
+import type { VaultHealthReportDto } from '../../types/ipc-health.ts';
+
+/** 三类问题的中文名与排查建议，UI 与测试共用同一份措辞。 */
+export const HEALTH_GROUPS = Object.freeze([
+  {
+    key: 'orphanMedia',
+    title: '孤立媒体',
+    hint: '没有任何文档、画布或阅读记录引用，可以手动清理以回收空间。',
+  },
+  {
+    key: 'missingAttachments',
+    title: '缺失附件',
+    hint: '文档里写着引用，但文件不在库里；通常是导入或手动删文件造成的断链。',
+  },
+  {
+    key: 'indexIssues',
+    title: '索引一致性',
+    hint: '磁盘与文档扫描口径对不上，或画布引用的文件已不存在。',
+  },
+] as const);
+
+export interface HealthSummary {
+  readonly total: number;
+  readonly orphanMedia: number;
+  readonly missingAttachments: number;
+  readonly indexIssues: number;
+}
+
+export function summarizeVaultHealth(report: VaultHealthReportDto): HealthSummary {
+  const orphanMedia = report.orphanMedia.length;
+  const missingAttachments = report.missingAttachments.length;
+  const indexIssues = report.indexIssues.length;
+  return {
+    total: orphanMedia + missingAttachments + indexIssues,
+    orphanMedia,
+    missingAttachments,
+    indexIssues,
+  };
+}
+
 
 export interface WorkbenchTrashEntry {
   readonly id: string;
@@ -21,6 +61,8 @@ export interface WorkbenchTrashCleanupResult {
 export interface HealthPanelEffects {
   list(): Promise<readonly WorkbenchTrashEntry[]>;
   cleanup(ids: readonly string[]): Promise<WorkbenchTrashCleanupResult>;
+  /** 全库体检（只读）：孤立媒体 / 缺失附件 / 索引一致性。 */
+  scan(): Promise<VaultHealthReportDto>;
 }
 
 export interface TrashSummary {

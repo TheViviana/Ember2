@@ -22,6 +22,8 @@ import type {
   BackupDestinationDto,
   BackupInspectDto,
   BackupReportDto,
+  BackupRestoreReportDto,
+  VaultHealthReportDto,
   DirEntryDto,
   HistoryDeleteDto,
   HistoryPurgeDto,
@@ -220,6 +222,13 @@ export const historyApi = Object.freeze({
   },
 });
 
+/** 库体检：只读跑一次孤立媒体 / 缺失附件 / 索引一致性检查。 */
+export const healthApi = Object.freeze({
+  scan(): Promise<VaultHealthReportDto> {
+    return ipcClient.invoke('vault_health_scan');
+  },
+});
+
 /** 备份：校验目标目录 / 导出 / 检查已有备份。 */
 export const backupApi = Object.freeze({
   destination(destination: string): Promise<BackupDestinationDto> {
@@ -230,6 +239,9 @@ export const backupApi = Object.freeze({
   },
   inspect(destination: string): Promise<BackupInspectDto> {
     return ipcClient.invoke('backup_inspect', { destination });
+  },
+  restore(destination: string): Promise<BackupRestoreReportDto> {
+    return ipcClient.invoke('backup_restore', { destination });
   },
 });
 

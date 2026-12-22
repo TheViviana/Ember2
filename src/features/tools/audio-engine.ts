@@ -2,9 +2,29 @@ import { formatUnknownError } from '../../core/errors.ts';
 
 export type AudioEngineStatus = 'idle' | 'starting' | 'running' | 'stopping' | 'error';
 
+/** 白噪音场景：按噪声「颜色」与慢速包络区分，全部由同一段环回缓冲合成。 */
+export type AudioScene = 'rain' | 'fire' | 'cafe' | 'waves';
+
+export const AUDIO_SCENES: readonly AudioScene[] = Object.freeze(['rain', 'fire', 'cafe', 'waves']);
+
+export const AUDIO_SCENE_LABELS: Readonly<Record<AudioScene, string>> = Object.freeze({
+  rain: '雨声',
+  fire: '篝火',
+  cafe: '咖啡馆',
+  waves: '海浪',
+});
+
+export const DEFAULT_AUDIO_SCENE: AudioScene = 'rain';
+
+export function parseAudioScene(value: unknown): AudioScene {
+  return AUDIO_SCENES.find((scene) => scene === value) ?? DEFAULT_AUDIO_SCENE;
+}
+
 export interface AudioEngineSnapshot {
   readonly status: AudioEngineStatus;
   readonly volume: number;
+  /** 当前场景；切换场景会重建噪声缓冲（播放中自动无缝换）。 */
+  readonly scene: AudioScene;
   readonly error: string | null;
 }
 
@@ -14,6 +34,7 @@ export type AudioEngineSubscriber = (snapshot: AudioEngineSnapshot) => void;
 export interface AudioEngineOptions {
   readonly contextFactory?: AudioContextFactory;
   readonly volume?: number;
+  readonly scene?: AudioScene;
 }
 
 export interface AudioEngineController {
@@ -22,10 +43,51 @@ export interface AudioEngineController {
   start(this: void): Promise<void>;
   stop(this: void): Promise<void>;
   setVolume(this: void, volume: number): void;
+  setScene(this: void, scene: AudioScene): void;
   dispose(this: void): Promise<void>;
 }
 
-const NOISE_SECONDS = 2;
+const NOISE_SECONDS = 4;
+
+/**
+ * 逐场景生成环回噪声：只做「听感上说得通」的最低成本合成，不引入音频素材依赖。
+ * - rain：白噪 + 高频偏置（细密感）；
+ * - fire：低频偏重的褐色噪声 + 随机爆裂短脉冲；
+ * - cafe：中频带通的浑浊噪声（人声底噪）；
+ * - waves：白噪叠 0.12Hz 慢速起伏（呼吸感）。
+ */
+function fillSamples(samples: Float32Array, sampleRate: number, scene: AudioScene): void {
+  let brown = 0;
+  const sweep = (2 * Math.PI * 0.12) / sampleRate;
+  for (let index = 0; index < samples.length; index += 1) {
+    const white = Math.random() * 2 - 1;
+    switch (scene) {
+      case 'rain': {
+        samples[index] = white * 0.55 + (Math.random() * 2 - 1) * 0.35;
+        break;
+      }
+      case 'fire': {
+        brown = (brown + 0.02 * white) / 1.02;
+        const crackle = Math.random() < 0.0006 ? (Math.random() * 2 - 1) * 2.2 : 0;
+        samples[index] = brown * 3.2 + white * 0.08 + crackle;
+        break;
+      }
+      case 'cafe': {
+        brown = (brown + 0.08 * white) / 1.08;
+        samples[index] = brown * 1.6 + white * 0.12;
+        break;
+      }
+      case 'waves':
+      default: {
+        const envelope = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(index * sweep));
+        samples[index] = white * envelope * 0.7;
+        break;
+      }
+    }
+    // 夹到 [-1, 1]：fire 的爆裂会越界。
+    samples[index] = Math.max(-1, Math.min(1, samples[index] ?? 0));
+  }
+}
 
 const createDefaultContext: AudioContextFactory = () => {
   if (typeof globalThis.AudioContext !== 'function') {
@@ -44,10 +106,12 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   const contextFactory = options.contextFactory ?? createDefaultContext;
   const initialVolume = options.volume ?? 0.35;
   validateVolume(initialVolume);
+  const initialScene = parseAudioScene(options.scene);
 
   let snapshot: AudioEngineSnapshot = {
     status: 'idle',
     volume: initialVolume,
+    scene: initialScene,
     error: null,
   };
   let context: AudioContext | null = null;
@@ -87,10 +151,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
         if (source === null) {
           const frameCount = Math.max(1, Math.floor(activeContext.sampleRate * NOISE_SECONDS));
           const buffer = activeContext.createBuffer(1, frameCount, activeContext.sampleRate);
-          const samples = buffer.getChannelData(0);
-          for (let index = 0; index < samples.length; index += 1) {
-            samples[index] = Math.random() * 2 - 1;
-          }
+          fillSamples(buffer.getChannelData(0), activeContext.sampleRate, snapshot.scene);
 
           const nextSource = activeContext.createBufferSource();
           const nextGain = activeContext.createGain();
@@ -180,6 +241,37 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     return operation;
   };
 
+  /** 换场景：缓冲内容变了，重建 source（播放中即无缝换台；未播放则只记偏好）。 */
+  const setScene = (scene: AudioScene): void => {
+    const next = parseAudioScene(scene);
+    if (next === snapshot.scene) return;
+    if (source !== null) {
+      const wasStarted = sourceStarted;
+      const previous = source;
+      const nextGain = gain;
+      source = null;
+      sourceStarted = false;
+      try {
+        if (wasStarted) previous.stop();
+      } catch {
+        /* 已停止的 source 再 stop 会抛，这里不影响已换台的结果 */
+      }
+      try { previous.disconnect(); } catch { /* 同上：断连失败不阻断换台 */ }
+      if (nextGain !== null) {
+        try { nextGain.disconnect(); } catch { /* 同上 */ }
+      }
+      gain = null;
+      // 换台后若仍在运行态，立刻用新场景重建；失败由 start() 统一落 error。
+      patch({ scene: next });
+      if (snapshot.status === 'running') {
+        patch({ status: 'idle' });
+        void start();
+      }
+      return;
+    }
+    patch({ scene: next });
+  };
+
   const setVolume = (volume: number): void => {
     validateVolume(volume);
     if (gain !== null) gain.gain.value = volume;
@@ -204,6 +296,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     start,
     stop,
     setVolume,
+    setScene,
     dispose,
   };
 }

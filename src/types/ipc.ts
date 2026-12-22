@@ -521,40 +521,7 @@ export interface TrashCleanupDto {
 }
 
 // --------------------------------------------------------------- §III backup
-
-export interface BackupDestinationDto {
-  path: string;
-}
-
-export interface BackupReportDto {
-  path: string;
-  files: number;
-  bytes: number;
-  /** ISO 8601 时间串（manifest.json 原样）。 */
-  createdAt: string;
-}
-
-export interface BackupInspectDto {
-  path: string;
-  version: number;
-  createdAt: string;
-  sourceRoot: string;
-  files: number;
-  bytes: number;
-}
-
-export interface BackupDestinationRequest {
-  destination: string;
-}
-
-export interface BackupExportRequest {
-  /** 最终备份目录，必须不存在（已存在返回 E_INVALID_ARG）。 */
-  destination: string;
-}
-
-export interface BackupInspectRequest {
-  destination: string;
-}
+export * from './ipc-backup.ts';
 
 // -------------------------------------------------------------- §III history
 
@@ -875,3 +842,6 @@ export interface SweepReportDto {
 
 /** `vault://watch-error` 负载与命令错误同形。 */
 export type WatchErrorPayload = ErrorPayload;
+
+// §III vault health（拆分为独立文件，`types/ipc-health.ts`）
+export * from './ipc-health.ts';

@@ -27,6 +27,7 @@ mod media_save_tests;
 mod reading;
 mod trash;
 
+mod health;
 pub use backup::*;
 pub use canvas::*;
 pub use conflict::*;
@@ -34,6 +35,7 @@ pub use doc::*;
 pub use doc_read::*;
 pub use doc_scan::*;
 pub use doc_write::*;
+pub use health::*;
 pub use history::*;
 pub use media::*;
 pub use reading::*;

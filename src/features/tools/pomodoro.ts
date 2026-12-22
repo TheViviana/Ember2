@@ -1,12 +1,17 @@
 export const DEFAULT_FOCUS_MINUTES = 25;
 export const DEFAULT_SHORT_BREAK_MINUTES = 5;
+export const DEFAULT_LONG_BREAK_MINUTES = 15;
+/** 每完成 N 轮专注进入一次长休（经典番茄工作法为 4 轮）。 */
+export const DEFAULT_ROUNDS_BEFORE_LONG_BREAK = 4;
+export const MIN_ROUNDS_BEFORE_LONG_BREAK = 2;
+export const MAX_ROUNDS_BEFORE_LONG_BREAK = 8;
 export const MIN_DURATION_MINUTES = 1;
 export const MAX_DURATION_MINUTES = 180;
 
 const MINUTE_MS = 60_000;
 const DISPLAY_TICK_MS = 250;
 
-export type PomodoroPhase = 'focus' | 'short-break';
+export type PomodoroPhase = 'focus' | 'short-break' | 'long-break';
 export type PomodoroStatus = 'idle' | 'running' | 'paused';
 
 export interface PomodoroSnapshot {
@@ -15,12 +20,17 @@ export interface PomodoroSnapshot {
   readonly remainingMs: number;
   readonly focusMinutes: number;
   readonly shortBreakMinutes: number;
+  readonly longBreakMinutes: number;
+  /** 每完成 N 轮专注进一次长休。 */
+  readonly roundsBeforeLongBreak: number;
   readonly completedRounds: number;
 }
 
 export interface PomodoroDurations {
   readonly focusMinutes?: number;
   readonly shortBreakMinutes?: number;
+  readonly longBreakMinutes?: number;
+  readonly roundsBeforeLongBreak?: number;
 }
 
 export interface PomodoroClock {
@@ -37,6 +47,8 @@ export interface PomodoroControllerOptions {
   readonly scheduler?: PomodoroScheduler;
   readonly focusMinutes?: number;
   readonly shortBreakMinutes?: number;
+  readonly longBreakMinutes?: number;
+  readonly roundsBeforeLongBreak?: number;
 }
 
 export type PomodoroSubscriber = (snapshot: PomodoroSnapshot) => void;
@@ -71,12 +83,42 @@ function validateMinutes(value: number, name: string): void {
   }
 }
 
+function validateRounds(value: number): void {
+  if (
+    !Number.isInteger(value)
+    || value < MIN_ROUNDS_BEFORE_LONG_BREAK
+    || value > MAX_ROUNDS_BEFORE_LONG_BREAK
+  ) {
+    throw new RangeError(
+      `长休间隔需为 ${MIN_ROUNDS_BEFORE_LONG_BREAK}–${MAX_ROUNDS_BEFORE_LONG_BREAK} 轮整数`,
+    );
+  }
+}
+
+/** 本轮结束后的下一阶段：专注 → 休息；休息（短/长）→ 专注。 */
+function nextPhaseAfterFocus(completedRounds: number, roundsBeforeLongBreak: number): PomodoroPhase {
+  return completedRounds > 0 && completedRounds % roundsBeforeLongBreak === 0
+    ? 'long-break'
+    : 'short-break';
+}
+
+function minutesForPhase(
+  phase: PomodoroPhase,
+  focusMinutes: number,
+  shortBreakMinutes: number,
+  longBreakMinutes: number,
+): number {
+  if (phase === 'focus') return focusMinutes;
+  return phase === 'long-break' ? longBreakMinutes : shortBreakMinutes;
+}
+
 function durationForPhase(
   phase: PomodoroPhase,
   focusMinutes: number,
   shortBreakMinutes: number,
+  longBreakMinutes: number,
 ): number {
-  return (phase === 'focus' ? focusMinutes : shortBreakMinutes) * MINUTE_MS;
+  return minutesForPhase(phase, focusMinutes, shortBreakMinutes, longBreakMinutes) * MINUTE_MS;
 }
 
 export function createPomodoroController(
@@ -86,8 +128,12 @@ export function createPomodoroController(
   const scheduler = options.scheduler ?? systemScheduler;
   const focusMinutes = options.focusMinutes ?? DEFAULT_FOCUS_MINUTES;
   const shortBreakMinutes = options.shortBreakMinutes ?? DEFAULT_SHORT_BREAK_MINUTES;
+  const longBreakMinutes = options.longBreakMinutes ?? DEFAULT_LONG_BREAK_MINUTES;
+  const roundsBeforeLongBreak = options.roundsBeforeLongBreak ?? DEFAULT_ROUNDS_BEFORE_LONG_BREAK;
   validateMinutes(focusMinutes, '专注时长');
   validateMinutes(shortBreakMinutes, '短休时长');
+  validateMinutes(longBreakMinutes, '长休时长');
+  validateRounds(roundsBeforeLongBreak);
 
   let snapshot: PomodoroSnapshot = {
     phase: 'focus',
@@ -95,6 +141,8 @@ export function createPomodoroController(
     remainingMs: focusMinutes * MINUTE_MS,
     focusMinutes,
     shortBreakMinutes,
+    longBreakMinutes,
+    roundsBeforeLongBreak,
     completedRounds: 0,
   };
   let deadlineMs: number | null = null;
@@ -137,9 +185,14 @@ export function createPomodoroController(
     while (now >= nextDeadline) {
       phaseChanged = true;
       if (phase === 'focus') {
-        phase = 'short-break';
         completedRounds += 1;
-        nextDeadline += snapshot.shortBreakMinutes * MINUTE_MS;
+        phase = nextPhaseAfterFocus(completedRounds, snapshot.roundsBeforeLongBreak);
+        nextDeadline += minutesForPhase(
+          phase,
+          snapshot.focusMinutes,
+          snapshot.shortBreakMinutes,
+          snapshot.longBreakMinutes,
+        ) * MINUTE_MS;
       } else {
         phase = 'focus';
         nextDeadline += snapshot.focusMinutes * MINUTE_MS;
@@ -189,6 +242,7 @@ export function createPomodoroController(
         snapshot.phase,
         snapshot.focusMinutes,
         snapshot.shortBreakMinutes,
+        snapshot.longBreakMinutes,
       ),
     });
   };
@@ -197,18 +251,28 @@ export function createPomodoroController(
     if (disposed) return;
     const nextFocus = durations.focusMinutes ?? snapshot.focusMinutes;
     const nextShortBreak = durations.shortBreakMinutes ?? snapshot.shortBreakMinutes;
+    const nextLongBreak = durations.longBreakMinutes ?? snapshot.longBreakMinutes;
+    const nextRounds = durations.roundsBeforeLongBreak ?? snapshot.roundsBeforeLongBreak;
     validateMinutes(nextFocus, '专注时长');
     validateMinutes(nextShortBreak, '短休时长');
-    if (nextFocus === snapshot.focusMinutes && nextShortBreak === snapshot.shortBreakMinutes) return;
+    validateMinutes(nextLongBreak, '长休时长');
+    validateRounds(nextRounds);
+    const unchanged = nextFocus === snapshot.focusMinutes
+      && nextShortBreak === snapshot.shortBreakMinutes
+      && nextLongBreak === snapshot.longBreakMinutes
+      && nextRounds === snapshot.roundsBeforeLongBreak;
+    if (unchanged) return;
 
     advance();
     const runningOrPaused = snapshot.status !== 'idle';
     patch({
       focusMinutes: nextFocus,
       shortBreakMinutes: nextShortBreak,
+      longBreakMinutes: nextLongBreak,
+      roundsBeforeLongBreak: nextRounds,
       remainingMs: runningOrPaused
         ? snapshot.remainingMs
-        : durationForPhase(snapshot.phase, nextFocus, nextShortBreak),
+        : durationForPhase(snapshot.phase, nextFocus, nextShortBreak, nextLongBreak),
     });
   };
 

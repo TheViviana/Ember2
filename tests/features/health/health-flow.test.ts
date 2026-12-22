@@ -3,8 +3,10 @@ import { test } from 'node:test';
 import {
   cleanupWorkbenchTrash,
   formatTrashBytes,
+  HEALTH_GROUPS,
   loadWorkbenchTrash,
   summarizeTrash,
+  summarizeVaultHealth,
   type HealthPanelEffects,
   type WorkbenchTrashEntry,
 } from '../../../src/features/health/health-flow.ts';
@@ -20,6 +22,9 @@ function effects(overrides: Partial<HealthPanelEffects> = {}): HealthPanelEffect
   return {
     list: () => Promise.resolve([]),
     cleanup: () => Promise.resolve({ removedIds: [], errors: [] }),
+    scan: () => Promise.resolve({
+      docs: 0, media: 0, orphanMedia: [], missingAttachments: [], indexIssues: [],
+    }),
     ...overrides,
   };
 }
@@ -120,4 +125,39 @@ void test('初始 list 错误不吞掉', async () => {
   }));
   assert.equal(result.status, 'error');
   if (result.status === 'error') assert.match(result.error, /list failed/);
+});
+
+void test('库体检汇总：三类问题之和，空报告为 0', () => {
+  const empty = { docs: 3, media: 2, orphanMedia: [], missingAttachments: [], indexIssues: [] };
+  assert.deepEqual(summarizeVaultHealth(empty), {
+    total: 0,
+    orphanMedia: 0,
+    missingAttachments: 0,
+    indexIssues: 0,
+  });
+
+  const dirty = {
+    docs: 3,
+    media: 2,
+    orphanMedia: [{ path: 'media/image/aa/x.png', bytes: 12 }],
+    missingAttachments: [{ docPath: 'a.md', target: 'media/image/bb/y.png' }],
+    indexIssues: [{ path: 'a.md', kind: 'canvas-ref', detail: '失效' }],
+  };
+  assert.deepEqual(summarizeVaultHealth(dirty), {
+    total: 3,
+    orphanMedia: 1,
+    missingAttachments: 1,
+    indexIssues: 1,
+  });
+});
+
+void test('体检分组的文案与 key 固定（UI 直接用）', () => {
+  assert.deepEqual(
+    HEALTH_GROUPS.map((group) => group.key),
+    ['orphanMedia', 'missingAttachments', 'indexIssues'],
+  );
+  for (const group of HEALTH_GROUPS) {
+    assert.ok(group.title.length > 0);
+    assert.ok(group.hint.length > 0);
+  }
 });

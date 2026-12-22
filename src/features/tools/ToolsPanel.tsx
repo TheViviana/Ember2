@@ -1,13 +1,29 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { AudioEngineController, AudioEngineStatus } from './audio-engine.ts';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  AUDIO_SCENES,
+  AUDIO_SCENE_LABELS,
+  parseAudioScene,
+  type AudioEngineController,
+  type AudioEngineStatus,
+  type AudioScene,
+} from './audio-engine.ts';
 import {
   MAX_DURATION_MINUTES,
+  MAX_ROUNDS_BEFORE_LONG_BREAK,
   MIN_DURATION_MINUTES,
+  MIN_ROUNDS_BEFORE_LONG_BREAK,
   type PomodoroController,
   type PomodoroPhase,
   type PomodoroStatus,
 } from './pomodoro.ts';
-import { writeAudioVolume, writePomodoroDurations } from './tool-preferences.ts';
+import {
+  addFocusRound,
+  addNoiseSeconds,
+  describeDailyReview,
+  readDailyReview,
+  writeDailyReview,
+} from './daily-review.ts';
+import { writeAudioScene, writeAudioVolume, writePomodoroDurations } from './tool-preferences.ts';
 import styles from './tools.module.css';
 
 export interface ToolsSettingsBodyProps {
@@ -18,6 +34,7 @@ export interface ToolsSettingsBodyProps {
 const phaseLabels: Record<PomodoroPhase, string> = {
   focus: '专注',
   'short-break': '短休',
+  'long-break': '长休',
 };
 
 const pomodoroStatusLabels: Record<PomodoroStatus, string> = {
@@ -41,6 +58,14 @@ function formatRemaining(remainingMs: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+function isRoundsDraftValid(value: string): boolean {
+  if (value.trim() === '') return false;
+  const rounds = Number(value);
+  return Number.isInteger(rounds)
+    && rounds >= MIN_ROUNDS_BEFORE_LONG_BREAK
+    && rounds <= MAX_ROUNDS_BEFORE_LONG_BREAK;
+}
+
 function isDurationDraftValid(value: string): boolean {
   if (value.trim() === '') return false;
   const minutes = Number(value);
@@ -54,6 +79,10 @@ export function ToolsSettingsBody({ pomodoro, audio }: ToolsSettingsBodyProps) {
   const audioSnapshot = useSyncExternalStore(audio.subscribe, audio.getSnapshot);
   const [focusDraft, setFocusDraft] = useState(String(pomodoroSnapshot.focusMinutes));
   const [shortBreakDraft, setShortBreakDraft] = useState(String(pomodoroSnapshot.shortBreakMinutes));
+  const [longBreakDraft, setLongBreakDraft] = useState(String(pomodoroSnapshot.longBreakMinutes));
+  const [roundsDraft, setRoundsDraft] = useState(String(pomodoroSnapshot.roundsBeforeLongBreak));
+  const [review, setReview] = useState(() => readDailyReview(new Date()));
+  const lastRoundsRef = useRef(pomodoroSnapshot.completedRounds);
 
   useEffect(() => {
     setFocusDraft(String(pomodoroSnapshot.focusMinutes));
@@ -63,8 +92,45 @@ export function ToolsSettingsBody({ pomodoro, audio }: ToolsSettingsBodyProps) {
     setShortBreakDraft(String(pomodoroSnapshot.shortBreakMinutes));
   }, [pomodoroSnapshot.shortBreakMinutes]);
 
+  useEffect(() => {
+    setLongBreakDraft(String(pomodoroSnapshot.longBreakMinutes));
+  }, [pomodoroSnapshot.longBreakMinutes]);
+
+  useEffect(() => {
+    setRoundsDraft(String(pomodoroSnapshot.roundsBeforeLongBreak));
+  }, [pomodoroSnapshot.roundsBeforeLongBreak]);
+
+  // 完成一轮专注即记一笔「今日回顾」；跨天时 readDailyReview 会自然归零。
+  useEffect(() => {
+    if (pomodoroSnapshot.completedRounds <= lastRoundsRef.current) {
+      lastRoundsRef.current = pomodoroSnapshot.completedRounds;
+      return;
+    }
+    const gained = pomodoroSnapshot.completedRounds - lastRoundsRef.current;
+    lastRoundsRef.current = pomodoroSnapshot.completedRounds;
+    let next = readDailyReview(new Date());
+    for (let index = 0; index < gained; index += 1) {
+      next = addFocusRound(next, pomodoroSnapshot.focusMinutes);
+    }
+    writeDailyReview(next);
+    setReview(next);
+  }, [pomodoroSnapshot.completedRounds, pomodoroSnapshot.focusMinutes]);
+
+  // 白噪音每满 30 秒记一次时长（1 秒粒度会让 localStorage 写入过密）。
+  useEffect(() => {
+    if (audioSnapshot.status !== 'running') return;
+    const timer = setInterval(() => {
+      const next = addNoiseSeconds(readDailyReview(new Date()), 30);
+      writeDailyReview(next);
+      setReview(next);
+    }, 30_000);
+    return () => { clearInterval(timer); };
+  }, [audioSnapshot.status]);
+
   const durationsValid = isDurationDraftValid(focusDraft)
-    && isDurationDraftValid(shortBreakDraft);
+    && isDurationDraftValid(shortBreakDraft)
+    && isDurationDraftValid(longBreakDraft)
+    && isRoundsDraftValid(roundsDraft);
 
   return (
     <div className={styles.body} data-tools-host="true">
@@ -79,6 +145,10 @@ export function ToolsSettingsBody({ pomodoro, audio }: ToolsSettingsBodyProps) {
             <div className={styles.timerMeta}>
               <span>{phaseLabels[pomodoroSnapshot.phase]}</span>
               <span>已完成 {pomodoroSnapshot.completedRounds} 轮</span>
+              <span>
+                距长休还差 {pomodoroSnapshot.roundsBeforeLongBreak
+                  - (pomodoroSnapshot.completedRounds % pomodoroSnapshot.roundsBeforeLongBreak)} 轮
+              </span>
             </div>
             <div className={styles.actions}>
               {pomodoroSnapshot.status === 'idle' ? (
@@ -101,6 +171,8 @@ export function ToolsSettingsBody({ pomodoro, audio }: ToolsSettingsBodyProps) {
                 const next = {
                   focusMinutes: Number(focusDraft),
                   shortBreakMinutes: Number(shortBreakDraft),
+                  longBreakMinutes: Number(longBreakDraft),
+                  roundsBeforeLongBreak: Number(roundsDraft),
                 };
                 pomodoro.setDurations(next);
                 writePomodoroDurations(next);
@@ -130,12 +202,38 @@ export function ToolsSettingsBody({ pomodoro, audio }: ToolsSettingsBodyProps) {
                   aria-label="短休时长（分钟）"
                 />
               </label>
-              <button type="submit" disabled={!durationsValid}>应用时长</button>
+              <label>
+                <span>长休（分钟）</span>
+                <input
+                  type="number"
+                  min={MIN_DURATION_MINUTES}
+                  max={MAX_DURATION_MINUTES}
+                  step="1"
+                  value={longBreakDraft}
+                  onChange={(event) => { setLongBreakDraft(event.target.value); }}
+                  aria-label="长休时长（分钟）"
+                />
+              </label>
+              <label>
+                <span>长休间隔（轮）</span>
+                <input
+                  type="number"
+                  min={MIN_ROUNDS_BEFORE_LONG_BREAK}
+                  max={MAX_ROUNDS_BEFORE_LONG_BREAK}
+                  step="1"
+                  value={roundsDraft}
+                  onChange={(event) => { setRoundsDraft(event.target.value); }}
+                  aria-label="长休间隔（轮）"
+                />
+              </label>
+              <button type="submit" className={styles.primary} disabled={!durationsValid}>
+                应用时长
+              </button>
             </form>
             <p className={styles.hint}>
               {durationsValid
                 ? '进行中的周期保持原时长，新时长用于后续未开始周期。'
-                : `时长需为 ${MIN_DURATION_MINUTES}–${MAX_DURATION_MINUTES} 分钟。`}
+                : `时长需为 ${MIN_DURATION_MINUTES}–${MAX_DURATION_MINUTES} 分钟，长休间隔需为 ${MIN_ROUNDS_BEFORE_LONG_BREAK}–${MAX_ROUNDS_BEFORE_LONG_BREAK} 轮。`}
             </p>
           </section>
 
@@ -143,6 +241,24 @@ export function ToolsSettingsBody({ pomodoro, audio }: ToolsSettingsBodyProps) {
             <div className={styles.sectionHeading}>
               <h3 id="tools-noise-title">白噪音</h3>
               <span>{audioStatusLabels[audioSnapshot.status]}</span>
+            </div>
+            <div className={styles.sceneRow} role="radiogroup" aria-label="白噪音场景">
+              {AUDIO_SCENES.map((scene) => (
+                <button
+                  key={scene}
+                  type="button"
+                  role="radio"
+                  aria-checked={audioSnapshot.scene === scene}
+                  className={audioSnapshot.scene === scene ? styles.sceneActive : undefined}
+                  onClick={() => {
+                    const next: AudioScene = parseAudioScene(scene);
+                    audio.setScene(next);
+                    writeAudioScene(next);
+                  }}
+                >
+                  {AUDIO_SCENE_LABELS[scene]}
+                </button>
+              ))}
             </div>
             <div className={styles.actions}>
               <button
@@ -182,6 +298,29 @@ export function ToolsSettingsBody({ pomodoro, audio }: ToolsSettingsBodyProps) {
             {audioSnapshot.error !== null ? (
               <p className={styles.error} role="alert">白噪音错误：{audioSnapshot.error}</p>
             ) : null}
+          </section>
+
+          <section className={styles.section} aria-labelledby="tools-review-title">
+            <div className={styles.sectionHeading}>
+              <h3 id="tools-review-title">今日回顾</h3>
+              <span>本地日期 {review.date}</span>
+            </div>
+            <p className={styles.hint}>{describeDailyReview(review)}</p>
+            <dl className={styles.reviewGrid}>
+              <div>
+                <dt>专注轮次</dt>
+                <dd>{review.focusRounds}</dd>
+              </div>
+              <div>
+                <dt>专注分钟</dt>
+                <dd>{review.focusMinutes}</dd>
+              </div>
+              <div>
+                <dt>白噪音</dt>
+                <dd>{Math.round(review.noiseSeconds / 60)} 分</dd>
+              </div>
+            </dl>
+            <p className={styles.hint}>按本地日期归档，跨天自动从零开始。</p>
           </section>
     </div>
   );

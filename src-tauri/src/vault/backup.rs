@@ -19,8 +19,8 @@ use crate::vault::identity;
 use crate::vault::paths;
 use crate::vault::reading;
 
-const MANIFEST_NAME: &str = "manifest.json";
-const MANIFEST_VERSION: u32 = 1;
+pub(crate) const MANIFEST_NAME: &str = "manifest.json";
+pub(crate) const MANIFEST_VERSION: u32 = 1;
 const TEMP_PREFIX: &str = ".tmp_backup";
 /// 顶层排除：history/ 与 trash/ 属于可重建的中间态，不参与备份。
 const SKIP_TOP_DIRS: [&str; 2] = ["history", "trash"];
@@ -30,19 +30,19 @@ static BACKUP_SEQ: AtomicU64 = AtomicU64::new(0);
 /// `manifest.json`（版本 1）：备份自身的事实源。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Manifest {
-    version: u32,
-    created_at: String,
-    source_root: String,
-    files: Vec<ManifestEntry>,
+pub(crate) struct Manifest {
+    pub(crate) version: u32,
+    pub(crate) created_at: String,
+    pub(crate) source_root: String,
+    pub(crate) files: Vec<ManifestEntry>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ManifestEntry {
-    path: String,
-    bytes: u64,
-    sha256: String,
+pub(crate) struct ManifestEntry {
+    pub(crate) path: String,
+    pub(crate) bytes: u64,
+    pub(crate) sha256: String,
 }
 
 #[derive(Debug, Clone)]
@@ -260,7 +260,7 @@ where
 }
 
 /// 默认复制实现：流式写 temp → 发布 → 从目标回读 sha256 复核。
-fn copy_file(source: &Path, target: &Path) -> VaultResult<(u64, String)> {
+pub(crate) fn copy_file(source: &Path, target: &Path) -> VaultResult<(u64, String)> {
     let staging = target
         .parent()
         .ok_or_else(|| VaultError::InvalidArg("备份目标缺少父目录".to_string()))?;
@@ -388,7 +388,7 @@ fn collect_reading(root: &Path, out: &mut Vec<(String, PathBuf, u64)>) -> VaultR
 
 /// 备份路径解析：普通文件继续走 `paths::resolve`（拒绝隐藏项），
 /// 只对 `.workbench/reading/<hash>.json` 开一个精确例外，并逐层拒绝 symlink。
-fn backup_path(base: &Path, rel: &str) -> VaultResult<PathBuf> {
+pub(crate) fn backup_path(base: &Path, rel: &str) -> VaultResult<PathBuf> {
     let Some(name) = rel.strip_prefix(".workbench/canvas/") else {
         let Some(name) = rel.strip_prefix(".workbench/reading/") else {
             return paths::resolve(base, rel);
@@ -478,7 +478,7 @@ fn walk(
     Ok(())
 }
 
-fn is_inside(root: &Path, candidate: &Path) -> bool {
+pub(crate) fn is_inside(root: &Path, candidate: &Path) -> bool {
     normalize(candidate).starts_with(normalize(root))
 }
 

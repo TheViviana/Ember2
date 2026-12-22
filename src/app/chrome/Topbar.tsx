@@ -3,7 +3,7 @@
  *
  *   左：品牌标记（火焰）+ 「Ember 笔记」+ 面包屑 · 库名
  *   中：我的知识库（篇数）｜ 画布 / 知识看板胶囊开关 ｜ 当前画布选择器
- *   右：搜索条（⌘K）→ AI → 知识库抽屉 → 使用说明 → 连接状态 → 设置
+ *   右：搜索条（⌘K）→ AI → 知识库抽屉 → 事件面板（未读角标）→ 使用说明 → 连接状态 → 设置
  *
  * 交通灯=系统原生（tauri.conf titleBarStyle:'Overlay' + hiddenTitle，悬浮于顶栏之上，
  * 关闭经 close-guard 的 onCloseRequested 两阶段拦截）；左侧让出 72px 给三灯。
@@ -47,6 +47,11 @@ export interface TopbarProps {
   /** 底部知识库抽屉是否打开。 */
   readonly knowledgeOpen?: boolean;
   readonly onToggleKnowledge?: () => void;
+  /** 右栏事件小卡是否展开（2026-12-23 事件中心）。 */
+  readonly eventsOpen?: boolean;
+  /** 未读事件数；0 时不显示角标。 */
+  readonly unreadEvents?: number;
+  readonly onToggleEvents?: () => void;
 }
 
 /* 棋子线稿只给 4 个核心功能：车=画布、象=看板、后=搜索、王=设置。
@@ -94,6 +99,13 @@ const SPARKLES_ICON = (
   <Icon size={16}>
     <path d="M12 4.2 13.3 8l3.8 1.3-3.8 1.3L12 14.4l-1.3-3.8L6.9 9.3l3.8-1.3L12 4.2Z" />
     <path d="M17.6 14.4l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7.7-1.9Z" />
+  </Icon>
+);
+
+const BELL_ICON = (
+  <Icon size={16}>
+    <path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 2.2.7 3.5 1.5 4.3H5c.8-.8 1.5-2.1 1.5-4.3Z" />
+    <path d="M10 17a2 2 0 0 0 4 0" />
   </Icon>
 );
 
@@ -152,6 +164,9 @@ export function Topbar({
   onToggleAi,
   knowledgeOpen = false,
   onToggleKnowledge,
+  eventsOpen = false,
+  unreadEvents = 0,
+  onToggleEvents,
 }: TopbarProps) {
   const readonly = useCoreSessionStore((state) => state.identity?.readonly ?? false);
   const coreStatus = useCoreSessionStore((state) => state.status);
@@ -257,6 +272,23 @@ export function Topbar({
           >
             {BOOK_ICON}
             <Tip label="知识库抽屉" />
+          </button>
+        ) : null}
+        {onToggleEvents ? (
+          <button
+            type="button"
+            className={`${styles.iconButton} ${eventsOpen ? styles.iconButtonActive : ''}`}
+            aria-label={unreadEvents > 0 ? `事件面板（${unreadEvents} 条未读）` : '事件面板'}
+            aria-pressed={eventsOpen}
+            onClick={onToggleEvents}
+          >
+            {BELL_ICON}
+            {unreadEvents > 0 ? (
+              <span className={styles.eventBadge} aria-hidden="true">
+                {unreadEvents > 9 ? '9+' : unreadEvents}
+              </span>
+            ) : null}
+            <Tip label="事件面板" />
           </button>
         ) : null}
         {onOpenHelp ? (

@@ -13,10 +13,14 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use ember_lib::ipc::backup::BackupRestoreReportDto;
 use ember_lib::ipc::conflict::ConflictCopyDto;
 use ember_lib::ipc::doc::{
     DirEntryDto, EntryKindDto, ReadDocDto, ScanDocDto, ScanMetaDto, ScanPageDto, StatDto,
     WriteDocDto,
+};
+use ember_lib::ipc::health::{
+    HealthFileDto, IndexIssueDto, MissingAttachmentDto, VaultHealthReportDto,
 };
 use ember_lib::ipc::ocr::OcrLineDto;
 use ember_lib::ipc::reading::{ReadingReadDto, ReadingSummaryDto, ReadingWriteDto};
@@ -413,6 +417,81 @@ fn recall_engine_dto() {
             engine: "bge-zh".to_string(),
             dim: 512,
             model_available: true,
+        },
+    );
+}
+
+#[test]
+fn backup_restore_report_dto() {
+    snapshot(
+        "BackupRestoreReportDto",
+        BackupRestoreReportDto {
+            path: "/Users/zero/EmberVault".to_string(),
+            snapshot_path: "/Users/zero/EmberVault-restore-snapshot-1763000000000".to_string(),
+            backup_created_at: "2026-11-30T00:00:00Z".to_string(),
+            files: 12,
+            added: 2,
+            overwritten: 10,
+            bytes: 4096,
+            created_at: "2026-12-23T00:00:00Z".to_string(),
+        },
+    );
+}
+
+#[test]
+fn health_file_dto() {
+    snapshot(
+        "HealthFileDto",
+        HealthFileDto {
+            path: "media/ab/cd.png".to_string(),
+            bytes: 24,
+        },
+    );
+}
+
+#[test]
+fn missing_attachment_dto() {
+    snapshot(
+        "MissingAttachmentDto",
+        MissingAttachmentDto {
+            doc_path: "documents/note.md".to_string(),
+            target: "media/ab/cd.png".to_string(),
+        },
+    );
+}
+
+#[test]
+fn index_issue_dto() {
+    snapshot(
+        "IndexIssueDto",
+        IndexIssueDto {
+            path: "documents/note.md".to_string(),
+            kind: "doc-missing".to_string(),
+            detail: "磁盘存在但索引缺失".to_string(),
+        },
+    );
+}
+
+#[test]
+fn vault_health_report_dto() {
+    snapshot(
+        "VaultHealthReportDto",
+        VaultHealthReportDto {
+            docs: 3,
+            media: 2,
+            orphan_media: vec![HealthFileDto {
+                path: "media/ab/cd.png".to_string(),
+                bytes: 24,
+            }],
+            missing_attachments: vec![MissingAttachmentDto {
+                doc_path: "documents/note.md".to_string(),
+                target: "media/ab/cd.png".to_string(),
+            }],
+            index_issues: vec![IndexIssueDto {
+                path: "documents/note.md".to_string(),
+                kind: "doc-missing".to_string(),
+                detail: "磁盘存在但索引缺失".to_string(),
+            }],
         },
     );
 }

@@ -7,6 +7,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- 外观页新增「强调色」五档（火焰橙 / 琥珀蓝 / 瓷青 / 苔绿 / 梅粉），色卡单选即写 `ember.accent` 并即时切换全局强调色，默认火焰橙
+- 备份页新增「从备份恢复」：两步确认（选备份目录 → 展示备份时间与文件数 → 确认恢复），恢复前自动导出一份库外快照，只覆盖备份中存在的文件，并回报新增/覆盖条数
+- 健康页新增「库体检」三件套：孤立媒体、缺失附件、索引一致性（`doc-missing` / `doc-invisible` / `canvas-ref`），只读扫描，结果按三类分组展示
+- 效率工具补全：番茄钟长休（默认 15 分钟）与长休间隔（默认每 4 轮）、白噪音四场景（雨声 / 篝火 / 咖啡馆 / 海浪）、「今日回顾」当日专注轮次 / 专注分钟 / 白噪音时长，全部随偏好持久化
+- 新增事件中心：宿主事件记录（最近 50 条，`ember.events.v1`）与顶栏事件按钮（未读角标）；事件卡是浮在主卡片右侧的独立小卡（320px，全部 / 未读 / 已读 + 按来源筛选 + 今天 / 昨天 / 日期分组，点击标记已读、可全部已读与清空）；提示通道、备份导出/恢复、库体检都会写入事件
+
 ### Changed
 
 - 壳层按界面原型做「全档」重构：顶栏改为贯通标题栏（品牌 · 我的知识库 · 画布/看板胶囊开关 · 当前画布 · 搜索条 · AI/知识库/说明/连接/设置），工作区收进一张带圆角与描边的主卡片，卡片内是 238px「目录与画布」静态列 + 舞台，状态栏独立成第二张小卡
@@ -18,6 +26,7 @@
 
 ### Removed
 
+- 旧边缘面板：删除 `EdgePanel` 组件、`edge-panel-state` 控制器与 `AppShell.module.css` 中全部 `.edge*` 规则及其契约测试，右栏只保留事件小卡
 - 选中节点时的画布背景环境光斑（`.ambientGlow`）：整层删除节点层的光斑元素、`updateGlow` 与节点中心追踪，选中反馈只保留节点的 1px 描边
 
 - 顶栏搜索条与「我的知识库」在窄窗被挤出视口：模式开关移出可裁切插槽，搜索条改为可收缩（96–220px）
@@ -25,6 +34,10 @@
 
 ### Internal
 
+- 备份恢复：新增 `vault::restore`（预检 manifest → 库外快照 → 持写闸逐文件恢复并复验哈希）与 IPC `backup_restore`；`docs/contract.md` §III 补充错误码与三段式语义
+- 库体检：新增 `vault::health` 与 IPC `vault_health_scan`；`ipc → vault::restore` / `vault::health` 登记进 `gate:rust-module-deps` 允许表
+- 新增 IPC DTO 快照与 TS 样本：`BackupRestoreReportDto`、`HealthFileDto`、`MissingAttachmentDto`、`IndexIssueDto`、`VaultHealthReportDto`
+- 前端控行：`src/types/ipc.ts` 拆出 `ipc-backup.ts` / `ipc-health.ts`，`AppShell` 拆出 `backup-effects.ts` / `health-effects.ts`；新增 `features/health/public.ts` 公共出口，避免新增 app→features 深引
 - 新增 Playwright 浏览器回归（`pnpm test:e2e`，`tests/e2e/`）：画布拖拽节点生成、编辑器输入写回与自动保存三态及冲突裁决（保留本地 / 重新加载）、PDF 阅读器渲染与选区标注；CI 新增 Ubuntu `e2e` job
 - 覆盖率门禁由软门槛转为硬门槛：`pnpm test:coverage` 经 `scripts/run-coverage.mjs` 校验行/分支/函数下限（`@playwright/test@1.66.1`，引入理由：浏览器 e2e 回归）
 - 覆盖率硬门槛改在 Ubuntu `e2e` job 上度量（`check` job 的 macOS/Windows 只保留 `pnpm check`）：阈值按 macOS/Linux 基线标定，Windows 的 V8 分支统计与无 POSIX 权限位分支会让同一份代码算出不同百分比，导致 `check (windows-latest)` 假红

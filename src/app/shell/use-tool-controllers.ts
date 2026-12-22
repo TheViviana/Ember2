@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { createAudioEngine, type AudioEngineController } from '../../features/tools/audio-engine.ts';
 import { createPomodoroController, type PomodoroController } from '../../features/tools/pomodoro.ts';
 import {
+  readAudioScene,
   readAudioVolume,
   readPomodoroDurations,
 } from '../../features/tools/tool-preferences.ts';
@@ -24,11 +25,15 @@ export function useToolControllers(): ToolControllers {
     // 2026-11-25：优先用上次保存的时长/音量初始化，保证重启后设置效果不变。
     const durations = readPomodoroDurations();
     const volume = readAudioVolume();
+    const scene = readAudioScene();
     controllersRef.current = {
       pomodoro: createPomodoroController({
         ...(durations === null ? {} : durations),
       }),
-      audio: createAudioEngine(volume === null ? {} : { volume }),
+      audio: createAudioEngine({
+        ...(volume === null ? {} : { volume }),
+        ...(scene === null ? {} : { scene }),
+      }),
     };
   }
   const controllers = controllersRef.current;

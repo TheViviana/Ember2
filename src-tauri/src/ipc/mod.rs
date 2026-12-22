@@ -3,6 +3,7 @@ pub mod canvas;
 pub mod conflict;
 pub mod doc;
 pub mod error;
+pub mod health;
 pub mod history;
 pub mod media;
 pub mod ocr;
