@@ -12,4 +12,14 @@
   } catch {
     /* localStorage 不可用（隐私模式等）：跟随系统外观 */
   }
+  /* 强调色档位：2026-12-22 换皮起默认为火焰橙（proto 的 orange 档）；键 'ember.accent'。
+   * 五个合法档位见 src/styles/tokens.css；非法值一律回落到 orange，避免半配色状态。 */
+  try {
+    var accent = localStorage.getItem('ember.accent');
+    var tiers = ['orange', 'blue', 'teal', 'green', 'pink'];
+    document.documentElement.dataset.accent =
+      tiers.indexOf(accent) >= 0 ? accent : 'orange';
+  } catch {
+    document.documentElement.dataset.accent = 'orange';
+  }
 })();

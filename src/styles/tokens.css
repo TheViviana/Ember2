@@ -88,71 +88,78 @@
 }
 
 :root {
-  /* ---------- 参考层：浅色灰阶（只存色值，不随主题变化） ---------- */
-  --ref-l-float: #fffdfa; /* 浮窗/菜单/自由文本节点 */
-  --ref-l-card: #fbf9f5; /* 节点卡片 */
-  --ref-l-canvas: #f6f3ee; /* 画布/首帧：暖纸底，与深色暖石墨同一语感 */
-  --ref-l-surface: #f1ede7; /* 侧栏/顶栏/状态栏 */
-  --ref-l-deep: #eae5de; /* 凹陷区/代码块底 */
-  --ref-l-ink: #34302b; /* 正文（ui-spec §5：浅色正文禁纯黑） */
-  /* 主题升级 v2.0（2026-11-23）：强调色由黑白灰改为橙色全局主色。
-     浅色用深橙保证白底与反色文字对比度；深色用亮橙保证黑底可读。 */
-  --ref-l-accent: #c2410c; /* 橙色主色（浅色：主按钮底/选中/链接，白字对比 5.18:1） */
-  --ref-l-accent-hover: #9a3412;
-  --ref-l-accent-pressed: #7c2d12;
-  /* 强调/链接文字专用深橙：浅底对比 5.35:1（按钮/选中底仍用 --ref-l-accent，不动主色阶梯） */
-  --ref-l-accent-text: #b33b0a;
-  --ref-l-accent-soft: rgba(234, 88, 12, 0.08); /* 火焰弱底（选中/图标底） */
-  /* 棋盘语言：白格模式的两档纸色（只做格色/纹理，不参与火焰语义） */
-  --ref-l-square-light: #f6f3ee; /* 白格：与画布纸底同色 */
-  --ref-l-square-dark: #ebe4da; /* 白格模式下的暗格：仅一档压深 */
-  --ref-l-flame-veil: rgba(194, 65, 12, 0.16); /* 主题扫光带 */
-  /* 次级文字在浅色卡片上仍需 ≥4.5:1（10–11px 的模型名/字数/快捷键使用该档）。 */
-  --ref-l-text-2: #67635d;
-  --ref-l-text-3: #6f6b64;
-  --ref-l-annotation: #6b675f;
-  --ref-l-edge: #a09b92;
-  --ref-l-hairline: rgba(0, 0, 0, 0.09);
-  --ref-l-hairline-subtle: rgba(0, 0, 0, 0.05);
-  --ref-l-hairline-strong: rgba(0, 0, 0, 0.2);
+  /* ---------- 参考层：浅色灰阶（只存色值，不随主题变化） ----------
+   * 2026-12-22 换皮（CR-20261222-01，轻档）：取值镜像朋友原型 proto.css 的
+   * 冷中性灰（window-solid / surface-solid / nav-solid / text-1..3 / line），
+   * 由暖纸墨改为冷灰白纸。名称与分层不变，组件零改动。 */
+  --ref-l-float: #ffffff; /* 浮窗/菜单/自由文本节点 */
+  --ref-l-card: #ffffff; /* 节点卡片 */
+  --ref-l-canvas: #f5f7f9; /* 画布/首帧：窗口底（proto --window-solid） */
+  --ref-l-surface: #edf1f5; /* 侧栏/顶栏/状态栏（proto --nav-solid） */
+  --ref-l-deep: #e6ebf1; /* 凹陷区/代码块底（proto --rail-solid） */
+  --ref-l-ink: #20252d; /* 正文（proto --text-1；ui-spec §5：浅色正文禁纯黑） */
+  /* 强调色：默认档 orange —— 火焰橙（2026-12-22 用户裁定保留火焰橙为唯一强调色；
+     数值取 proto 的 orange 档 --accent #a85108 / --accent-ink #934606，比原 #ea580c 压深以过 AA）。
+     其它 4 档在下方 :root[data-accent=…] 覆盖，切换只改属性不碰组件。 */
+  --ref-l-accent: #a85108; /* 主色（白字对比 5.5:1） */
+  --ref-l-accent-hover: #8d4104;
+  --ref-l-accent-pressed: #783704;
+  /* 强调/链接文字专用深橙：浅底对比 6.3:1（proto --accent-ink） */
+  --ref-l-accent-text: #934606;
+  --ref-l-accent-soft: color-mix(in srgb, var(--ref-l-accent) 13%, transparent); /* 弱底（选中/图标底） */
+  --ref-l-on-accent: #ffffff; /* 强调底上的文字 */
+  /* 棋盘语言：白格模式的两档纸色（只做格色/纹理，不参与强调语义） */
+  --ref-l-square-light: #f5f7f9; /* 白格：与画布纸底同色 */
+  --ref-l-square-dark: #e6ebf1; /* 白格模式下的暗格：仅一档压深 */
+  --ref-l-flame-veil: color-mix(in srgb, var(--ref-l-accent) 16%, transparent); /* 主题扫光带 */
+  /* 次级文字在浅色卡片上仍需 ≥4.5:1（10–11px 的模型名/字数/快捷键使用该档）。
+     proto 取值：#525e6d 白底 7.2:1 / #667180 白底 5.2:1。 */
+  --ref-l-text-2: #525e6d;
+  --ref-l-text-3: #667180;
+  --ref-l-annotation: #5f6b7a;
+  --ref-l-edge: #98a2b0;
+  --ref-l-hairline: rgba(28, 38, 50, 0.11);
+  --ref-l-hairline-subtle: rgba(28, 38, 50, 0.06);
+  --ref-l-hairline-strong: rgba(28, 38, 50, 0.2);
 
-  /* ---------- 参考层：深色灰阶（v2.0 微调为暖黑，更接近参考设计哑光质感） ---------- */
-  --ref-d-deep: #141210;
-  --ref-d-void: #161412; /* 主背景：暖石墨黑（2026-11-23 主题精修，去掉冷蓝灰） */
-  --ref-d-surface: #201c19;
-  --ref-d-card: #25211e;
-  --ref-d-menu: #292521;
-  --ref-d-float: #2d2925;
-  --ref-d-ink: #e5e1da;
-  --ref-d-accent: #fb923c; /* 亮橙（深色主色，黑底可读） */
-  --ref-d-accent-hover: #fdba74;
-  --ref-d-accent-pressed: #f97316;
-  --ref-d-accent-soft: rgba(251, 146, 60, 0.14); /* 火焰弱底 */
-  /* 棋盘语言：黑格模式的两档墨色（深色下亮格略亮于页面，暗格沉到背景里） */
-  --ref-d-square-light: #1c1916;
-  --ref-d-square-dark: #12100e;
-  --ref-d-flame-veil: rgba(251, 146, 60, 0.2); /* 主题扫光带 */
-  --ref-d-text-2: #a8a29b;
-  --ref-d-text-3: #968f88;
-  --ref-d-annotation: #9a948d;
-  --ref-d-edge: rgba(255, 255, 255, 0.27); /* 连线在暖黑底上保持可辨的结构线 */
-  --ref-d-hairline: rgba(255, 255, 255, 0.15);
-  --ref-d-hairline-subtle: rgba(255, 255, 255, 0.08);
-  --ref-d-hairline-strong: rgba(255, 255, 255, 0.28);
+  /* ---------- 参考层：深色灰阶（取值镜像 proto 深色档：window #171d25 / surface #202731 / nav #141b23） ---------- */
+  --ref-d-deep: #11171f;
+  --ref-d-void: #171d25; /* 主背景（proto --window-solid） */
+  --ref-d-surface: #141b23; /* 侧栏/抽屉（proto --nav-solid） */
+  --ref-d-card: #202731; /* 节点卡片（proto --surface-solid） */
+  --ref-d-menu: #1b222c;
+  --ref-d-float: #232b36;
+  --ref-d-ink: #edf1f6;
+  --ref-d-accent: #efba7d; /* 深色主色（亮琥珀，深底可读） */
+  --ref-d-accent-hover: #f6cc9d;
+  --ref-d-accent-pressed: #e0a75f;
+  --ref-d-accent-soft: color-mix(in srgb, var(--ref-d-accent) 14%, transparent); /* 弱底 */
+  --ref-d-on-accent: #36200c; /* 深色强调底上的文字（proto --on-accent） */
+  /* 棋盘语言：黑格模式的两档墨色 */
+  --ref-d-square-light: #1d242e;
+  --ref-d-square-dark: #141a22;
+  --ref-d-flame-veil: color-mix(in srgb, var(--ref-d-accent) 20%, transparent); /* 主题扫光带 */
+  --ref-d-text-2: #b3bdc9;
+  --ref-d-text-3: #98a4b2;
+  --ref-d-annotation: #8e9aa8;
+  --ref-d-edge: rgba(255, 255, 255, 0.27); /* 连线在深底上保持可辨的结构线 */
+  --ref-d-hairline: rgba(255, 255, 255, 0.1);
+  --ref-d-hairline-subtle: rgba(255, 255, 255, 0.05);
+  --ref-d-hairline-strong: rgba(255, 255, 255, 0.2);
 
-  /* ---------- 参考层：火焰强调色（全局唯一强调） ---------- */
-  --ref-l-positive: #166534; /* 正向绿：浅底通知文字对比 5.95:1 */
-  --ref-l-positive-soft: rgba(22, 101, 52, 0.12);
-  --ref-d-positive: #4ade80;
-  --ref-d-positive-soft: rgba(74, 222, 128, 0.16);
-  --ref-l-caution: #92400e; /* 警示琥珀：浅底通知文字对比 5.88:1 */
-  --ref-l-caution-soft: rgba(146, 64, 14, 0.12);
-  --ref-d-caution: #fbbf24;
-  --ref-d-caution-soft: rgba(251, 191, 36, 0.16);
-  --ref-l-negative: #b91c1c; /* 负向红：浅底通知文字对比 5.29:1 */
-  --ref-l-negative-soft: rgba(185, 28, 28, 0.12);
-  --ref-d-negative: #f87171;
-  --ref-d-negative-soft: rgba(248, 113, 113, 0.16);
+  /* ---------- 参考层：语义状态色（取值镜像 proto：success #247a45 / warn #8a5a00 / danger #b4232f） ---------- */
+  --ref-l-positive: #247a45; /* 正向绿：白底对比 5.4:1 */
+  --ref-l-positive-soft: rgba(36, 122, 69, 0.12);
+  --ref-d-positive: #69d493;
+  --ref-d-positive-soft: rgba(105, 212, 147, 0.13);
+  --ref-l-caution: #8a5a00; /* 警示琥珀：白底对比 6.0:1 */
+  --ref-l-caution-soft: rgba(173, 112, 10, 0.13);
+  --ref-d-caution: #efbf62;
+  --ref-d-caution-soft: rgba(239, 191, 98, 0.13);
+  --ref-l-negative: #b4232f; /* 负向红：白底对比 6.4:1 */
+  --ref-l-negative-soft: rgba(180, 35, 47, 0.1);
+  --ref-d-negative: #ff858d;
+  --ref-d-negative-soft: rgba(255, 99, 105, 0.13);
 
   /* ---------- 语义层：背景 ---------- */
   --ember-bg-void: light-dark(var(--ref-l-canvas), var(--ref-d-void));
@@ -162,10 +169,10 @@
   --ember-bg-elevated: light-dark(var(--ref-l-card), var(--ref-d-card));
   --ember-bg-menu: light-dark(var(--ref-l-float), var(--ref-d-menu));
   --ember-float-bg: light-dark(var(--ref-l-float), var(--ref-d-float));
-  --ember-bg-hover: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.06));
-  --ember-bg-selected: light-dark(rgba(0, 0, 0, 0.085), rgba(255, 255, 255, 0.1));
-  --ember-bg-pressed: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.14));
-  --ember-bg-input: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.06));
+  --ember-bg-hover: light-dark(rgba(32, 42, 54, 0.065), rgba(255, 255, 255, 0.065));
+  --ember-bg-selected: light-dark(rgba(32, 42, 54, 0.11), rgba(255, 255, 255, 0.11));
+  --ember-bg-pressed: light-dark(rgba(32, 42, 54, 0.16), rgba(255, 255, 255, 0.15));
+  --ember-bg-input: light-dark(rgba(31, 41, 55, 0.055), rgba(255, 255, 255, 0.065));
   --ember-overlay-scrim: light-dark(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.5));
 
   /* ---------- 语义层：棋盘语言（格色 / 微纹理 / 扫光） ----------
@@ -173,10 +180,10 @@
    * 侧栏缩进、空状态、选中反馈；画布背景保持纯色，不铺棋盘格。 */
   --ember-square-light: light-dark(var(--ref-l-square-light), var(--ref-d-square-light));
   --ember-square-dark: light-dark(var(--ref-l-square-dark), var(--ref-d-square-dark));
-  --ember-board-check: light-dark(rgba(52, 48, 43, 0.032), rgba(229, 225, 218, 0.035));
-  --ember-board-check-strong: light-dark(rgba(52, 48, 43, 0.08), rgba(229, 225, 218, 0.085));
-  --ember-board-wash: light-dark(rgba(52, 48, 43, 0.035), rgba(229, 225, 218, 0.045));
-  --ember-splash-scrim: light-dark(rgba(52, 48, 43, 0.24), rgba(0, 0, 0, 0.62));
+  --ember-board-check: light-dark(rgba(28, 38, 50, 0.035), rgba(237, 241, 246, 0.04));
+  --ember-board-check-strong: light-dark(rgba(28, 38, 50, 0.09), rgba(237, 241, 246, 0.09));
+  --ember-board-wash: light-dark(rgba(28, 38, 50, 0.04), rgba(237, 241, 246, 0.05));
+  --ember-splash-scrim: light-dark(rgba(23, 29, 37, 0.24), rgba(0, 0, 0, 0.62));
   --board-square: 8px; /* 微纹理格边长；渲染用 background-size 2×2 格 */
   --board-texture: repeating-conic-gradient(
     var(--ember-board-check) 0% 25%,
@@ -199,7 +206,10 @@
   --ember-reading-blue: light-dark(rgba(96, 165, 250, 0.34), rgba(96, 165, 250, 0.3));
   --ember-reading-pink: light-dark(rgba(244, 114, 182, 0.32), rgba(244, 114, 182, 0.28));
   /* 阅读器文本选区：深色主题下 --ember-selection 是 25% 白，落在浅色纸面上几乎不可见；统一用橙色主色。 */
-  --ember-reading-selection: light-dark(rgba(234, 88, 12, 0.28), rgba(251, 146, 60, 0.35));
+  --ember-reading-selection: light-dark(
+    color-mix(in srgb, var(--ref-l-accent) 28%, transparent),
+    color-mix(in srgb, var(--ref-d-accent) 35%, transparent)
+  );
   --ember-reading-page: light-dark(#ffffff, #e9e6e0);
   /* PDF.js 6 文本层的 CSS 变量（默认值与 pdf_viewer.css 一致；.page 会内联覆盖 --total-scale-factor）。 */
   --total-scale-factor: 1;
@@ -218,16 +228,34 @@
   --ember-flame: light-dark(var(--ref-l-accent), var(--ref-d-accent));
   --ember-flame-hover: light-dark(var(--ref-l-accent-hover), var(--ref-d-accent-hover));
   --ember-flame-pressed: light-dark(var(--ref-l-accent-pressed), var(--ref-d-accent-pressed));
-  --ember-flame-bright: light-dark(#ea580c, #fdba74);
+  --ember-flame-bright: light-dark(var(--ref-l-accent-hover), var(--ref-d-accent-hover));
   --ember-flame-veil: light-dark(var(--ref-l-flame-veil), var(--ref-d-flame-veil));
   --ember-flame-soft: light-dark(var(--ref-l-accent-soft), var(--ref-d-accent-soft));
-  --ember-flame-glow: light-dark(rgba(234, 88, 12, 0.24), rgba(251, 146, 60, 0.28));
-  --ember-flame-glow-soft: light-dark(rgba(234, 88, 12, 0.05), rgba(251, 146, 60, 0.13));
-  --ember-flame-tint-weak: light-dark(rgba(234, 88, 12, 0.06), rgba(251, 146, 60, 0.08));
-  --ember-flame-tint-strong: light-dark(rgba(234, 88, 12, 0.16), rgba(251, 146, 60, 0.22));
+  --ember-flame-glow: light-dark(
+    color-mix(in srgb, var(--ref-l-accent) 24%, transparent),
+    color-mix(in srgb, var(--ref-d-accent) 28%, transparent)
+  );
+  --ember-flame-glow-soft: light-dark(
+    color-mix(in srgb, var(--ref-l-accent) 5%, transparent),
+    color-mix(in srgb, var(--ref-d-accent) 13%, transparent)
+  );
+  --ember-flame-tint-weak: light-dark(
+    color-mix(in srgb, var(--ref-l-accent) 6%, transparent),
+    color-mix(in srgb, var(--ref-d-accent) 8%, transparent)
+  );
+  --ember-flame-tint-strong: light-dark(
+    color-mix(in srgb, var(--ref-l-accent) 16%, transparent),
+    color-mix(in srgb, var(--ref-d-accent) 22%, transparent)
+  );
   /* 斜向扫光：主题切换时从左下扫向右上的窄带；宽光晕 + 亮核模拟轻微 bloom。 */
-  --ember-sweep-core: light-dark(rgba(234, 88, 12, 0.26), rgba(253, 186, 116, 0.32));
-  --ember-sweep-bloom: light-dark(rgba(234, 88, 12, 0.09), rgba(251, 146, 60, 0.12));
+  --ember-sweep-core: light-dark(
+    color-mix(in srgb, var(--ref-l-accent) 26%, transparent),
+    color-mix(in srgb, var(--ref-d-accent) 32%, transparent)
+  );
+  --ember-sweep-bloom: light-dark(
+    color-mix(in srgb, var(--ref-l-accent) 9%, transparent),
+    color-mix(in srgb, var(--ref-d-accent) 12%, transparent)
+  );
   --ember-theme-sweep:
     linear-gradient(
       115deg,
@@ -248,8 +276,8 @@
   --ember-primary: var(--ember-flame);
   --ember-primary-hover: var(--ember-flame-hover);
   --ember-primary-pressed: var(--ember-flame-pressed);
-  --ember-text-on-accent: light-dark(#ffffff, #1a0b02); /* 火焰底上的文字用白（浅）／深暖黑（深）保证对比 */
-  --ember-text-accent: light-dark(var(--ref-l-accent-text), var(--ref-d-accent-pressed));
+  --ember-text-on-accent: light-dark(var(--ref-l-on-accent), var(--ref-d-on-accent)); /* 强调底上的文字随档位切换 */
+  --ember-text-accent: light-dark(var(--ref-l-accent-text), var(--ref-d-accent-text));
   --ember-primary-glow: var(--ember-flame-glow);
   --ember-primary-tint-weak: var(--ember-flame-tint-weak);
   --ember-primary-tint-soft: var(--ember-flame-soft);
@@ -287,12 +315,12 @@
 
   /* ---------- 语义层：文章排版（2026-11-24 对齐 cinematic mock 编辑风格） ----------
    * 衬线正文 + 编辑式表格：目录/表头走等宽小号大写标签，正文走衬线暖墨。 */
-  --ember-article-ink: light-dark(#2a2520, #f2ede7);
-  --ember-article-body: light-dark(#3f3933, #cfc8c0);
-  --ember-article-2nd: light-dark(#5c554d, #b0aaa2);
-  --ember-article-muted: light-dark(#6f675f, #8f877f);
-  --ember-article-rule: light-dark(rgba(42, 37, 32, 0.14), rgba(255, 255, 255, 0.1));
-  --ember-article-quote: light-dark(#8a4a2a, #e2b99f);
+  --ember-article-ink: light-dark(#1d242e, #f2f6fa);
+  --ember-article-body: light-dark(#333c47, #cfd7e0);
+  --ember-article-2nd: light-dark(#4e5966, #b0bbc6);
+  --ember-article-muted: light-dark(#5f6b7a, #8f9aa6);
+  --ember-article-rule: light-dark(rgba(28, 38, 50, 0.12), rgba(255, 255, 255, 0.1));
+  --ember-article-quote: light-dark(var(--ref-l-accent-text), var(--ref-d-accent-text));
 
   /* ---------- 兼容别名（v1.0 组件引用点仍在用；收敛后删除） ---------- */
   --shadow-lg: var(--ember-shadow-lg);
@@ -312,15 +340,16 @@
   --shadow-offset-x: 6px;
   --shadow-offset-y: 6px;
   --shadow-blur: 15px; /* = 6 × 2.5 */
-  --shadow-color: light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.3));
+  --shadow-color: light-dark(rgba(22, 31, 44, 0.22), rgba(0, 0, 0, 0.3));
   --ember-shadow-lg: var(--shadow-offset-x) var(--shadow-offset-y) var(--shadow-blur) var(--shadow-color);
   /* 菜单阴影（Cinematic Ember §3.5）：单层大范围扩散，不做接触阴影堆叠。 */
-  --ember-menu-shadow: light-dark(0 16px 40px rgba(0, 0, 0, 0.14), 0 16px 40px rgba(0, 0, 0, 0.45));
+  --ember-menu-shadow: light-dark(0 14px 38px rgba(22, 31, 44, 0.22), 0 2px 8px rgba(22, 31, 44, 0.1)),
+    light-dark(0 2px 8px rgba(22, 31, 44, 0.1), 0 2px 8px rgba(0, 0, 0, 0.35));
   /* 二级表面：侧栏浮层/设置面板/新建文档面板——低于菜单、高于节点 */
   --ember-panel-shadow: light-dark(0 3px 10px rgba(0, 0, 0, 0.07), 0 4px 14px rgba(0, 0, 0, 0.24)),
     light-dark(0 14px 34px rgba(0, 0, 0, 0.12), 0 18px 42px rgba(0, 0, 0, 0.38)),
     var(--ember-glass-highlight);
-  --shadow-sm: light-dark(0 1px 3px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.4)); /* v2.0：卡片恢复柔和投影（深色哑光悬浮感） */
+  --shadow-sm: light-dark(0 1px 3px rgba(0, 0, 0, 0.13), 0 2px 8px rgba(0, 0, 0, 0.4)); /* proto --shadow-control */
   --shadow-md: var(--ember-shadow-lg);
 
   /* ---------- 字体栈（显示 / 正文 / 等宽 / 衬线阅读） ---------- */
@@ -381,11 +410,11 @@
   --radius-md-plus: 10px; /* 中圆角加大档（设置行/气泡/提示条） */
   --radius-lg: 12px;
   --radius-xl: 16px; /* @keep 圆角阶梯档 */
-  --radius-item: 5px; /* 菜单项 */
+  --radius-item: 7px; /* 菜单项（proto --r-7） */
   --radius-menu: 12px; /* 菜单容器（Cinematic Ember §3.5：12px） */
   --radius-full: 9999px;
   /* 节点圆角 18px：与 8px 壳内缩组成同心圆角（内表面 = 18 − 8 = 10，推导见 docBody/docClip/mediaSurface）。 */
-  --ember-node-radius: 18px;
+  --ember-node-radius: 12px; /* proto .cnode 12px（同心：浮窗 14 − 内缩 2） */
 
   /* ---------- 控件与聚焦 ---------- */
   --control-height: 28px; /* 按钮/输入框 */
@@ -406,8 +435,8 @@
 
   /* ---------- 布局尺寸（主题不改） ---------- */
   --sidebar-width: 250px;
-  --topbar-height: 44px;
-  --statusbar-height: 32px;
+  --topbar-height: 44px; /* 保留 2026-11-23 裁定；proto 为 40，本轮不动壳高度 */
+  --statusbar-height: 32px; /* 保留现状；proto 为 30，本轮不动壳高度 */
   --menu-width: 220px;
   --menu-item-height: 28px; /* Cinematic Ember §3.5：行高 28 */
   --float-resize-hit: 16px;
@@ -420,45 +449,51 @@
    * 棋盘语言：画布是棋盘之外的「桌面」，保持纯色 + 功能点阵。
    * 不铺棋盘格、不加暖色光晕/暗角/颗粒；氛围层整体退场。 */
   --ember-canvas-bg: transparent;
-  --ember-canvas-base: light-dark(#f6f3ee, #100e0d);
+  --ember-canvas-base: light-dark(#fbfcfe, #141a22);
   /* 功能点阵：24px 间距、1px 点、6% 对比（点阵比线更易让半透明卡片显形）。 */
-  --ember-canvas-grid: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06));
+  --ember-canvas-grid: light-dark(rgba(28, 38, 50, 0.1), rgba(255, 255, 255, 0.07));
   /* 节点材质（Cinematic Ember §3.7）：深色哑光玻璃，0.86 既透出背景又不牺牲正文对比。
      只有 rgba + 1px 半透明边框 + 上缘内高光，不使用 backdrop-filter。 */
   /* 2026-11-25：整体提亮（用户反馈偏闷）——浅色 0.72 / 深色 0.58，保留底色透出与正文对比。 */
-  --ember-node-bg: light-dark(rgba(255, 253, 249, 0.72), rgba(28, 25, 22, 0.58));
+  --ember-node-bg: light-dark(rgba(255, 255, 255, 0.94), rgba(32, 39, 49, 0.9));
   /* 文档节点：半透明外壳包裹独立的主题化正文内表面。
      浅色外壳略深于画布（灰米色），内表面近白，才能读出「壳包内容」；深色外壳亮于内表面。 */
-  --ember-doc-shell: light-dark(rgba(232, 227, 220, 0.52), rgba(30, 26, 22, 0.46));
-  --ember-doc-shell-border: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.14));
-  --ember-doc-content-bg: light-dark(rgba(255, 253, 249, 0.86), rgba(17, 14, 11, 0.78));
-  --ember-doc-content-border: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.09));
-  --ember-node-border: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
-  --ember-node-shadow: light-dark(0 10px 30px rgba(70, 52, 34, 0.12), 0 10px 30px rgba(0, 0, 0, 0.3)),
-    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.055));
+  --ember-doc-shell: light-dark(rgba(237, 241, 245, 0.92), rgba(26, 33, 42, 0.92));
+  --ember-doc-shell-border: light-dark(rgba(28, 38, 50, 0.12), rgba(255, 255, 255, 0.14));
+  --ember-doc-content-bg: light-dark(rgba(255, 255, 255, 0.96), rgba(32, 39, 49, 0.92));
+  --ember-doc-content-border: light-dark(rgba(28, 38, 50, 0.1), rgba(255, 255, 255, 0.1));
+  --ember-node-border: light-dark(rgba(28, 38, 50, 0.2), rgba(255, 255, 255, 0.2)); /* proto line-strong */
+  --ember-node-shadow: light-dark(0 4px 14px rgba(18, 26, 38, 0.08), 0 6px 18px rgba(0, 0, 0, 0.35)),
+    light-dark(0 1px 3px rgba(0, 0, 0, 0.13), 0 1px 3px rgba(0, 0, 0, 0.38));
   /* 节点内 key-value 字段行（Cinematic Ember §3.8.2）：32px 高、8px 圆角、3.5% 底。 */
-  --ember-field-bg: light-dark(rgba(0, 0, 0, 0.035), rgba(255, 255, 255, 0.035));
-  --ember-field-bg-hover: light-dark(rgba(0, 0, 0, 0.055), rgba(255, 255, 255, 0.055));
+  --ember-field-bg: light-dark(rgba(31, 41, 55, 0.055), rgba(255, 255, 255, 0.065));
+  --ember-field-bg-hover: light-dark(rgba(31, 41, 55, 0.09), rgba(255, 255, 255, 0.1));
   --ember-edge: light-dark(var(--ref-l-edge), var(--ref-d-edge));
   --ember-edge-active: var(--ember-primary);
   /* 2026-11-24：连线柔光。用同路径宽描边模拟发光，避免逐边 filter 离屏。 */
   --ember-edge-glow: light-dark(rgba(0, 0, 0, 0.035), rgba(255, 255, 255, 0.055));
-  --ember-edge-pulse: light-dark(rgba(180, 83, 9, 0.9), rgba(255, 211, 164, 0.96));
-  --ember-edge-pulse-glow: light-dark(rgba(217, 119, 6, 0.2), rgba(251, 146, 60, 0.28));
+  --ember-edge-pulse: light-dark(
+    color-mix(in srgb, var(--ref-l-accent) 90%, transparent),
+    color-mix(in srgb, var(--ref-d-accent) 96%, transparent)
+  );
+  --ember-edge-pulse-glow: light-dark(
+    color-mix(in srgb, var(--ref-l-accent) 20%, transparent),
+    color-mix(in srgb, var(--ref-d-accent) 28%, transparent)
+  );
   /* 端口圆点直径（对齐修复：CSS 的 width/height 与 left/right 都用它，
      中心落在节点 border-box 外边缘，与 edge-layout 锚点重合）。 */
   --ember-port-size: 10px;
   /* 2026-11-30：端口默认中性（不参与火焰语义）；仅已连接且就绪/运行中的 AI 节点
      在 canvas.module.css 里覆盖为火焰色。中性核心对节点底 ≥3:1，保证小圆点可辨。 */
-  --ember-port-core: light-dark(#78736c, #b3ada5);
-  --ember-port-gap: light-dark(rgba(255, 253, 249, 0.95), rgba(22, 17, 14, 0.95));
-  --ember-port-halo: light-dark(rgba(120, 115, 108, 0.18), rgba(179, 173, 165, 0.22));
-  --ember-port-halo-active: light-dark(rgba(120, 115, 108, 0.3), rgba(179, 173, 165, 0.34));
+  --ember-port-core: light-dark(#667180, #98a4b2);
+  --ember-port-gap: light-dark(rgba(255, 255, 255, 0.95), rgba(32, 39, 49, 0.95));
+  --ember-port-halo: light-dark(rgba(102, 113, 128, 0.2), rgba(152, 164, 178, 0.22));
+  --ember-port-halo-active: light-dark(rgba(102, 113, 128, 0.32), rgba(152, 164, 178, 0.34));
   --ember-marquee-fill: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.06));
   --ember-marquee-border: light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.28));
   --node-fade-height: 25%; /* 底部渐隐高度（交互项 B1 落地时启用） */
-  --ember-scrollbar-thumb: light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.28));
-  --ember-scrollbar-thumb-hover: light-dark(rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.38));
+  --ember-scrollbar-thumb: light-dark(rgba(28, 38, 50, 0.2), rgba(255, 255, 255, 0.24));
+  --ember-scrollbar-thumb-hover: light-dark(rgba(28, 38, 50, 0.3), rgba(255, 255, 255, 0.34));
   /* 拖放目标高亮外晕（组件合成：0 0 0 3px var(--ember-primary-glow)） */
 
   /* ---------- 文章浮窗 ---------- */
@@ -467,7 +502,7 @@
 
   /* ---------- 右键菜单与浮层 ---------- */
   /* §8.1 菜单表面：单色哑光半透明底 + 1px 高光描边，不使用毛玻璃。 */
-  --ember-menu-bg: light-dark(rgba(252, 250, 246, 0.94), rgba(26, 22, 19, 0.92));
+  --ember-menu-bg: light-dark(rgba(255, 255, 255, 0.82), rgba(32, 39, 49, 0.92));
   --ember-menu-hover: light-dark(rgba(0, 0, 0, 0.055), rgba(255, 255, 255, 0.055));
   /* 展开项在指针进入子菜单后仍保持的持续选中底（中性，不抢橙色主强调） */
   --ember-menu-active: light-dark(rgba(0, 0, 0, 0.055), rgba(255, 255, 255, 0.075));
@@ -484,60 +519,62 @@
   --menu-accelerator-gap: 24px;
   --menu-danger-hover: var(--ember-danger-tint);
   /* ---------- 节点类型色调（合并 AI/提示词后仅保留文本节点中性底） ---------- */
-  --ember-node-text-tint: light-dark(rgba(28, 25, 22, 0.035), rgba(255, 253, 249, 0.03));
+  --ember-node-text-tint: light-dark(rgba(28, 38, 50, 0.04), rgba(237, 241, 246, 0.035));
   /* 2026-11-30 强调色预算：提示词正文不再用橙色描边（端口环与运行钮的橙保留），
      一张卡只留 1–2 处 primary，避免强调色通胀。 */
   --ember-node-prompt-border: var(--ember-border);
-  /* 看板八维数据可视化色板（2026-11-23 token 化：三分色族适配暖底，浅色加深、深色提亮） */
-  --board-dim-factual: light-dark(#2563eb, #60a5fa);
-  --board-dim-conceptual: light-dark(#3b82f6, #93c5fd);
-  --board-dim-procedural: light-dark(#60a5fa, #bfdbfe);
-  --board-dim-metacognitive: light-dark(#1d4ed8, #3b82f6);
-  --board-dim-explicit: light-dark(#d97706, #fbbf24);
-  --board-dim-tacit: light-dark(#ea580c, #fb923c);
-  --board-dim-interpersonal: light-dark(#059669, #34d399);
-  --board-dim-value: light-dark(#10b981, #6ee7b7);
+  /* 看板八维数据可视化色板（2026-12-22 换皮第二版：改挂 proto --chart-1..4 的四色族，
+   * 同族内用深浅两档区分维度：认知=蓝阶、表征=琥珀阶、功能=青阶。
+   * 原 Tailwind 饱和色在冷灰底上偏刺眼，故整体降饱和到与 --ember-chart-series-* 同一注册表。 */
+  --board-dim-factual: light-dark(#2f5fc4, #9ab6ff); /* chart-1 蓝 · 深 */
+  --board-dim-conceptual: light-dark(#4a74d0, #a9c0ff); /* 蓝 · 中 */
+  --board-dim-procedural: light-dark(#6c92e0, #c2d3ff); /* 蓝 · 浅 */
+  --board-dim-metacognitive: light-dark(#244a9b, #7f9ee8); /* 蓝 · 最深 */
+  --board-dim-explicit: light-dark(#c9761f, #f6cc9d); /* chart-3 琥珀 · 浅 */
+  --board-dim-tacit: light-dark(#a85108, #efba7d); /* chart-3 琥珀 · 深 */
+  --board-dim-interpersonal: light-dark(#0f766e, #75d5cb); /* chart-2 青 · 深 */
+  --board-dim-value: light-dark(#3f9a8f, #a9e3da); /* 青 · 浅 */
 
   /* ---------- 图表数据系列（D3-B：图表不借用品牌火焰） ----------
    * 冷色有序阶，与八维色板区分；图表只消费这组令牌，禁止直接用 --ember-flame。 */
-  --ember-chart-series-1: light-dark(#2563eb, #60a5fa);
-  --ember-chart-series-2: light-dark(#0d9488, #2dd4bf); /* @keep 图表系列色板档 */
-  --ember-chart-series-3: light-dark(#7c3aed, #a78bfa); /* @keep 图表系列色板档 */
-  --ember-chart-series-4: light-dark(#64748b, #94a3b8); /* @keep 图表系列色板档 */
+  --ember-chart-series-1: light-dark(#2f5fc4, #9ab6ff); /* proto --chart-1 */
+  --ember-chart-series-2: light-dark(#0f766e, #75d5cb); /* proto --chart-2 */
+  --ember-chart-series-3: light-dark(#a85108, #efba7d); /* proto --chart-3 */
+  --ember-chart-series-4: light-dark(#a93670, #eca0c2); /* proto --chart-4 */
   /* 热力图：单色中性阶，只表达强度，不表达品牌。 */
-  --ember-heat-1: light-dark(rgba(52, 48, 43, 0.1), rgba(229, 225, 218, 0.12));
-  --ember-heat-2: light-dark(rgba(52, 48, 43, 0.22), rgba(229, 225, 218, 0.26));
-  --ember-heat-3: light-dark(rgba(52, 48, 43, 0.38), rgba(229, 225, 218, 0.44));
-  --ember-heat-4: light-dark(rgba(52, 48, 43, 0.56), rgba(229, 225, 218, 0.62));
+  --ember-heat-1: light-dark(rgba(28, 38, 50, 0.1), rgba(237, 241, 246, 0.12));
+  --ember-heat-2: light-dark(rgba(28, 38, 50, 0.22), rgba(237, 241, 246, 0.26));
+  --ember-heat-3: light-dark(rgba(28, 38, 50, 0.38), rgba(237, 241, 246, 0.44));
+  --ember-heat-4: light-dark(rgba(28, 38, 50, 0.56), rgba(237, 241, 246, 0.62));
 
   /* ---------- 无边框窗口（2026-11-25：外圆角与节点统一为 18px；外 18 − 环宽 6 = 内 12 同心圆角） ---------- */
-  --ember-window-radius: 18px;
+  --ember-window-radius: 14px; /* proto --r-win */
   --ember-window-inner-radius: calc(var(--ember-window-radius) - var(--ember-window-outline-inset));
   /* 2026-11-24：外轮廓加宽（用户反馈偏窄）：环宽 3px → 6px，仍为单色哑光描边。 */
   --ember-window-outline-inset: 6px;
-  --ember-window-outline-bg: light-dark(#e7e2da, #090807);
-  --ember-window-outline-border: light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.22));
+  --ember-window-outline-bg: light-dark(#e9eef4, #0b1015);
+  --ember-window-outline-border: light-dark(rgba(28, 38, 50, 0.2), rgba(255, 255, 255, 0.22));
   /* 交通灯=系统原生（tauri.conf titleBarStyle:'Overlay' + hiddenTitle；2026-11-21 用户裁定：
    * 原自绘实现「感觉有点假」，升级为原生实现。关闭仍经 close-guard 的 onCloseRequested
    * 两阶段拦截，不丢防丢数据语义。自绘色值档位 --ember-traffic-* 已删除。 */
 
   /* ---------- 毛玻璃（DOM backdrop-filter；系统 vibrancy 不启用） ---------- */
-  --ember-glass-blur: 24px;
-  --ember-glass-saturate: 140%;
+  --ember-glass-blur: 22px; /* proto --win-blur */
+  --ember-glass-saturate: 135%;
   /* 浮层上沿的 1px 内高光：统一玻璃材质的“实心感”，避免只有描边显得纸片 */
   --ember-glass-highlight: light-dark(inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.07));
 
   /* ---------- 画布与目录视觉打磨（CR-20261121-56） ---------- */
-  --ember-tree-selected-bg: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.05));
-  --ember-divider: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.08));
+  --ember-tree-selected-bg: light-dark(rgba(32, 42, 54, 0.06), rgba(255, 255, 255, 0.06));
+  --ember-divider: light-dark(rgba(28, 38, 50, 0.08), rgba(255, 255, 255, 0.09));
   --leading-card-zh: 1.6;
   --leading-card-en: 1.5;
   --ember-tree-row-height: 26px;
   --ember-audio-dot-size: 9px;
 
   /* ---------- 控件表面（v2.0 精致化：中性控件略具表面，不是完全透明） ---------- */
-  --ember-control-bg: light-dark(rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.04));
-  --ember-control-inset: light-dark(inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05));
+  --ember-control-bg: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.05));
+  --ember-control-inset: light-dark(inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06));
   --ember-control-raised: light-dark(0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 5px rgba(0, 0, 0, 0.28));
 
   /* ---------- 层级（禁改；组件禁写裸 z-index） ---------- */
@@ -582,6 +619,78 @@
   --z-splash: 9000;
   --z-theme-sweep: 9500;
   --z-toast: 10000;
+}
+
+/* ---------- 强调色档位（镜像 proto 的 5 档；缺省 = orange 火焰橙） ----------
+ * 2026-12-22 用户裁定：默认强调色保留 Ember 火焰橙（不是 proto 的 blue）。
+ * 只覆盖参考层的强调色四件套 + 底上文字；语义层通过 var() 自动跟随，
+ * 组件仍然只碰 --ember-flame / --ember-primary 家族，不感知档位。
+ * hover/pressed 为阶梯派生（proto 只定义 accent 与 accent-ink），保持同色相压深/提亮。
+ * 切换方式：documentElement.dataset.accent = 'blue' | 'teal' | 'green' | 'orange' | 'pink'。 */
+:root,
+:root[data-accent='orange'] {
+  --ref-l-accent: #a85108;
+  --ref-l-accent-hover: #8d4104;
+  --ref-l-accent-pressed: #783704;
+  --ref-l-accent-text: #934606;
+  --ref-l-on-accent: #ffffff;
+  --ref-d-accent: #efba7d;
+  --ref-d-accent-hover: #f6cc9d;
+  --ref-d-accent-pressed: #e0a75f;
+  --ref-d-accent-text: #f2c18b;
+  --ref-d-on-accent: #36200c;
+}
+
+:root[data-accent='blue'] {
+  --ref-l-accent: #2f5fc4;
+  --ref-l-accent-hover: #274fa6;
+  --ref-l-accent-pressed: #1f4389;
+  --ref-l-accent-text: #2955b3;
+  --ref-l-on-accent: #ffffff;
+  --ref-d-accent: #9ab6ff;
+  --ref-d-accent-hover: #b3c8ff;
+  --ref-d-accent-pressed: #86a6f0;
+  --ref-d-accent-text: #aec4ff;
+  --ref-d-on-accent: #15213b;
+}
+
+:root[data-accent='teal'] {
+  --ref-l-accent: #0f766e;
+  --ref-l-accent-hover: #0b625c;
+  --ref-l-accent-pressed: #0a5250;
+  --ref-l-accent-text: #0c6963;
+  --ref-l-on-accent: #ffffff;
+  --ref-d-accent: #75d5cb;
+  --ref-d-accent-hover: #93e2da;
+  --ref-d-accent-pressed: #5cc4ba;
+  --ref-d-accent-text: #83ddd4;
+  --ref-d-on-accent: #102c29;
+}
+
+:root[data-accent='green'] {
+  --ref-l-accent: #287a42;
+  --ref-l-accent-hover: #1f6635;
+  --ref-l-accent-pressed: #19572d;
+  --ref-l-accent-text: #226d39;
+  --ref-l-on-accent: #ffffff;
+  --ref-d-accent: #8bd5a0;
+  --ref-d-accent-hover: #a6e3b6;
+  --ref-d-accent-pressed: #6fc488;
+  --ref-d-accent-text: #9bdfaf;
+  --ref-d-on-accent: #14301d;
+}
+
+:root[data-accent='pink'] {
+  --ref-l-accent: #a93670;
+  --ref-l-accent-hover: #8e2b5e;
+  --ref-l-accent-pressed: #78244f;
+  --ref-l-accent-text: #972e63;
+  --ref-l-on-accent: #ffffff;
+  --ref-d-accent: #eca0c2;
+  --ref-d-accent-hover: #f3b7d1;
+  --ref-d-accent-pressed: #dd8bb2;
+  --ref-d-accent-text: #efadca;
+  --ref-d-on-accent: #391326;
 }
 
 /* 1x 屏发丝线回退 */
@@ -657,6 +766,6 @@
   /* 顶栏模式开关：矮而宽的长椭圆分段 */
   --mode-switch-width: 76px;
   --mode-switch-height: 26px;
-  --ember-mode-indicator-bg: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.08));
-  --ember-mode-indicator-border: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.1));
+  --ember-mode-indicator-bg: light-dark(rgba(31, 41, 55, 0.055), rgba(255, 255, 255, 0.08));
+  --ember-mode-indicator-border: light-dark(rgba(28, 38, 50, 0.14), rgba(255, 255, 255, 0.1));
 }

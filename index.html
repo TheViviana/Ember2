@@ -7,15 +7,16 @@
     <style>
       /* 双主题首帧兜底（theme-v1.1.md §8，跟随系统；手动偏好由 public/theme-init.js 恢复
          data-theme）：窗口透明（tauri.conf transparent），body 圆角铺底——圆角外露透明窗口区，
-         与 --ember-window-radius 对齐（2026-11-25 统一为 18px，与节点圆角同档）。
+         与 --ember-window-radius 对齐（2026-12-22 换皮：14px，镜像 proto --r-win）。
+         首帧底色同步冷灰（--ref-l-canvas #f5f7f9 / --ref-d-void #171d25），避免冷色界面闪一下暖纸。
          本块内容由 tests/csp.test.ts 现算 sha256 与 tauri.conf.json 对账，改后必须同步哈希。 */
       html {
         color-scheme: light dark;
         background: transparent;
       }
       body {
-        background: light-dark(#f6f3ee, #100e0d);
-        border-radius: 18px;
+        background: light-dark(#f5f7f9, #171d25);
+        border-radius: 14px;
         overflow: hidden;
       }
     </style>
