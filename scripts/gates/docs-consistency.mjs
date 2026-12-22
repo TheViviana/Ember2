@@ -6,7 +6,7 @@
 //    相对链接目标存在（跳过外部 URL、纯页内锚点、围栏代码块与行内代码）。
 // 用法：node scripts/gates/docs-consistency.mjs [根目录]（默认当前目录，测试可注入 fixture 根）。
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const BASE = process.argv[2] ?? '.';
 const ROOT_DOCS = ['README.md', 'AGENTS.md', 'PRODUCT.md', 'CHANGELOG.md'];
@@ -22,6 +22,12 @@ const LINK_SKIP = /^(?:[a-z][a-z0-9+.-]*:|#|\/\/)/i;
 
 const violations = [];
 
+/** 诊断信息里的路径一律用 POSIX 分隔符：Windows 下 relative() 会给反斜杠，
+ * 与 README/测试里的 `docs/xxx.md` 写法不一致（2026-12-22 修 windows-latest 红）。 */
+function relPath(path) {
+  return relative(BASE, path).split(sep).join('/');
+}
+
 function fail(message) {
   violations.push(message);
 }
@@ -30,7 +36,7 @@ function readText(path) {
   try {
     return readFileSync(path, 'utf8');
   } catch (err) {
-    fail(`无法读取 ${relative(BASE, path)}：${err instanceof Error ? err.message : String(err)}`);
+    fail(`无法读取 ${relPath(path)}：${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
 }
@@ -41,7 +47,7 @@ function readJson(path) {
   try {
     return JSON.parse(text);
   } catch (err) {
-    fail(`${relative(BASE, path)} 不是合法 JSON：${err instanceof Error ? err.message : String(err)}`);
+    fail(`${relPath(path)} 不是合法 JSON：${err instanceof Error ? err.message : String(err)}`);
     return undefined;
   }
 }
@@ -115,7 +121,7 @@ function collectMarkdown(dir, out) {
   try {
     entries = readdirSync(dir);
   } catch (err) {
-    fail(`无法读取目录 ${relative(BASE, dir)}：${err instanceof Error ? err.message : String(err)}`);
+    fail(`无法读取目录 ${relPath(dir)}：${err instanceof Error ? err.message : String(err)}`);
     return out;
   }
   for (const name of entries) {
@@ -125,7 +131,7 @@ function collectMarkdown(dir, out) {
     try {
       stat = statSync(path);
     } catch (err) {
-      fail(`无法读取 ${relative(BASE, path)}：${err instanceof Error ? err.message : String(err)}`);
+      fail(`无法读取 ${relPath(path)}：${err instanceof Error ? err.message : String(err)}`);
       continue;
     }
     if (stat.isDirectory()) collectMarkdown(path, out);
@@ -170,7 +176,7 @@ for (const file of markdownFiles) {
       linkCount += 1;
       const resolved = resolve(dirname(file), clean);
       if (!existsSync(resolved)) {
-        fail(`${relative(BASE, file)}:${index + 1} 相对链接目标不存在：${target}`);
+        fail(`${relPath(file)}:${index + 1} 相对链接目标不存在：${target}`);
       }
     }
   });
