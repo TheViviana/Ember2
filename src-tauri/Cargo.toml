@@ -19,7 +19,7 @@ tauri-build = { version = "2.7.4", features = [] }
 [dependencies]
 tauri = { version = "2.12.5", features = ["macos-private-api"] }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # 库变更监听（macOS FSEvents 后端由 default 特性启用）
 notify = "8.2.2"
 # 原子写校验、备份复核、媒体内容寻址去重
