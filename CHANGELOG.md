@@ -34,6 +34,7 @@
 
 ### Internal
 
+- CI 入口：`check.yml` 的 `pnpm check` 矩阵在 push 到 main 时只跑 Windows——GitHub 托管的 macOS runner 长时间排队后会被直接取消（零 steps、`Cancelled after ~15m`），与代码无关却把每次 push 判红；macOS 改由 PR、夜间 `schedule`（UTC 19:00）与手动 `workflow_dispatch` 覆盖，加上发版本机 macOS 的 `pnpm check`
 - 备份恢复：新增 `vault::restore`（预检 manifest → 库外快照 → 持写闸逐文件恢复并复验哈希）与 IPC `backup_restore`；`docs/contract.md` §III 补充错误码与三段式语义
 - 库体检：新增 `vault::health` 与 IPC `vault_health_scan`；`ipc → vault::restore` / `vault::health` 登记进 `gate:rust-module-deps` 允许表
 - 新增 IPC DTO 快照与 TS 样本：`BackupRestoreReportDto`、`HealthFileDto`、`MissingAttachmentDto`、`IndexIssueDto`、`VaultHealthReportDto`

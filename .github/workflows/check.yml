@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # 夜间全量：push 不跑 macOS（见下），靠这次定时补上 macOS 侧回归。
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -14,7 +18,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # push 到 main 只跑 Windows：GitHub 托管的 macOS runner 会长时间排队拿不到实例，
+        # 排队超时后 job 被直接取消（started_at == created_at、零 steps、Cancelled after ~15m），
+        # 与代码无关却会把每次 push 判红。macOS 侧由三个入口保证：
+        #   1) 本机（macOS）发版前的 pnpm check；2) PR；3) 夜间 schedule / 手动 dispatch。
+        os: ${{ github.event_name == 'push' && fromJSON('["windows-latest"]') || fromJSON('["windows-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

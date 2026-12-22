@@ -81,7 +81,7 @@
 | 覆盖率 | `pnpm test:coverage`（`scripts/run-coverage.mjs`） | 见脚本内门槛；CI 作为硬门禁 |
 | 浏览器 e2e | `pnpm test:e2e`（Playwright，`tests/e2e/`） | 画布拖拽、编辑器保存/冲突、阅读器渲染；CI `e2e` job |
 | 发布校验 | `scripts/release/verify-release.mjs` | 双平台资产与 `latest.json` 齐备才允许发布 |
-| CI | `.github/workflows/check.yml` | macOS + Windows 跑 `pnpm check`；Ubuntu 跑 e2e |
+| CI | `.github/workflows/check.yml` | `pnpm check`：push 只跑 Windows（macOS runner 排队拿不到实例会被取消），PR / 夜间 schedule / 手动 dispatch 加跑 macOS；Ubuntu 跑 e2e 与 coverage |
 
 ## 8. 已知无自动化守卫（人工核对）
 
