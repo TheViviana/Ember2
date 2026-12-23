@@ -1,0 +1,67 @@
+name: release-macos-sign
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 目标 Release 标签
+        required: true
+        default: v1.7.0
+permissions:
+  contents: write
+concurrency:
+  group: release-macos-sign-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - name: Sign macOS updater archive and merge latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node --input-type=module -e "import {readFileSync} from 'node:fs'; console.log(JSON.parse(readFileSync('src-tauri/tauri.conf.json','utf8')).version)")"
+          mkdir -p release-assets/existing
+          gh release download "$TAG" --pattern "Ember_${VERSION}_universal.app.tar.gz" --dir release-assets --clobber
+          pnpm tauri signer sign "release-assets/Ember_${VERSION}_universal.app.tar.gz"
+          if gh release download "$TAG" --pattern latest.json --dir release-assets/existing --clobber; then
+            cp release-assets/existing/latest.json release-assets/latest.json
+          fi
+          EXISTING_ARGS=()
+          if [[ -f release-assets/latest.json ]]; then
+            EXISTING_ARGS=(--existing release-assets/latest.json)
+          fi
+          node scripts/release/latest-json.mjs \
+            --dir release-assets \
+            --asset-ext app.tar.gz \
+            --platform darwin-aarch64 \
+            --repository "${{ github.repository }}" \
+            --tag "$TAG" \
+            "${EXISTING_ARGS[@]}" \
+            --out release-assets/latest.json
+          node scripts/release/latest-json.mjs \
+            --dir release-assets \
+            --asset-ext app.tar.gz \
+            --platform darwin-x86_64 \
+            --repository "${{ github.repository }}" \
+            --tag "$TAG" \
+            --existing release-assets/latest.json \
+            --out release-assets/latest.json
+          gh release upload "$TAG" \
+            "release-assets/Ember_${VERSION}_universal.app.tar.gz.sig" \
+            release-assets/latest.json \
+            --clobber
