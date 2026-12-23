@@ -61,10 +61,18 @@ jobs:
       - name: Build app and updater artifacts
         env:
           EMBER_WITH_UPDATER: '1'
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-        run: ./scripts/release/build-macos.sh
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          export TAURI_SIGNING_PRIVATE_KEY="$SIGNING_KEY"
+          if [[ -n "$SIGNING_KEY_PASSWORD" ]]; then
+            export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$SIGNING_KEY_PASSWORD"
+          fi
+          if [[ "${HAS_MACOS_CERT:-false}" == "true" ]]; then
+            export APPLE_SIGNING_IDENTITY="$MACOS_SIGN_IDENTITY"
+          fi
+          ./scripts/release/build-macos.sh
       - name: Notarize
         if: env.HAS_MACOS_CERT == 'true'
         env:
@@ -83,6 +91,9 @@ jobs:
         run: ./scripts/release/verify-artifact.sh "src-tauri/target/universal-apple-darwin/release/bundle/dmg/Ember.dmg"
       - name: Collect release assets
         id: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           VERSION="$(node --input-type=module -e "import {readFileSync} from 'node:fs'; console.log(JSON.parse(readFileSync('src-tauri/tauri.conf.json','utf8')).version)")"
@@ -99,14 +110,22 @@ jobs:
           cp "$BUNDLE/dmg/Ember.dmg" "release-assets/Ember_${VERSION}_universal.dmg"
           cp "release-assets/Ember_${VERSION}_universal.app.tar.gz" release-assets/updater/
           cp "release-assets/Ember_${VERSION}_universal.app.tar.gz.sig" release-assets/updater/
-          TAG="${{ inputs.tag }}"
           if [[ -n "$TAG" ]]; then
+            mkdir -p release-assets/existing
+            if gh release download "$TAG" --pattern latest.json --dir release-assets/existing --clobber; then
+              cp release-assets/existing/latest.json release-assets/latest.json
+            fi
+            EXISTING_ARGS=()
+            if [[ -f release-assets/latest.json ]]; then
+              EXISTING_ARGS=(--existing release-assets/latest.json)
+            fi
             node scripts/release/latest-json.mjs \
               --dir release-assets/updater \
               --asset-ext app.tar.gz \
               --platform darwin-aarch64 \
               --repository "${{ github.repository }}" \
               --tag "$TAG" \
+              "${EXISTING_ARGS[@]}" \
               --out release-assets/latest.json
             node scripts/release/latest-json.mjs \
               --dir release-assets/updater \
